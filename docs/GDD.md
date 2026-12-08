@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.1
+**Document version:** 0.4.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -369,6 +369,13 @@ the default camera's wall collision. Do not replace the default camera
 system in the MVP. Tune distance, shoulder offset, and sensitivity on
 both PC and mobile.
 
+M1 implementation: `Humanoid.CameraOffset` turns with the character, so a
+sideways (shoulder) offset would swing left and right whenever the
+character turns. M1 therefore lifts the focus slightly (Y only) and uses
+Roblox's built-in **Shift Lock** for the over-the-shoulder view on PC.
+Whether to add an always-on shoulder view is decided after the M1
+playtest (§20.2). Values live in `CameraConfig`.
+
 ### 7.5 Server-Authoritative Combat
 
 - Client handles input, camera, target-lock presentation, and immediate
@@ -702,7 +709,7 @@ StarterGui
 └─ HUD (ScreenGui)                       [P1]
 
 Workspace                                (geometry lives in the place file, not in Rojo)
-├─ TestArena/  (+ EnemySpawns/)          [P1]
+├─ TestArena/  (+ EnemySpawns/)          [P1] graybox, built by Rojo from src/world
 ├─ World/  (Regions, PointsOfInterest, SpawnLocations, Gates)   [P4]
 └─ Runtime/
    ├─ Enemies/                           [P1] spawned by the server
@@ -732,7 +739,8 @@ SoloPlay/                    (Git repository; game name: VOIDRA)
 │  ├─ shared/      → ReplicatedStorage.Shared
 │  ├─ server/      → ServerScriptService
 │  ├─ client/      → StarterPlayer.StarterPlayerScripts
-│  └─ character/   → StarterPlayer.StarterCharacterScripts
+│  ├─ character/   → StarterPlayer.StarterCharacterScripts
+│  └─ world/       → Workspace.TestArena (Phase 1 graybox only)
 ├─ docs/           GDD, CHANGELOG.md, TASKS.md
 └─ tests/          optional unit tests for pure logic (Lune)
 ```
@@ -741,6 +749,9 @@ SoloPlay/                    (Git repository; game name: VOIDRA)
   Workspace geometry, terrain, and UI layout built in Studio are saved in
   the place file and published to Roblox; they are not in Git.
 - Place files (`*.rbxl`, `*.rbxlx`) are git-ignored.
+- Exception: the Phase 1 graybox `TestArena` is a Rojo model
+  (`src/world/TestArena.model.json`) so it is versioned and Claude can
+  build it. Real maps (dungeons, overworld) stay in the place file.
 
 ### 14.4 Core Service Boundaries
 
@@ -1002,10 +1013,10 @@ progression, inventory, classes, or dungeons in this phase.
   be reverted with Git.
 
 #### M1. Test arena, movement, camera
-- Graybox test arena in the place file (floor, walls, a corridor,
-  obstacles, enemy spawn markers).
-- Over-the-shoulder camera with `Humanoid.CameraOffset`; optional
-  mouse-lock on PC.
+- Graybox test arena as a Rojo model on the Baseplate template: walls,
+  a corridor with a low ceiling, obstacles, a ramp, enemy spawn markers.
+- Third-person camera with zoom limits and `Humanoid.CameraOffset`;
+  Shift Lock on PC for the over-the-shoulder view (§7.4).
 - Disable default HP regeneration. Jump enabled.
 - **Done when:** the player can move, jump, and rotate on PC and in the
   phone emulator; the camera does not clip through walls; control is
@@ -1196,6 +1207,7 @@ Principles:
 | Experience owner (personal vs Group) | Personal account | Before uploading animations (M5–M6) |
 | Server size | 12, tune after load testing | Phase 5 |
 | World size and streaming strategy | One compact region | Phase 4 |
+| Always-on shoulder camera | Shift Lock on PC; centred focus elsewhere | After the M1 playtest |
 
 ------------------------------------------------------------------------
 
@@ -1239,6 +1251,12 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.2
+- M1 implementation notes: camera uses zoom limits, a lifted focus, and
+  Shift Lock for the shoulder view (§7.4); always-on shoulder view added
+  to open questions (§20.2).
+- The Phase 1 graybox TestArena is a Rojo model in `src/world` (§14.3).
 
 ### v0.4.1
 - Consolidation only, no new features: merged §2.1 and §24–§29 into the

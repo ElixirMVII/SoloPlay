@@ -13,6 +13,14 @@
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "$path": "src/client"
+      },
+      "StarterCharacterScripts": {
+        "$path": "src/character"
+      }
+    },
+    "Workspace": {
+      "TestArena": {
+        "$path": "src/world/TestArena.model.json"
       }
     }
   }

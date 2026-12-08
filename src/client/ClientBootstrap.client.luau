@@ -14,7 +14,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- On the client, objects may still be arriving from the server, so wait for them.
+-- On the client, objects may still be arriving from the server. Wait until the first full
+-- copy of the game has arrived, so controllers can use ReplicatedStorage.Shared directly.
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Loader = require(Shared:WaitForChild("Util"):WaitForChild("Loader") :: ModuleScript)
 

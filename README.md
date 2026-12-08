@@ -8,6 +8,7 @@ Monster Cores. Hobby project, work in progress.
 | [docs/SETUP.md](docs/SETUP.md) | Setup and test guide for the developer (Thai) |
 | [docs/GDD.md](docs/GDD.md) | Game Design Document: the project baseline |
 | [docs/TASKS.md](docs/TASKS.md) | Current milestone status |
+| [docs/tests/](docs/tests/) | Test checklist for each milestone (Thai) |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | What changed |
 
 ## Code layout (Rojo)
@@ -17,5 +18,7 @@ Monster Cores. Hobby project, work in progress.
 | `src/shared/` | `ReplicatedStorage.Shared` |
 | `src/server/` | `ServerScriptService` |
 | `src/client/` | `StarterPlayer.StarterPlayerScripts` |
+| `src/character/` | `StarterPlayer.StarterCharacterScripts` |
+| `src/world/` | `Workspace.TestArena` (Phase 1 graybox) |
 
 Tools are pinned in `rokit.toml`: run `rokit install`, then `rojo serve`.

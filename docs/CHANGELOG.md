@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M1 Test arena, movement, camera
+- `Workspace.TestArena`: graybox arena built by Rojo from
+  `src/world/TestArena.model.json` (walls, corridor with low ceiling,
+  obstacles, ramp, jump step, spawn markers for dummies and an enemy).
+- `Shared.Config.CameraConfig` and `CameraController`: zoom limits 6–22
+  studs, lifted camera focus, re-applied after respawn.
+- `StarterCharacterScripts.Health`: empty script that turns off Roblox's
+  default HP regeneration.
+- `ClientBootstrap` waits for the game to finish loading before starting
+  controllers.
+- `docs/tests/M1.md`: M1 test checklist (Thai).
+
 ### Added: M0 Project foundation
 - Rojo project mapping `src/shared` → `ReplicatedStorage.Shared`,
   `src/server` → `ServerScriptService`,
