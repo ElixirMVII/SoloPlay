@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4
+**Document version:** 0.4.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -10,8 +10,11 @@
 
 > **What changed in v0.4:** new name, signature system (Monster Cores),
 > bot companions, parties and revive moved to Phase 3, setting defined.
-> See §23. Where older text conflicts with §2.1 or §24–§28, the newer
-> sections win.
+>
+> **v0.4.1 (consolidation):** the v0.4 additions (§2.1, §24–§29) are now
+> merged into the earlier sections and every conflict is resolved, so no
+> section overrides another. C Rank is built in Phase 6; the F Rank trial
+> is built in Phase 4. See §23.
 
 ------------------------------------------------------------------------
 
@@ -106,8 +109,6 @@ The game should emphasize:
 The game should have its own original setting, characters, factions,
 story, and mechanics.
 
-------------------------------------------------------------------------
-
 ### 2.1 Identity and Setting
 - **Rank Zero:** every player starts as an unranked Hunter, below E
   Rank, and climbs from there. It is a story status, not a dungeon rank.
@@ -119,6 +120,8 @@ story, and mechanics.
 - **Setting:** modern-day world where Gates appear (mainly Modern
   Fantasy), with dark-fantasy gods working behind the scenes. Dark tone
   must stay suitable for a young audience.
+
+------------------------------------------------------------------------
 
 ## 3. Product Direction and Approved Design Decisions
 
@@ -139,7 +142,12 @@ story, and mechanics.
 | Camera | Third person, over-the-shoulder |
 | Death (dungeon) | **Downed state; party members can revive.** Revive costs mana. Whole party downed = run failed. Solo without bots: HP 0 = run failed |
 | Death (overworld) | Respawn at the Hub, no penalty (MVP) |
-| Bots | Optional bot companions for players without a party; true solo also allowed (§25) |
+| Bots | Optional bot companions for players without a party (up to 2, one-player runs only); true solo also allowed (§25) |
+| Signature system | Monster Cores socketed into the weapon (§24) |
+| Hunter rank | Zero → F → … → SSS → Absolute Zero; separate from Level; promotion by trial boss (§29) |
+| Dungeon ranks | D (lowest Gate) in Phase 3, C in Phase 6, higher ranks after release testing (§29) |
+| Gate entry | Minimum **Power** per Gate rank, calculated by the server for every party member (§29) |
+| Tone | Suitable for younger players; dark elements stay mild |
 | Class system | Shared baseline; classes unlock later |
 | World structure | Open World + instanced Dungeons (same-server sessions first) |
 | Phase order | **Dungeon loop (graybox) before the Open World build** |
@@ -161,15 +169,17 @@ can be added later.
 1. Spawn in the shared Open World / safe settlement (Hunter Hub).
 2. Explore, discover points of interest, accept quests, and meet other
    players.
-3. Improve equipment and prepare a build.
-4. Enter an overworld encounter or a dungeon gate.
+3. Improve equipment, socket a Monster Core, and raise Power.
+4. Enter an overworld encounter or a Gate whose minimum Power the party
+   meets (solo players may bring bots).
 5. Fight using Hybrid Combat: movement, sword combo, dodge, soft target
    lock, and mana-based skills.
 6. Complete objectives and defeat enemies or a boss. Revive downed party
    members.
-7. Receive server-validated EXP, currency, materials, and possible
-   equipment.
-8. Return to the world, allocate progression, and unlock new challenges.
+7. Receive server-validated EXP, currency, materials (magic stones,
+   monster remains), and possible equipment.
+8. Return to the world, allocate progression, craft or sell materials,
+   take Hunter rank trials, and unlock new challenges.
 9. At a later milestone, meet class-unlock requirements and choose a
    class specialization.
 
@@ -209,9 +219,10 @@ objective flow, boss encounter, reward phase, and exit.
 
 Dungeon flow:
 
-1. Player or party leader interacts with a gate (`ProximityPrompt`).
-2. Server validates party membership, eligibility, distance to the gate,
-   and capacity.
+1. Player or party leader interacts with a gate (`ProximityPrompt`). A
+   player without a party chooses true solo or up to 2 bots.
+2. Server validates party membership, distance to the gate, capacity,
+   and the Gate's minimum Power for every party member (bots excluded).
 3. Server creates a dungeon session with a unique `SessionId` and clones
    a dungeon template from `ServerStorage` into
    `Workspace.Runtime.DungeonSessions`, far away from the overworld.
@@ -288,6 +299,16 @@ Design principles:
 Full class roster, class quests, and advanced class trees are post-MVP
 (Phase 6).
 
+### 6.4 Hunter Rank and Power
+
+- **Hunter rank** (Zero → F → E → …) is a separate progression from
+  Level. Promotion requires clearing a server-validated trial boss
+  (§29). The rank system and the F Rank trial are built in Phase 4.
+- **Power** is one number the server calculates from level, attributes,
+  equipment, socketed Core, and skills. It is used for Gate entry (§29)
+  and shown on the HUD. The formula is defined in Phase 2 and must give
+  a new character at least the D Rank minimum.
+
 ------------------------------------------------------------------------
 
 ## 7. Hybrid Combat System
@@ -300,13 +321,15 @@ target lock helps attacks behave consistently.
 
 | Action | Description | Resource | Initial tuning (CombatConfig) |
 |---|---|---|---|
-| Basic Attack | One-handed sword, 3-hit combo chain | none | combo window and per-hit damage in config |
-| Dodge | Short dash in movement direction (or backwards if standing still) with i-frames | cooldown | ~0.3 s i-frames, ~1 s cooldown, ~12 studs |
+| Basic Attack | One-handed sword, 3-hit combo chain | none | next hit within ~0.6 s continues the combo; input buffered ~0.2 s; per-hit damage in config |
+| Dodge | Short dash in movement direction (or backwards if standing still) with i-frames; can cancel an attack's recovery | cooldown | ~0.3 s i-frames, ~1 s cooldown, ~12 studs |
 | Skill 1 – Spin Slash | Circular area attack around the player | mana + cooldown | ~30 mana, ~6 s cooldown, radius ~10 studs |
 | Lock Target | Toggle soft lock on the best target | — | acquire range ~50 studs, auto-release ~60 studs |
 | Cycle Target | Switch to the next valid target while locked | — | — |
 
-All numbers are starting values to be tuned during playtesting.
+All numbers are starting values to be tuned during playtesting. Combat
+feel rules are in §26: mashing Attack is enough for D Rank; timing and
+skills pay off at higher ranks.
 
 Later (not Phase 1): heavy/charged attack, block/guard, more skills,
 ultimate ability.
@@ -366,6 +389,10 @@ both PC and mobile.
 - Dodge i-frames: the server opens the invulnerability window when it
   accepts the dodge request, with a small capped allowance for player
   latency (`Player:GetNetworkPing()`).
+- Dodge may cancel attack recovery (§26). The server accepts it, ends the
+  attack, and never undoes a hit it has already resolved.
+- The input buffer (~0.2 s) is client-side only; the server still checks
+  combo cadence.
 
 ### 7.6 Combat Feel vs Latency
 
@@ -402,6 +429,10 @@ Technical rules:
 - Health and state are replicated with attributes; clients only read
   them.
 - The "Defeated" transition happens exactly once per death.
+- Dungeon enemies scale with the number of players; each bot counts as a
+  partial player (`DungeonConfig`, §25).
+- Bot companions (§25) run in the same central AI loop and follow the
+  same `ContextId` rules.
 
 Bosses use a small number of clearly telegraphed attacks. Prioritize
 readable behavior, fair hitboxes, and reliable multiplayer
@@ -425,8 +456,10 @@ MVP structure:
 5. Boss arena
 6. Completion and reward sequence, then exit
 
-Difficulty ranks follow §29. Build only **D Rank** first (lowest Gate),
-then **C Rank** after the first dungeon is fun and stable.
+Difficulty ranks follow §29. Build only **D Rank** first (lowest Gate,
+Phase 3). **C Rank** follows in Phase 6, after the first dungeon is fun
+and stable. Two more Gate types are built in Phase 4: the unranked
+**tutorial Gate** and the **F Rank trial** Gate (§29).
 
 ### 9.1 Death, Downed State, and Revive (dungeon)
 
@@ -442,7 +475,8 @@ then **C Rank** after the first dungeon is fun and stable.
 | Run failed | No dungeon completion rewards; players return to the gate area and can retry |
 
 All timers and values are in `DungeonConfig`. Downed/revive state is
-server-owned and implemented in Phase 3 with the first dungeon. Revive
+server-owned. Build order: Phase 3a solo run (HP 0 = run failed),
+Phase 3b downed/revive for parties, Phase 3c bot revive. Revive
 cost starts at 30% of max mana (tunable). The server checks mana when the
 revive starts and again when it completes. An interrupted revive costs
 nothing.
@@ -458,11 +492,17 @@ Rarity tiers: Common, Uncommon, Rare, Epic, Legendary.
 MVP uses a small, controlled item pool. Each item has a clear purpose and
 balanced stats.
 
-Equipment slots: Weapon, Armor, Accessory (future).
+Equipment slots: Weapon (with one Monster Core socket, §24), Armor,
+Accessory (future).
+
+Item stats: one main stat; Rare and above may add one bonus stat (§27).
+Dungeons also drop crafting materials: magic stones and monster remains
+(§24).
 
 Rewards are calculated and granted by the server, rolled individually
-per player, and protected against duplicate grants (exactly-once per
-player per session/enemy).
+per player (no shared or stolen loot), and protected against duplicate
+grants (exactly-once per player per session/enemy). Drop rates live in
+server-only config and are never replicated to clients.
 
 Avoid pay-to-win monetization.
 
@@ -473,7 +513,8 @@ Avoid pay-to-win monetization.
 Quest categories:
 
 - Main quests: guide the player through core progression.
-- Daily quests: repeatable objectives (future).
+- Daily and weekly quests: repeatable objectives using server time, each
+  reward claimed once (Phase 5 or later, §29).
 - Hidden quests: optional discoveries and secret conditions (future).
 
 For the MVP, implement only a few straightforward quests (Phase 4) that
@@ -501,6 +542,11 @@ Rules for the MVP:
   session; the session continues for the remaining members. On rejoin,
   the player starts in the overworld. No reward for an incomplete run.
 - **Empty session:** destroyed and cleaned up immediately.
+- **Bots:** only in one-player runs (up to 2). Bots do not count toward
+  the Power check, receive no rewards, and count as partial players for
+  enemy scaling (§25).
+- **Build order:** parties, downed/revive, and disconnect handling are
+  Phase 3b; bots are Phase 3c.
 - Friends in other servers join through Roblox's normal "Join" feature;
   no cross-server invites or matchmaking in the MVP.
 
@@ -522,8 +568,12 @@ MVP interface:
 - Quest tracker
 - Character/status screen
 - Inventory and equipment screen
-- Party status (including downed state)
+- Party status (including downed state and bots)
 - Dungeon objective and boss health
+- Power display [P2] and Hunter rank display [P4]
+- Gate panel: required vs current Power, names of members who are
+  short, solo / bot choice [P3]
+- Monster Core socket screen [P4]; crafting and selling screens [P5]
 
 **PC and mobile have equal priority.** From Phase 1:
 
@@ -561,6 +611,9 @@ Content is data-driven.
 - Quest state and reward eligibility
 - Party membership, dungeon sessions, downed/revive state
 - Inventory, equipment, currency, and item grants
+- Power calculation, Hunter rank, and trials
+- Bot companion AI
+- Monster Core drops, socketing, crafting, and selling
 - Class unlock validation and assignment
 - Anti-exploit validation and rate limits
 
@@ -573,17 +626,20 @@ or rewards from position or `Touched` events alone.
 ### 14.2 Explorer Hierarchy (target for the MVP)
 
 Create only what the current milestone needs. Phase tags show when each
-item appears.
+item appears (3a / 3b / 3c are the Phase 3 sub-steps).
 
 ```text
 ReplicatedStorage
-├─ Shared/                               ModuleScripts used by both sides (no secrets)
+├─ Shared/                               ModuleScripts used by both sides (no secrets, no drop rates)
 │  ├─ Config/
-│  │  ├─ CombatConfig                    [P1] combo, dodge, skill, mana, lock-on values
+│  │  ├─ CombatConfig                    [P1] combo, input buffer, dodge, skill, mana, lock-on values
 │  │  ├─ EnemyConfig                     [P1] enemy definitions
-│  │  ├─ ProgressionConfig               [P2] EXP curve, stat points
-│  │  ├─ ItemConfig                      [P2] item pool, rarities
-│  │  ├─ DungeonConfig                   [P3] dungeon layouts, revive timers, rewards
+│  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, Power weights
+│  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
+│  │  ├─ DungeonConfig                   [P3a] layouts, revive timers and cost, enemy scaling
+│  │  ├─ RankConfig                      [P3a] Hunter ranks, Gate ranks, minimum Power
+│  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
+│  │  ├─ CoreConfig                      [P4] Core definitions and displayed value ranges
 │  │  ├─ WorldConfig                     [P4] regions, gates
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
@@ -591,37 +647,42 @@ ReplicatedStorage
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
    ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
-   ├─ PlayerStateSync   RemoteEvent S→C  [P2] profile/progression/inventory updates
-   ├─ InventoryRequest  RemoteEvent C→S  [P2] equip / unequip intent
-   ├─ DungeonRequest    RemoteEvent C→S  [P3] enter / leave intent
-   └─ PartyRequest      RemoteEvent C→S  [P3] create / invite / accept / leave / kick
+   ├─ PlayerStateSync   RemoteEvent S→C  [P2] profile, Power, rank, inventory updates
+   ├─ InventoryRequest  RemoteEvent C→S  [P2] equip / unequip; [P4] socket / unsocket Core
+   ├─ DungeonRequest    RemoteEvent C→S  [P3a] enter (gate, bot count) / leave
+   ├─ PartyRequest      RemoteEvent C→S  [P3b] create / invite / accept / leave / kick
+   └─ CraftingRequest   RemoteEvent C→S  [P5] craft Core / sell materials
 
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
+├─ ServerConfig/
+│  └─ LootConfig                         [P3a] drop rates (server-only, never replicated)
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames
 │  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock
-│  ├─ ProgressionService                 [P2]
-│  ├─ InventoryService                   [P2]
-│  ├─ DungeonService                     [P3] sessions, objectives, cleanup
-│  ├─ RewardService                      [P3] exactly-once grants
+│  ├─ ProgressionService                 [P2] EXP, level, attributes
+│  ├─ InventoryService                   [P2] items, equipment; [P4] Core socketing
+│  ├─ PowerService                       [P2] server-side Power calculation
+│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup
+│  ├─ RewardService                      [P3a] exactly-once grants, one-time grants (tutorial Core)
+│  ├─ PartyService                       [P3b]
+│  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out
+│  ├─ BotService                         [P3c] bot companions (runs in the central AI loop)
+│  ├─ RankService                        [P4] Hunter rank, trial results, promotion
 │  ├─ WorldService                       [P4]
-│  ├─ QuestService                       [P4]
-│  ├─ PartyService                       [P3]
-│  ├─ ReviveService                      [P3] downed / revive / bleed-out
-│  ├─ BotService                         [P3] bot companions
-│  ├─ CraftingService                    [P5] cores, selling
+│  ├─ QuestService                       [P4] main quests; [P5+] daily / weekly
+│  ├─ CraftingService                    [P5] Core crafting, material selling
 │  └─ ClassService                       [P6]
 └─ ServerModules/
-   ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players later)
+   ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
    ├─ RateLimiter                        [P1] token bucket per player per remote
    ├─ TargetValidator                    [P1] exists, alive, same context, in range
    └─ HitQuery                           [P1] wrapper around spatial queries
 
 ServerStorage
 ├─ EnemyTemplates/                       [P1]
-├─ DungeonTemplates/                     [P3]
+├─ DungeonTemplates/                     [P3a] D Rank layout; [P4] tutorial and F Rank trial
 └─ ItemAssets/                           [P2]
 
 StarterPlayer
@@ -633,7 +694,7 @@ StarterPlayer
 │     ├─ CameraController                [P1]
 │     ├─ TargetLockController            [P1]
 │     ├─ CombatController                [P1]
-│     └─ HudController                   [P1] HP, mana, cooldowns, target indicator
+│     └─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] Power
 └─ StarterCharacterScripts/
    └─ Health (empty Script)              [P1] disables Roblox's default HP regeneration
 
@@ -645,19 +706,25 @@ Workspace                                (geometry lives in the place file, not 
 ├─ World/  (Regions, PointsOfInterest, SpawnLocations, Gates)   [P4]
 └─ Runtime/
    ├─ Enemies/                           [P1] spawned by the server
-   └─ DungeonSessions/                   [P3] cloned dungeon instances
+   └─ DungeonSessions/                   [P3a] cloned dungeon instances
 ```
 
-Changes from v0.2: one LocalScript bootstrap instead of several
-LocalScripts (deterministic start order); `TargetRequest` removed (lock
-state is client-only, the target travels with each action); generic
-`UIUpdate` replaced by specific remotes; `TargetService` folded into
-`CombatService` + `TargetValidator`.
+Notes:
+
+- `ItemConfig` and `CoreConfig` are shared because the client displays
+  them. Core value ranges are shown to players (§29), but the server
+  always rolls the value. Drop rates stay in `ServerConfig/LootConfig`.
+- The revive interaction uses a `ProximityPrompt` on the downed player;
+  the server re-validates distance, mana, and state (§14.9).
+- Tutorial and trial Gates use `DungeonRequest` with a different gate
+  id; no extra remote is needed.
+- Kept from v0.3: one LocalScript bootstrap per side, specific remotes
+  instead of a generic `UIUpdate`, no `TargetRequest`.
 
 ### 14.3 Rojo Project Layout
 
 ```text
-VOIDRA/                      (Git repository)
+SoloPlay/                    (Git repository; game name: VOIDRA)
 ├─ default.project.json        Rojo mapping
 ├─ rokit.toml                  pinned tool versions (Rojo, selene, StyLua)
 ├─ selene.toml, stylua.toml    lint / format settings
@@ -683,19 +750,31 @@ VOIDRA/                      (Git repository)
 - `PlayerDataService`: load, validate, version, session-lock, and save
   player profiles.
 - `ProgressionService`: EXP, levels, stat points, attribute changes.
-- `InventoryService`: item ownership, equipment, inventory validation.
+- `InventoryService`: item ownership, equipment, Core socketing,
+  inventory validation.
+- `PowerService`: calculates Power from level, attributes, equipment,
+  Core, and skills; read by `DungeonService` for Gate checks.
 - `DungeonService`: dungeon lifecycle, session state, objectives,
   cleanup.
-- `RewardService`: reward calculation and exactly-once grant safeguards.
+- `RewardService`: reward calculation and exactly-once grant safeguards,
+  including one-time grants (tutorial Core) and quest reward claims.
 - `WorldService`: region state, world interactions, spawn rules.
 - `QuestService`: quest progress and completion validation.
 - `PartyService`: party ownership, membership, capacity.
-- `ReviveService`: downed state, revive interaction, bleed-out.
+- `ReviveService`: downed state, revive interaction (mana cost),
+  bleed-out.
+- `BotService`: bot companions: spawn, follow, attack, dodge clear
+  telegraphs, revive; runs in the central AI loop.
+- `RankService`: Hunter rank, trial results, promotion.
+- `CraftingService`: Core crafting and material selling as atomic,
+  non-replayable transactions.
 - `ClassService`: class unlock conditions, selection, class config.
 
 Services expose `Init()` and `Start()`. `Bootstrap` requires them in a
 fixed order, calls `Init()` on all, then `Start()` on all. No circular
-dependencies. No third-party framework is required for the MVP.
+dependencies (for example: `PlayerDataService` ← `ProgressionService` /
+`InventoryService` ← `PowerService` ← `DungeonService`). No third-party
+framework is required for the MVP.
 
 ### 14.5 Context and Session Scoping (from Phase 1)
 
@@ -722,13 +801,22 @@ Phase 3+.
   reviewing them (backdoor risk).
 - Any player-entered text shown to others must be filtered with
   `TextService`. The MVP avoids custom player text.
+- Drop rates are server-only. Power is calculated only on the server;
+  the client value is for display.
+- Crafting, selling, socketing, and reward claims are atomic and
+  idempotent: each request is checked against the current profile state,
+  so a repeated or replayed request cannot grant twice.
 
 ### 14.7 Data Persistence
 
 Persistence is introduced in **Phase 2** (moved from Phase 7 in v0.2),
 because inventory and rewards depend on it.
 
-- Profile schema with `Version` and safe defaults.
+- Profile schema with `Version` and safe defaults. Planned contents:
+  level, EXP, attributes, equipment and items (with rolled stats),
+  materials, Monster Cores (with rolled values) and the socketed Core,
+  Hunter rank, one-time flags (tutorial done, first Core granted), quest
+  progress and claim times.
 - **Session locking** to prevent item duplication across servers
   (ProfileStore library, or a custom `UpdateAsync`-based lock; verify
   the current ProfileStore API before use).
@@ -763,6 +851,8 @@ Check these against current Roblox Creator Documentation before coding:
 - Animation asset permissions (animations generally must be owned by the
   experience owner).
 - Streaming behaviour of models and `RequestStreamAroundAsync`.
+- `ProximityPrompt` hold events on the server (for the ~3 s revive with
+  mana checks at start and completion).
 
 ------------------------------------------------------------------------
 
@@ -796,32 +886,42 @@ animations (they must be re-uploaded if ownership changes).
 
 ## 16. MVP / First Vertical Slice Scope and Acceptance Criteria
 
-### Vertical slice content
+The vertical slice is complete at the end of Phase 4; the MVP public
+release is the end of Phase 7 (§28).
+
+### Vertical slice content (end of Phase 4)
 
 - Test arena (Phase 1), then a graybox dungeon reachable from a test hub
   (Phase 3)
 - One compact overworld region with a safe Hub and one encounter area
   (Phase 4)
-- One dungeon gate and one same-server dungeon session
+- Tutorial Gate with the first-5-minutes flow and a fixed first Monster
+  Core that can be socketed (Phase 4)
+- One D Rank dungeon (fixed layout) entered through a Gate with a
+  minimum Power check
+- F Rank trial Gate and Hunter rank promotion (Phase 4)
 - One regular enemy type initially, expanding to three
-- One boss
+- One dungeon boss and one trial boss
 - One weapon: one-handed sword
 - Hybrid combat: 3-hit combo, dash dodge, Spin Slash skill (mana +
   cooldown), soft target lock
 - Third-person camera, PC and mobile controls
-- Basic EXP and level progression
-- Small inventory and one or two equipment drops
+- Basic EXP, level, and Power
+- Small inventory, one or two equipment drops, and saved material drops
 - Persistence with session locking
-- Party up to four players with downed/revive
+- Party up to four players with downed/revive (mana cost)
+- Up to 2 bot companions for one-player runs
 
-### Later MVP additions
+### After the vertical slice (Phase 5–6, before public release)
 
+- Monster Core crafting, selling, and random Core values
+- Random room order and special dungeons
+- Daily and weekly quests (once the core loop is fun)
 - More enemy types and weapon types
 - First class unlock path
-- More quests and world activities
-- C Rank dungeon variant
+- C Rank dungeon
 
-### Acceptance criteria
+### Acceptance criteria (vertical slice)
 
 A test group should be able to:
 
@@ -837,8 +937,15 @@ A test group should be able to:
 8. Receive a valid reward once, not multiple times from repeated
    requests.
 9. Play with 2–4 players in the same party/session and revive a downed
-   teammate.
+   teammate (revive costs mana).
 10. Leave and rejoin without losing saved progression.
+11. Play a one-player run with bots; a bot revives the downed player
+    under the same mana rule; bots receive no rewards.
+12. Be refused at a Gate when a party member's Power is below the
+    minimum, with the Gate panel naming who is short.
+13. Finish the tutorial Gate, receive the first Monster Core exactly
+    once, and socket it.
+14. Clear the F Rank trial and be promoted exactly once.
 
 Test solo play, disconnects, malformed remote requests, repeated reward
 requests, failed data saves, and mobile input usability.
@@ -856,10 +963,10 @@ first milestones reveal the actual pace.
 |---|---|---|
 | 0 | Pre-production | ✅ Complete (this document) |
 | 1 | Foundation + Combat Prototype | Third-person character, PC + mobile input, soft lock, sword combo, dodge, Spin Slash with mana, one enemy, test arena |
-| 2 | RPG Core + Persistence Foundation | Profile schema + session lock, EXP/levels 1–10, attributes, inventory and equipment basics |
-| 3 | Dungeon Loop (graybox), split into 3a-3c | 3a: solo run, boss, exactly-once rewards, material drops. 3b: same-server party, downed/revive, disconnect handling, session isolation. 3c: bot companions |
-| 4 | World Vertical Slice | Hub settlement, one encounter area, gate placement, 1–3 quests, enemy roster to three types |
-| 5 | Depth and Multiplayer Polish | Monster Core crafting, selling, random rooms and special dungeons, movement sanity checks, load tests |
+| 2 | RPG Core + Persistence Foundation | Profile schema + session lock, EXP/levels 1–10, attributes, inventory and equipment basics, server-side Power |
+| 3 | Dungeon Loop (graybox), split into 3a–3c | 3a: D Rank Gate with Power check, fixed-layout solo run, boss, exactly-once rewards, saved material drops. 3b: same-server party, downed/revive with mana cost, enemy scaling, disconnect handling, session isolation. 3c: bot companions |
+| 4 | World Vertical Slice | Hub settlement, one encounter area, gate placement, tutorial Gate and first-5-minutes flow, minimal Core socketing, Hunter rank system and F Rank trial, 1–3 quests, enemy roster to three types. **Vertical slice complete.** |
+| 5 | Depth and Multiplayer Polish | Monster Core crafting, selling, random Core values, random rooms and special dungeons, daily/weekly quests (if the core loop is fun), movement sanity checks, load tests |
 | 6 | Class Unlock + Content | First unlockable class, class-specific skill, C Rank dungeon |
 | 7 | Hardening, Polish, Public Release | Persistence failure tests, anti-exploit audit, mobile performance, UI polish, Roblox maturity/compliance questionnaire, playtests, release candidate |
 
@@ -917,8 +1024,9 @@ progression, inventory, classes, or dungeons in this phase.
 #### M3. Server combat core + training dummy
 - `Remotes` folder, `CombatAction` / `CombatFeedback`, `Validate`,
   `RateLimiter`, `CombatantRegistry`, `TargetValidator`, `HitQuery`.
-- `CombatService` handles the 3-hit sword combo with server-side cadence
-  checks and hit detection.
+- `CombatService` handles the 3-hit sword combo (next hit within ~0.6 s)
+  with server-side cadence checks and hit detection. The client buffers
+  attack input for ~0.2 s.
 - A static training dummy with server-owned health shown above it.
 - **Done when:** attacking the dummy reduces its health; exploit tests
   from the Studio command bar (wrong types, NaN, unknown action,
@@ -946,7 +1054,7 @@ progression, inventory, classes, or dungeons in this phase.
 
 #### M6. Dodge, Spin Slash, mana, HUD bars
 - Dash dodge (client movement) with server-side i-frame window and
-  cooldown.
+  cooldown; dodge can cancel an attack's recovery.
 - Spin Slash: server checks mana and cooldown, deducts mana, performs an
   area hit query.
 - Server-owned mana with regeneration.
@@ -983,6 +1091,9 @@ progression, inventory, classes, or dungeons in this phase.
 - Do not build the dungeon until the combat sandbox is fun and stable.
 - Do not build the Open World until the graybox dungeon loop works.
 - Do not build many enemies before one enemy AI is reliable.
+- Do not build bots (3c) before parties and revive (3b) work.
+- Do not build Core crafting or selling before socketing the tutorial
+  Core works.
 - Do not add class progression before base combat and stats are defined.
 - Do not introduce separate Places / `TeleportService` until same-server
   dungeon sessions have been evaluated.
@@ -995,9 +1106,10 @@ progression, inventory, classes, or dungeons in this phase.
 
 - More weapon types
 - Class specialization and evolution
-- More dungeon ranks
+- Dungeon ranks B and above (§29)
 - Elite and hidden dungeons
-- Companion system (original design)
+- Original summon / companion system (parked, §18.1; separate from bot
+  companions in §25)
 - Larger explorable regions
 - Raid bosses
 - Guilds
@@ -1033,7 +1145,7 @@ Principles:
 
 ## 20. Confirmed Decisions and Remaining Questions
 
-### 20.1 Confirmed (v0.3)
+### 20.1 Confirmed (v0.4.1)
 
 | Area | Decision |
 |---|---|
@@ -1047,7 +1159,7 @@ Principles:
 | Dodge | Dash + i-frames + cooldown |
 | Skill resource | Mana + cooldown |
 | First skill | Spin Slash (area around player) |
-| Death in dungeon | Downed → teammate revive; all down = fail; solo = fail |
+| Death in dungeon | Downed → teammate or bot revive (costs 30% of max mana); all down = fail; true solo = fail |
 | Death in overworld | Respawn at Hub, no penalty |
 | Terminology | Keep Hunter / Gate / letter ranks (§29); shadow summon removed |
 | Name (v0.4) | VOIDRA |
@@ -1055,6 +1167,11 @@ Principles:
 | Combat feel (v0.4) | Mix of action, timing and skills; simple on mobile |
 | Dungeons (v0.4) | Room-to-boss, randomized, normal and special |
 | Growth (v0.4) | Level, equipment and skills matter about equally |
+| Bots (v0.4) | Up to 2 in one-player runs, Phase 3c |
+| Hunter ranks (v0.4) | Zero → … → Absolute Zero; promotion by trial boss |
+| Gate entry (v0.4) | Minimum Power, server-calculated; D 100, C 250 to start |
+| Dungeon rank order (v0.4.1) | D in Phase 3, C in Phase 6 |
+| F Rank trial (v0.4.1) | Built in Phase 4 with the tutorial |
 | Phase order | Graybox dungeon loop before Open World |
 | Party | Same-server only; no join-in-progress |
 | Class system | Unlock later through progression |
@@ -1067,6 +1184,10 @@ Principles:
 |---|---|---|
 | Exact PC / controller key bindings | Proposed in M2, tuned in playtest | M2 |
 | AGI effect | Attack speed or dodge cooldown | Phase 2 |
+| Power formula and weights | Level + attributes + equipment + Core + skills; new character ≥ D minimum | Phase 2 |
+| Enemy scaling per player and per bot | Bot = partial player (value in config) | Phase 3b–3c |
+| Final names and effects of the first three Cores | §24 proposals | Phase 4 |
+| F Rank trial boss design | Reuse the boss arena with a new trial boss | Phase 4 |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
 | Partial rewards on failed run | None | Phase 3 |
 | Story, factions, god and enemy names | To be written | Phase 4 |
@@ -1094,6 +1215,10 @@ Principles:
 | Beginner workflow friction (Rojo, Git) | Step-by-step setup guide in M0; GitHub Desktop; small milestones |
 | Claude cannot run Studio | Detailed test checklists; unit tests for pure logic with Lune where possible |
 | Malicious Toolbox models/plugins | Do not use script-containing free models without review; `LoadStringEnabled` off |
+| Bot companion AI is the most complex AI in the game | Build after parties/revive work (3c); add behaviours one at a time: follow → attack → revive → dodge; reuse the central AI loop |
+| Duplication through crafting, selling, or replayed reward requests | Atomic, idempotent server transactions on the session-locked profile; no trading |
+| Power formula imbalance (new players blocked, or Gates trivial) | Data-driven weights; test that a new character meets the D minimum; tune after Phase 3 playtests |
+| Content suitability for younger players | Keep dark themes mild; answer the Roblox maturity questionnaire accurately in Phase 7 |
 | Terminology resembling an existing IP (Hunter / Gate / letter ranks) | Accepted by the developer for now; shadow summon removed; revisit before public launch if needed |
 | Roblox publishing requirements | Complete the maturity/compliance questionnaire and review Roblox community standards in Phase 7 |
 
@@ -1114,6 +1239,29 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.1
+- Consolidation only, no new features: merged §2.1 and §24–§29 into the
+  earlier sections and removed the "newer sections win" rule.
+- Resolved conflicts: the C Rank dungeon is Phase 6 (§29 previously put
+  it in the vertical slice); the Hunter rank system and F Rank trial are
+  Phase 4 (previously unscheduled).
+- §3: added Monster Cores, Hunter rank, dungeon ranks, Gate Power, tone.
+- §6.4: added Hunter Rank and Power.
+- §7, M3, M6: added combo window, input buffer, and dodge-cancel (§26).
+- §9.1: build order for solo fail (3a), party revive (3b), bot revive (3c).
+- §10, §14.6: drop rates moved to server-only config (`ItemConfig` was
+  shared); atomic, idempotent transactions.
+- §14.2, §14.4: added `PowerService`, `RankService`, `RankConfig`,
+  `BotConfig`, `CoreConfig`, `LootConfig`, `CraftingRequest`; Core
+  socketing in `InventoryService`; sub-phase tags 3a–3c.
+- §14.7: listed planned profile contents.
+- §16: vertical slice content and acceptance criteria now cover the
+  tutorial Core, Power gate, F Rank trial, and bots.
+- §17.1: phase rows match the above; new phase gates for bots and
+  crafting.
+- §20, §21: new decisions, open questions, and risks.
+- Repository file is now `docs/GDD.md` (version in the header).
 
 ### v0.4
 - Renamed SoloPlay to VOIDRA: Rank Zero.
@@ -1173,9 +1321,10 @@ deeper players combine Cores with stats and skills.
 
 Server owns drops, crafting, selling and socketing. Each transaction is
 atomic and cannot be replayed. No trading and no paid Cores.
-Phase 3a drops and saves materials; crafting and selling arrive in Phase 5.
+Phase 3a drops and saves materials; socketing arrives in Phase 4 (tutorial
+Core, §29); crafting and selling arrive in Phase 5.
 
-## 25. Bot Companions
+## 25. Bot Companions (Phase 3c)
 - Optional. A player with no party may add bots or play true solo.
 - Target difficulty: easier than true solo, but bots must not clear the
   dungeon for the player.
@@ -1202,15 +1351,15 @@ Phase 3a drops and saves materials; crafting and selling arrive in Phase 5.
 - Drop rates live in server-only config.
 
 ## 28. Scope Definitions
-- **Vertical slice:** end of Phase 4 (combat, one dungeon with party,
-  revive and bots, one region, persistence).
+- **Vertical slice:** end of Phase 4 (combat, one D Rank dungeon with
+  party, revive and bots, tutorial Gate, F Rank trial, one region,
+  persistence).
 - **MVP public release:** end of Phase 7, including Phase 5 and 6 content.
 - The §16 acceptance criteria apply to the vertical slice.
 
 ------------------------------------------------------------------------
 
 ## 29. Ranks, First Session and Return Reasons
-Where older text mentions only E–D ranks, this section wins.
 
 ### Hunter ranks
 Zero → F → E → D → C → B → A → S → SS → SSS → **Absolute Zero**
@@ -1233,12 +1382,15 @@ entry.
   ranks when their content is built.
 - The Gate UI shows required and current Power and names who is short.
 
-Ranks are data-driven. The vertical slice builds D, then C. Higher ranks
-are added after release testing; do not build content for them early.
+Ranks are data-driven. The vertical slice builds D; C follows in
+Phase 6. Higher ranks are added after release testing; do not build
+content for them early.
 
 ### First 5 minutes (Phase 4)
 Spawn → tutorial Gate → learn attack and dodge → small boss → first
 Monster Core (fixed, granted once). Show the next goal: F Rank trial.
+The Hunter rank system and the F Rank trial (a trial boss reusing the
+boss arena) are built in Phase 4, so this goal is playable.
 The tutorial Gate is an easy, unranked Gate.
 Because socketing is needed here, a minimal equip-Core feature moves to
 Phase 4; crafting and selling stay in Phase 5.
