@@ -11,7 +11,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 |---|---|---|---|
 | M0 | Project foundation | 🧪 | Code delivered. Developer follows [SETUP.md](SETUP.md) Tests 1–4 |
 | M1 | Test arena, movement, camera | 🧪 | Built while the developer was away; test with [tests/M1.md](tests/M1.md) after M0 |
-| M2 | Input abstraction + touch controls | ⏳ | |
+| M2 | Input abstraction + touch controls | 🧪 | Test with [tests/M2.md](tests/M2.md) after M1 |
 | M3 | Server combat core + training dummy | ⏳ | |
 | M4 | Soft target lock | ⏳ | |
 | M5 | Enemy AI (one enemy) | ⏳ | Decide experience owner before uploading animations |
@@ -32,6 +32,24 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 - [ ] Developer: Play prints the expected start order (Test 1)
 - [ ] Developer: change and revert with Git (Test 2)
 - [ ] Developer: `selene src` and `stylua --check src` pass with the Roblox std (Test 3)
+
+## M2 checklist
+
+- [x] `InputConfig`: action list, keyboard/mouse, controller, touch layout
+- [x] `InputController`: one `Trigger()` for every input path; `BindAction()` for owners;
+      `ActionTriggered` signal; unknown or doubly bound keys stop the game with a clear error
+- [x] `TouchControlsController`: 5 round buttons, shown only for touch, scaled on small screens
+- [x] `HudController`: "not available yet" message; Studio-only input debug panel
+- [x] `Shared.Util.Signal` and `Shared.Util.ActionBindings` with Lune unit tests (13 tests pass)
+- [x] Test checklist in Thai ([tests/M2.md](tests/M2.md)); bindings recorded in GDD §7.7
+- [ ] Developer: Tests 1–6 in tests/M2.md (Test 4 needs a controller; Tests 7–8 optional)
+
+Assumptions to confirm in the M2 test:
+- Roblox's jump button size and position are taken from the PlayerModule
+  code (70 px on small screens, 120 px otherwise). If Roblox changed it,
+  the touch buttons may overlap it; positions are in `InputConfig.Touch`.
+- `UserInputService.PreferredInput` reports `Touch` in Studio's Device
+  Emulator, so the touch buttons appear there.
 
 ## Testing order
 

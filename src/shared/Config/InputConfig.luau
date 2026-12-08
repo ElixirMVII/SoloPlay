@@ -1,0 +1,79 @@
+--!strict
+--[[
+	InputConfig
+	Roblox path: ReplicatedStorage.Shared.Config.InputConfig (ModuleScript)
+	File:        src/shared/Config/InputConfig.luau
+
+	Game actions and the keys / buttons that trigger them (GDD §7.1, §7.7, §13).
+	Change bindings here, not in controller code. Combat code never looks at keys; it only
+	sees action names such as "Dodge".
+]]
+
+local InputConfig = {}
+
+-- Every action the player can trigger. Names are used in code and shown in the HUD.
+InputConfig.Actions = table.freeze({
+	"BasicAttack",
+	"Dodge",
+	"Skill1",
+	"LockTarget",
+	"CycleTarget",
+})
+
+-- Keyboard and mouse. Keys Roblox already uses are avoided:
+--   W A S D / arrows (move), Space (jump), Shift (Shift Lock), I / O and mouse wheel (zoom),
+--   right mouse (turn camera), Tab (player list), / (chat), Esc (menu), 1-9 and ` (backpack).
+-- Mouse buttons are Enum.UserInputType values; keys are Enum.KeyCode values.
+local keyboardMouse: { [string]: { EnumItem } } = {
+	BasicAttack = { Enum.UserInputType.MouseButton1 },
+	Dodge = { Enum.KeyCode.Q },
+	Skill1 = { Enum.KeyCode.E },
+	LockTarget = { Enum.UserInputType.MouseButton3, Enum.KeyCode.Z },
+	CycleTarget = { Enum.KeyCode.X },
+}
+InputConfig.KeyboardMouse = table.freeze(keyboardMouse)
+
+-- Controller (Xbox-style names; PlayStation: X = Square, B = Circle, Y = Triangle).
+-- Roblox already uses: left stick (move), right stick (camera), ButtonA (jump),
+-- right-stick click ButtonR3 (camera zoom), ButtonSelect / ButtonStart (menus).
+local gamepad: { [string]: { EnumItem } } = {
+	BasicAttack = { Enum.KeyCode.ButtonX },
+	Dodge = { Enum.KeyCode.ButtonB },
+	Skill1 = { Enum.KeyCode.ButtonY },
+	LockTarget = { Enum.KeyCode.ButtonR1 },
+	CycleTarget = { Enum.KeyCode.ButtonL1 },
+}
+InputConfig.Gamepad = table.freeze(gamepad)
+
+export type TouchButton = {
+	Label: string,
+	-- Button centre, in pixels from the bottom-right corner of the screen: X to the left, Y up.
+	Offset: Vector2,
+	-- Button width and height in pixels.
+	Size: number,
+}
+
+-- On-screen buttons for phones and tablets (right thumb). Values are for a large screen;
+-- small screens use the same layout scaled down by SmallScreenScale.
+-- The bottom-right corner is left empty for Roblox's jump button (about X 40-175, Y 30-215 in
+-- these units on both screen sizes), and the left side is left for the movement thumbstick.
+local touchButtons: { [string]: TouchButton } = {
+	BasicAttack = { Label = "Attack", Offset = Vector2.new(255, 95), Size = 110 },
+	Dodge = { Label = "Dodge", Offset = Vector2.new(230, 230), Size = 80 },
+	Skill1 = { Label = "Skill", Offset = Vector2.new(350, 200), Size = 80 },
+	LockTarget = { Label = "Lock", Offset = Vector2.new(120, 275), Size = 64 },
+	CycleTarget = { Label = "Next", Offset = Vector2.new(45, 275), Size = 56 },
+}
+
+InputConfig.Touch = table.freeze({
+	-- Same rule Roblox uses to pick its smaller jump button: shorter screen side <= 500 px.
+	SmallScreenMaxAxis = 500,
+	SmallScreenScale = 0.6,
+	Buttons = table.freeze(touchButtons),
+})
+
+-- In Studio only: show the input debug panel (which action fired, from which device).
+-- It never appears in the published game.
+InputConfig.DebugOverlayInStudio = true
+
+return table.freeze(InputConfig)

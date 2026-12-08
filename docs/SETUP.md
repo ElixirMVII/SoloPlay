@@ -39,7 +39,8 @@ Claude เขียนโค้ดในไฟล์ src/ → push ขึ้น 
 
 ### 1.2 Rokit (ตัวติดตั้งเครื่องมือ)
 
-Rokit ติดตั้ง Rojo, selene และ StyLua ให้ตรงเวอร์ชันที่โปรเจกต์กำหนดไว้ใน `rokit.toml`
+Rokit ติดตั้ง Rojo, selene, StyLua และ Lune ให้ตรงเวอร์ชันที่โปรเจกต์กำหนดไว้ใน `rokit.toml`
+(Lune ใช้รัน unit test ในโฟลเดอร์ `tests/` ตั้งแต่ M2)
 
 1. กดปุ่ม Start พิมพ์ `PowerShell` แล้วเปิด **Windows PowerShell**
 2. วางคำสั่งนี้แล้วกด Enter:
@@ -59,7 +60,7 @@ Rokit ติดตั้ง Rojo, selene และ StyLua ให้ตรงเ�
 `curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash`
 แล้วปิด/เปิด Terminal ใหม่
 
-### 1.3 ติดตั้ง Rojo, selene และ StyLua
+### 1.3 ติดตั้ง Rojo, selene, StyLua และ Lune
 
 1. ใน GitHub Desktop เมนู **Repository → Open in Command Prompt**
    (อาจชื่อ *Open in PowerShell* ขึ้นกับการตั้งค่า; 🍎 *Open in Terminal*)
@@ -201,12 +202,12 @@ StarterPlayer
 
 ```text
 selene src
-stylua --check src
+stylua --check src tests
 ```
 
 - `selene` ครั้งแรกจะดาวน์โหลดข้อมูล Roblox API (ต้องต่ออินเทอร์เน็ต)
   ผลที่ถูกต้องคือ `0 errors` และ `0 warnings`
-- `stylua --check src` ต้องไม่แสดงอะไรเลย ถ้าไม่แสดงอะไรแปลว่าผ่าน
+- `stylua --check src tests` ต้องไม่แสดงอะไรเลย ถ้าไม่แสดงอะไรแปลว่าผ่าน
 
 ### Test 4: บันทึก place
 

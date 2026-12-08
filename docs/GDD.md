@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.2
+**Document version:** 0.4.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -355,9 +355,8 @@ ultimate ability.
   from view for a short time, or stops existing on the client (streamed
   out).
 - Clear target indicator on the locked enemy.
-- PC: lock with a key (e.g. middle mouse or `Q`); mobile: on-screen lock
-  button; controller: right-stick click. Exact bindings are decided in
-  M2.
+- PC: middle mouse or `Z`; mobile: on-screen Lock button; controller:
+  `R1`. Full bindings are in §7.7.
 - A hard-lock camera mode may be added later as an optional setting, but
   it is not in the MVP.
 
@@ -408,6 +407,29 @@ playtest (§20.2). Values live in `CameraConfig`.
 - Enemy attacks use readable telegraphs of at least ~0.4–0.6 s so players
   on mobile networks can dodge.
 - Test with simulated network lag in Studio before tuning.
+
+### 7.7 Input Bindings (decided in M2)
+
+| Action | Keyboard / mouse | Controller | Touch button |
+|---|---|---|---|
+| Basic Attack | Left mouse | `ButtonX` (PS: Square) | Attack |
+| Dodge | `Q` | `ButtonB` (PS: Circle) | Dodge |
+| Skill 1 | `E` | `ButtonY` (PS: Triangle) | Skill |
+| Lock Target | Middle mouse or `Z` | `R1` | Lock |
+| Cycle Target | `X` | `L1` | Next |
+
+- Keys Roblox already uses are left alone: movement, `Space` (jump),
+  `Shift` (Shift Lock), `I`/`O` and the mouse wheel (zoom), `Tab`, `/`,
+  `Esc`, `1`–`9` and `` ` ``; on a controller, `ButtonA` (jump) and the
+  right-stick click (camera zoom). The right-stick click was the first
+  idea for Lock Target (§7.3); `R1` is used instead to avoid that clash.
+- Touch buttons sit in the bottom-right corner for the right thumb,
+  clear of Roblox's jump button and the thumbstick, and are shown only
+  while the player is using touch.
+- Later: Phase 3b revive and other `ProximityPrompt` interactions must
+  not use `E` (Skill 1); use `F` or another free key.
+- All bindings live in `InputConfig`; combat code only sees action
+  names.
 
 ------------------------------------------------------------------------
 
@@ -640,6 +662,8 @@ ReplicatedStorage
 ├─ Shared/                               ModuleScripts used by both sides (no secrets, no drop rates)
 │  ├─ Config/
 │  │  ├─ CombatConfig                    [P1] combo, input buffer, dodge, skill, mana, lock-on values
+│  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout
+│  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
 │  │  ├─ EnemyConfig                     [P1] enemy definitions
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
@@ -650,7 +674,11 @@ ReplicatedStorage
 │  │  ├─ WorldConfig                     [P4] regions, gates
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
-│  └─ Util/Validate                      [P1] type / NaN / range helpers
+│  └─ Util/
+│     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
+│     ├─ Signal                          [P1] events between our own modules
+│     ├─ ActionBindings                  [P1] checks InputConfig bindings (no key bound twice)
+│     └─ Validate                        [P1] type / NaN / range helpers
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
    ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
@@ -705,8 +733,9 @@ StarterPlayer
 └─ StarterCharacterScripts/
    └─ Health (empty Script)              [P1] disables Roblox's default HP regeneration
 
-StarterGui
-└─ HUD (ScreenGui)                       [P1]
+PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
+├─ HUD (ScreenGui)                       [P1] HudController
+└─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (geometry lives in the place file, not in Rojo)
 ├─ TestArena/  (+ EnemySpawns/)          [P1] graybox, built by Rojo from src/world
@@ -855,7 +884,10 @@ because inventory and rewards depend on it.
 Check these against current Roblox Creator Documentation before coding:
 
 - Input: Roblox's Input Action System vs `ContextActionService`
-  (choose one behind `InputController`).
+  (choose one behind `InputController`). **Decided in M2:**
+  `UserInputService` events behind `InputController` (neither of the
+  two is needed yet; either can replace it later without touching
+  combat code). Touch buttons follow `UserInputService.PreferredInput`.
 - `UnreliableRemoteEvent` payload limits (only if used for cosmetic
   effects).
 - ProfileStore API and limits.
@@ -1251,6 +1283,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.3
+- Input bindings decided in M2 (§7.7). Lock Target on a controller is
+  `R1`, not the right-stick click, which Roblox's camera already uses.
+- §14.2: `InputConfig`, `CameraConfig`, `Util/Signal`,
+  `Util/ActionBindings` added; HUD and touch buttons are built at
+  runtime in `PlayerGui` instead of `StarterGui`.
+- §14.9: input approach decided (`UserInputService`).
 
 ### v0.4.2
 - M1 implementation notes: camera uses zoom limits, a lifted focus, and

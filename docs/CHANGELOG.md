@@ -5,6 +5,23 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M2 Input abstraction + touch controls
+- `Shared.Config.InputConfig`: actions (BasicAttack, Dodge, Skill1,
+  LockTarget, CycleTarget), keyboard/mouse and controller bindings, touch
+  button layout. Bindings are listed in GDD §7.7.
+- `InputController`: reads keyboard, mouse and controller with
+  `UserInputService` (ignores input already used by chat or UI) and
+  sends every input path through one `Trigger()`. Controllers own an
+  action with `BindAction()`; others listen to `ActionTriggered`.
+- `TouchControlsController`: on-screen buttons in the bottom-right
+  corner, shown only while the player uses touch, smaller on small
+  screens.
+- `HudController`: message line for unavailable actions and a
+  Studio-only input debug panel.
+- `Shared.Util.Signal`, `Shared.Util.ActionBindings`, and Lune unit
+  tests in `tests/`. Lune 0.11.2 added to `rokit.toml`.
+- `docs/tests/M2.md`: M2 test checklist (Thai).
+
 ### Added: M1 Test arena, movement, camera
 - `Workspace.TestArena`: graybox arena built by Rojo from
   `src/world/TestArena.model.json` (walls, corridor with low ceiling,

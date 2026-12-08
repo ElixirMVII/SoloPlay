@@ -9,6 +9,7 @@ Monster Cores. Hobby project, work in progress.
 | [docs/GDD.md](docs/GDD.md) | Game Design Document: the project baseline |
 | [docs/TASKS.md](docs/TASKS.md) | Current milestone status |
 | [docs/tests/](docs/tests/) | Test checklist for each milestone (Thai) |
+| [tests/](tests/) | Lune unit tests for pure logic (`lune run tests/<name>.spec.luau`) |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | What changed |
 
 ## Code layout (Rojo)
