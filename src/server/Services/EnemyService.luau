@@ -62,9 +62,9 @@ local aiTimer = 0
 
 local EnemyService = {}
 
--- Phase 1: every player is in the TestArena context (GDD §14.5).
-local function playerContext(_player: Player): string
-	return CombatConfig.DefaultContextId
+-- The player's context (GDD §14.5). Phase 1: "TestArena" unless the M7 test changes it.
+local function playerContext(player: Player): string
+	return PlayerCombatState.getContext(player, CombatConfig.DefaultContextId)
 end
 
 -- The player's character root, if they are still in the game and alive.

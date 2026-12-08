@@ -16,7 +16,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M4 | Soft target lock | 🧪 | Test with [tests/M4.md](tests/M4.md) after M3 |
 | M5 | Enemy AI (one enemy) | 🧪 | Test with [tests/M5.md](tests/M5.md) after M4. No animations yet: decide the experience owner first |
 | M6 | Dodge, Spin Slash, mana, HUD bars | 🧪 | Test with [tests/M6.md](tests/M6.md) after M5 |
-| M7 | Multiplayer smoke test | ⏳ | |
+| M7 | Multiplayer smoke test | 🧪 | Test with [tests/M7.md](tests/M7.md) after M6 (Studio, 2–3 players) |
 | M8 | Phase 1 review and hardening | ⏳ | |
 
 ## M0 checklist
@@ -135,6 +135,27 @@ Known limits (Phase 1):
 - With one skill, regeneration (30 mana per 6 s cooldown) equals the cost, so mana only runs out
   in the test. Balance comes with more skills (GDD §7.2).
 - Mana and cooldowns are not saved and do not reset on respawn (no saving until Phase 2).
+
+## M7 checklist
+
+- [x] Players have a server-set `ContextId` attribute (`TestArena` on join), read through
+      `PlayerCombatState.getContext`; `CombatService`, `EnemyService` and
+      `TargetLockController` use it instead of the fixed `TestArena`
+- [x] Target lock is released when the player's context changes
+- [x] Code review for more than one player: rate limits, mana, cooldowns and i-frames are per
+      player; enemy health, state, telegraph and defeat are server-owned and replicate to all;
+      a player who leaves is dropped as a target and their state is cleared
+- [x] Lune tests: getContext (71 tests in total pass)
+- [x] Test checklist in Thai ([tests/M7.md](tests/M7.md)): same enemy state on every client,
+      defeat exactly once, per-player limits, context separation and its exploit tests,
+      a player leaving mid-fight
+- [ ] Developer: Tests 1–7 in tests/M7.md (Test 8 optional, needs a stronger computer)
+
+Known limits (Phase 1):
+- Players cannot see each other's attacks (no animations yet; swing and spin visuals are
+  local). Animations played on the player's own character replicate to others by Roblox,
+  so this is solved with animations (GDD §21).
+- A grunt keeps its first target; there is no threat / aggro switching yet.
 
 ## Testing order
 

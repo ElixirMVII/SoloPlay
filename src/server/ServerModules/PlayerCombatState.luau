@@ -9,6 +9,9 @@
 	    dodge; EnemyService checks it before an enemy hit damages a player.
 	  - mana: kept in the player's "Mana" and "MaxMana" attributes. Only the server's value
 	    counts; a client that changes its own copy changes nothing on the server.
+	  - context (GDD §14.5, M7): the player's "ContextId" attribute, set only by the server.
+	    Players act only on enemies in the same context. Phase 1 puts everyone in "TestArena";
+	    the M7 test moves a player to "OtherContext" with the server Command Bar.
 ]]
 
 local PlayerCombatState = {}
@@ -40,6 +43,12 @@ function PlayerCombatState.setMana(player: Player, mana: number)
 	if clamped ~= PlayerCombatState.getMana(player) then
 		player:SetAttribute("Mana", clamped)
 	end
+end
+
+-- The player's context, or `default` if the server has not set one (or set a non-string).
+function PlayerCombatState.getContext(player: Player, default: string): string
+	local contextId = player:GetAttribute("ContextId")
+	return if type(contextId) == "string" and contextId ~= "" then contextId else default
 end
 
 function PlayerCombatState.forget(player: Player)

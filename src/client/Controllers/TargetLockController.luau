@@ -123,12 +123,15 @@ local function gatherCandidates(root: BasePart): ({ TargetSelection.Candidate },
 	if not camera or not folder then
 		return candidates, models
 	end
+	-- Our context comes from the server (Player attribute). The server checks it again on attack.
+	local ownContext = localPlayer:GetAttribute("ContextId")
+	local contextId = if type(ownContext) == "string" then ownContext else CombatConfig.DefaultContextId
 	for _, child in folder:GetChildren() do
 		local id = child:GetAttribute("CombatantId")
 		if
 			child:IsA("Model")
 			and type(id) == "string"
-			and child:GetAttribute("ContextId") == CombatConfig.DefaultContextId
+			and child:GetAttribute("ContextId") == contextId
 			and isAlive(child)
 		then
 			local point = aimPoint(child)
@@ -259,6 +262,13 @@ end
 function TargetLockController:Start()
 	localPlayer.CharacterAdded:Connect(function()
 		setTarget(nil, "Released")
+	end)
+	-- Moved to another context (M7 test; later: entering or leaving a dungeon): the old target
+	-- is no longer ours to fight.
+	localPlayer:GetAttributeChangedSignal("ContextId"):Connect(function()
+		if current then
+			setTarget(nil, "Gone")
+		end
 	end)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, RENDER_PRIORITY, faceTarget)
 	RunService.Heartbeat:Connect(checkCurrent)

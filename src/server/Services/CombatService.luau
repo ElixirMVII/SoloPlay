@@ -29,6 +29,8 @@
 	  Skill1 (M6)       Spin Slash: costs mana, has a cooldown, hits everything around the player.
 	Mana and cooldowns are server-owned. Clients see them as player attributes:
 	  Mana, MaxMana, DodgeReadyAt, Skill1ReadyAt (ReadyAt = workspace:GetServerTimeNow() time).
+	The player's context is the "ContextId" player attribute (GDD §14.5): attacks only find and
+	accept enemies in the same context.
 ]]
 
 local Players = game:GetService("Players")
@@ -109,6 +111,10 @@ local function getLivingRoot(player: Player): (BasePart?, string?)
 	return root, nil
 end
 
+local function contextOf(player: Player): string
+	return PlayerCombatState.getContext(player, CombatConfig.DefaultContextId)
+end
+
 local function basicAttack(player: Player, root: BasePart, targetId: string?)
 	local config = CombatConfig.BasicAttack
 	local state = getState(player)
@@ -121,7 +127,7 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 	end
 	local newCombo = result :: ComboRules.State
 
-	local contextId = CombatConfig.DefaultContextId
+	local contextId = contextOf(player)
 	local rootPosition = root.Position
 
 	-- Face the attack: towards the aim target if one was sent and is valid, else where the
@@ -217,7 +223,7 @@ local function spinSlash(player: Player, root: BasePart, targetId: string?)
 	startCooldown(player, state, "Skill1", config.CooldownSeconds, now)
 
 	local hits = {}
-	for _, target in HitQuery.radius(root.Position, config.Radius, CombatConfig.DefaultContextId) do
+	for _, target in HitQuery.radius(root.Position, config.Radius, contextOf(player)) do
 		local dealt = EnemyService:ApplyDamage(target, config.Damage, player)
 		if dealt > 0 then
 			table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
@@ -227,6 +233,7 @@ local function spinSlash(player: Player, root: BasePart, targetId: string?)
 end
 
 local function setUpPlayer(player: Player)
+	player:SetAttribute("ContextId", CombatConfig.DefaultContextId)
 	player:SetAttribute("MaxMana", CombatConfig.Mana.Max)
 	player:SetAttribute("Mana", CombatConfig.Mana.Max)
 	player:SetAttribute("DodgeReadyAt", 0)

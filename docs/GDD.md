@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.7
+**Document version:** 0.4.8
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -870,6 +870,15 @@ any action where attacker and target are in different contexts. This is
 cheap in Phase 1 and prevents cross-session bugs and exploits in
 Phase 3+.
 
+M7 implementation: players have a `ContextId` attribute on their
+`Player`, set only by the server (`TestArena` on join; later
+`DungeonService` sets it). Attacks only find and accept enemies in the
+attacker's context, enemies only notice and hit players in their own
+context, and target lock only offers enemies in the player's context
+(the server checks again). A client that changes its own copy changes
+nothing on the server. The M7 test moves a player to `OtherContext`
+from the server Command Bar.
+
 ### 14.6 Networking and Security
 
 - Treat every client request as untrusted input.
@@ -1329,6 +1338,11 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.8
+- M7: players have a server-set `ContextId` attribute (§14.5), so the
+  multiplayer test can check that players in different contexts cannot
+  affect each other's enemies.
 
 ### v0.4.7
 - M6 implementation notes for Dodge, Spin Slash and cooldowns (§7.1)

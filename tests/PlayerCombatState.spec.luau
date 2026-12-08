@@ -72,4 +72,14 @@ test("setMana does not write when the value is unchanged", function()
 	equal(player.writes, 0)
 end)
 
+test("getContext uses the server's ContextId attribute", function()
+	equal(PlayerCombatState.getContext(fakePlayer({ ContextId = "OtherContext" }), "TestArena"), "OtherContext")
+end)
+
+test("getContext falls back to the default for missing, empty or non-string values", function()
+	equal(PlayerCombatState.getContext(fakePlayer({}), "TestArena"), "TestArena", "missing")
+	equal(PlayerCombatState.getContext(fakePlayer({ ContextId = "" }), "TestArena"), "TestArena", "empty")
+	equal(PlayerCombatState.getContext(fakePlayer({ ContextId = 5 }), "TestArena"), "TestArena", "number")
+end)
+
 Harness.finish("PlayerCombatState")

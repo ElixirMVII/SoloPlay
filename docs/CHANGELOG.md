@@ -5,6 +5,14 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M7 Multiplayer smoke test
+- Players have a `ContextId` attribute set by the server (GDD §14.5).
+  Combat, enemy AI and target lock use the player's context; target
+  lock is released when it changes.
+- `PlayerCombatState.getContext` with Lune tests.
+- `docs/tests/M7.md`: multiplayer test checklist (Thai) for Studio's
+  Clients and Servers test with 2–3 players.
+
 ### Added: M6 Dodge, Spin Slash, mana, HUD bars
 - Dodge: a short dash in the move direction (backwards when standing
   still) with a brief server-owned invulnerability window and a 1 s
