@@ -17,7 +17,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M5 | Enemy AI (one enemy) | 🧪 | Test with [tests/M5.md](tests/M5.md) after M4. No animations yet: decide the experience owner first |
 | M6 | Dodge, Spin Slash, mana, HUD bars | 🧪 | Test with [tests/M6.md](tests/M6.md) after M5 |
 | M7 | Multiplayer smoke test | 🧪 | Test with [tests/M7.md](tests/M7.md) after M6 (Studio, 2–3 players) |
-| M8 | Phase 1 review and hardening | ⏳ | |
+| M8 | Phase 1 review and hardening | 🔨 | Draft in [PHASE1_REVIEW.md](PHASE1_REVIEW.md); finished after the M0–M7 test results |
 
 ## M0 checklist
 

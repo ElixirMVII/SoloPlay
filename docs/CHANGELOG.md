@@ -5,6 +5,12 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M8 draft
+- `docs/PHASE1_REVIEW.md`: Phase 1 acceptance checklist mapped to the
+  tests, what was verified without Studio, architecture as built, known
+  limits with proposed priorities, and a proposed Phase 2 plan (to be
+  confirmed after the developer's test results).
+
 ### Added: M7 Multiplayer smoke test
 - Players have a `ContextId` attribute set by the server (GDD §14.5).
   Combat, enemy AI and target lock use the player's context; target

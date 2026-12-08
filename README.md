@@ -11,6 +11,7 @@ Monster Cores. Hobby project, work in progress.
 | [docs/tests/](docs/tests/) | Test checklist for each milestone (Thai) |
 | [tests/](tests/) | Lune unit tests for pure logic (`lune run tests/<name>.spec.luau`) |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | What changed |
+| [docs/PHASE1_REVIEW.md](docs/PHASE1_REVIEW.md) | Phase 1 review (M8) and proposed Phase 2 plan (draft) |
 
 ## Code layout (Rojo)
 
