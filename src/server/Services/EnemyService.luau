@@ -25,10 +25,12 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyBrain = require(ServerScriptService.ServerModules.EnemyBrain)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
+local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 
 type Combatant = CombatantRegistry.Combatant
 
@@ -53,6 +55,7 @@ local EYE_OFFSET = Vector3.new(0, 2, 0)
 local DEFEATED_TRANSPARENCY = 0.7
 
 local enemiesFolder: Folder
+local combatFeedback: RemoteEvent
 local enemies: { [Combatant]: Enemy } = {}
 local aiEnemies: { Enemy } = {}
 local aiTimer = 0
@@ -299,7 +302,8 @@ local function startTelegraph(enemy: Enemy)
 	enemy.telegraph = area
 end
 
--- The hit: every player (same context) inside the area takes damage once.
+-- The hit: every player (same context) inside the area takes damage once,
+-- unless they are dodging (invulnerable, M6).
 local function performAttack(enemy: Enemy)
 	local attackCFrame = enemy.attackCFrame
 	if not attackCFrame then
@@ -310,6 +314,7 @@ local function performAttack(enemy: Enemy)
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = allCharacters()
 	local alreadyHit: { [Player]: boolean } = {}
+	local now = os.clock()
 	for _, part in workspace:GetPartBoundsInBox(attackCFrame, config.HitboxSize, params) do
 		local character = part:FindFirstAncestorOfClass("Model")
 		local player = character and Players:GetPlayerFromCharacter(character)
@@ -317,7 +322,12 @@ local function performAttack(enemy: Enemy)
 			alreadyHit[player] = true
 			local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid.Health > 0 then
-				humanoid:TakeDamage(config.Damage)
+				if PlayerCombatState.isInvulnerable(player, now) then
+					-- Dodged through the hit: no damage. Tell the player it worked.
+					combatFeedback:FireClient(player, "Evaded", { EnemyId = enemy.record.Id })
+				else
+					humanoid:TakeDamage(config.Damage)
+				end
 			end
 		end
 	end
@@ -438,6 +448,7 @@ function EnemyService:Init()
 	folder.Parent = runtime
 	enemiesFolder = folder
 	HitQuery.setSearchFolders({ folder })
+	combatFeedback = Remotes.get("CombatFeedback")
 end
 
 -- Runs once after every service has finished Init(). Connect events and start loops here.

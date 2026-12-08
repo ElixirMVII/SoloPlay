@@ -15,7 +15,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M3 | Server combat core + training dummy | 🧪 | Test with [tests/M3.md](tests/M3.md) after M2 |
 | M4 | Soft target lock | 🧪 | Test with [tests/M4.md](tests/M4.md) after M3 |
 | M5 | Enemy AI (one enemy) | 🧪 | Test with [tests/M5.md](tests/M5.md) after M4. No animations yet: decide the experience owner first |
-| M6 | Dodge, Spin Slash, mana, HUD bars | ⏳ | |
+| M6 | Dodge, Spin Slash, mana, HUD bars | 🧪 | Test with [tests/M6.md](tests/M6.md) after M5 |
 | M7 | Multiplayer smoke test | ⏳ | |
 | M8 | Phase 1 review and hardening | ⏳ | |
 
@@ -107,12 +107,46 @@ Known limits (Phase 1):
   (it still gives up when the player leaves, and is moved home if stuck while returning).
 - No animations until the experience owner is decided (GDD §21).
 
+## M6 checklist
+
+- [x] `CombatConfig`: `Mana` (100, +5 per second), `Dodge` (1 s cooldown, 0.3 s i-frames plus
+      up to 0.15 s for ping, 12-stud dash), `Skill1` Spin Slash (30 mana, 6 s cooldown,
+      radius 10, damage 25)
+- [x] `ServerModules.PlayerCombatState`: dodge i-frames and server-owned mana (player attributes)
+- [x] `CombatService`: Dodge (UnexpectedTarget, OnCooldown; opens i-frames; ends the combo) and
+      Skill1 (UnexpectedTarget, OnCooldown, NotEnoughMana; hits everything in the radius, same
+      context); cooldown end times shared as `DodgeReadyAt` / `Skill1ReadyAt` attributes in
+      server time; mana regeneration
+- [x] `EnemyService`: an enemy hit during i-frames does no damage and tells the player ("Dodged!")
+- [x] `CombatController`: client dash (LinearVelocity, horizontal only), spin ring visual,
+      instant "not ready" / "not enough mana" feedback; a refused request clears its cooldown
+      guess within 1 s
+- [x] `Hud.StatusBars`: HP bar, mana bar, Dodge and Skill cooldown slots (bottom centre, smaller
+      on small screens); Roblox's own health bar is hidden
+- [x] Lune tests: PlayerCombatState (69 tests in total pass)
+- [x] Test checklist in Thai with 5 exploit tests ([tests/M6.md](tests/M6.md))
+- [x] Earlier test checklists (M1–M5) updated so they can be run on the latest code
+- [ ] Developer: Tests 1–10 in tests/M6.md (Test 8 needs a controller)
+
+Known limits (Phase 1):
+- The dash is client movement, like all character movement in Roblox. The server only owns the
+  i-frames and the cooldown: a modified client can send Dodge without dashing, but it still gets
+  at most 0.3–0.45 s of i-frames per second (the same as a normal player who dodges on cooldown).
+- With one skill, regeneration (30 mana per 6 s cooldown) equals the cost, so mana only runs out
+  in the test. Balance comes with more skills (GDD §7.2).
+- Mana and cooldowns are not saved and do not reset on respawn (no saving until Phase 2).
+
 ## Testing order
 
 The developer asked Claude to keep building while away, so several
 milestones may wait for testing at once. Test them **in order** (M0, M1,
 M2, …): each milestone's checklist assumes the earlier ones pass. Report
 the first failure and stop there.
+
+Test everything on the **latest code** (just Pull): there is no need to
+check out old commits. Where later milestones changed what an earlier
+checklist sees (for example, buttons that now work, or the HP bar that
+moved to the bottom centre in M6), the earlier checklist says so.
 
 ## Blocked
 

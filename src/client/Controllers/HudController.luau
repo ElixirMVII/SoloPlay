@@ -8,7 +8,7 @@
 	It only listens to other controllers; it never decides game results.
 
 	M2:
-	  - Message line: short feedback such as "Dodge is not available yet".
+	  - Message line: short feedback such as "No target in front of you".
 	  - Input debug panel (Studio only, InputConfig.DebugOverlayInStudio): the last action,
 	    which device triggered it, and a count per action and device. Used for the M2 test.
 	M3:
@@ -17,12 +17,16 @@
 	M4:
 	  - Target indicator on the locked enemy: a red outline and a marker above it.
 	  - Messages when lock finds no target or a target is lost; lock line in the debug panel.
-	Later: HP / mana bars and cooldowns (M6).
+	M6:
+	  - HP bar, mana bar and Dodge / Skill cooldowns at the bottom centre (Hud.StatusBars).
+	    Roblox's own health bar (top right) is turned off.
+	  - Messages: "Not enough mana", "Skill is not ready", "Dodged!".
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -31,6 +35,7 @@ local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
 local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
 local TargetLockController = require(script.Parent.TargetLockController)
+local StatusBars = require(script.Parent.Parent.Hud.StatusBars)
 
 local localPlayer = Players.LocalPlayer
 
@@ -39,6 +44,17 @@ local DAMAGE_NUMBER_SECONDS = 0.7
 local DAMAGE_NUMBER_COLOR = Color3.fromRGB(255, 220, 90)
 local FINISHER_COLOR = Color3.fromRGB(255, 120, 60)
 local LOCK_COLOR = Color3.fromRGB(255, 70, 70)
+
+-- Same rule as the touch buttons: smaller HUD when the shorter screen side is at most this.
+local SMALL_SCREEN_MAX_AXIS = 500
+local SMALL_SCREEN_SCALE = 0.8
+
+-- Messages for combat actions the client or the server refused.
+local COMBAT_MESSAGES: { [string]: string } = {
+	NotEnoughMana = "Not enough mana",
+	DodgeCooldown = "Dodge is not ready",
+	Skill1Cooldown = "Skill is not ready",
+}
 
 -- Messages for lock events. Releases the player asked for show nothing.
 local LOCK_MESSAGES: { [string]: string } = {
@@ -64,6 +80,8 @@ local ACTION_LABELS: { [string]: string } = {
 type Counts = { [string]: number }
 
 local screenGui: ScreenGui
+local bars: StatusBars.Bars
+local healthConnection: RBXScriptConnection? = nil
 local playerGui: Instance? = nil
 local messageLabel: TextLabel
 local debugLabel: TextLabel? = nil
@@ -177,22 +195,84 @@ local function showDamageNumber(model: Model, damage: number, isFinisher: boolea
 	end)
 end
 
-local function onAttackResult(step: number, hits: { CombatController.Hit })
+local function onAttackResult(action: string, step: number, hits: { CombatController.Hit })
+	-- Big orange numbers for the combo finisher and for the skill.
+	local isBig = action == "Skill1" or step == CombatConfig.BasicAttack.Combo.HitCount
 	local parts = {}
 	for _, hit in hits do
 		if typeof(hit.Model) == "Instance" and hit.Model:IsA("Model") and type(hit.Damage) == "number" then
-			showDamageNumber(hit.Model, hit.Damage, step == CombatConfig.BasicAttack.Combo.HitCount)
+			showDamageNumber(hit.Model, hit.Damage, isBig)
 		end
 		table.insert(parts, string.format("%s -%s", tostring(hit.TargetId), tostring(hit.Damage)))
 	end
 	local summary = if #parts > 0 then table.concat(parts, ", ") else "no hit"
-	lastCombatLine = string.format("hit %d: %s", step, summary)
+	if action == "Skill1" then
+		lastCombatLine = "Spin Slash: " .. summary
+	else
+		lastCombatLine = string.format("hit %d: %s", step, summary)
+	end
 	refreshDebug()
 end
 
 local function onRejected(reason: string)
 	lastCombatLine = "rejected " .. reason
+	local message = COMBAT_MESSAGES[reason]
+	if message then
+		showMessage(message)
+	end
 	refreshDebug()
+end
+
+-- The client did not send the request (cooldown or mana known in advance).
+local function onBlocked(action: string, reason: string)
+	local key = if reason == "Cooldown" then action .. "Cooldown" else reason
+	showMessage(COMBAT_MESSAGES[key] or reason)
+end
+
+local function onEvaded()
+	showMessage("Dodged!")
+	lastCombatLine = "dodged an enemy hit"
+	refreshDebug()
+end
+
+-- ===== HP, mana and cooldown bars =====
+
+local function numberAttribute(name: string): number
+	local value = localPlayer:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+local function refreshMana()
+	bars.setMana(numberAttribute("Mana"), numberAttribute("MaxMana"))
+end
+
+local function watchHealth(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	-- Skip if this character was already replaced while we waited.
+	if character ~= localPlayer.Character or not humanoid or not humanoid:IsA("Humanoid") then
+		return
+	end
+	if healthConnection then
+		healthConnection:Disconnect()
+		healthConnection = nil
+	end
+	bars.setHealth(humanoid.Health, humanoid.MaxHealth)
+	healthConnection = humanoid.HealthChanged:Connect(function(health: number)
+		bars.setHealth(health, humanoid.MaxHealth)
+	end)
+end
+
+-- Every frame: how long until Dodge and Skill are ready (server time, so it matches the server).
+local function refreshCooldowns()
+	local now = workspace:GetServerTimeNow()
+	bars.setCooldown("Dodge", CombatController:GetReadyAt("Dodge") - now, CombatConfig.Dodge.CooldownSeconds)
+	bars.setCooldown("Skill1", CombatController:GetReadyAt("Skill1") - now, CombatConfig.Skill1.CooldownSeconds)
+end
+
+local function refreshScale(camera: Camera)
+	local viewport = camera.ViewportSize
+	local small = math.min(viewport.X, viewport.Y) <= SMALL_SCREEN_MAX_AXIS
+	bars.setScale(if small then SMALL_SCREEN_SCALE else 1)
 end
 
 local function clearIndicator()
@@ -326,6 +406,8 @@ function HudController:Init()
 	messageLabel = createMessageLabel()
 	messageLabel.Parent = screenGui
 
+	bars = StatusBars.create(screenGui)
+
 	if InputConfig.DebugOverlayInStudio and RunService:IsStudio() then
 		local label = createDebugLabel()
 		label.Parent = screenGui
@@ -338,10 +420,45 @@ function HudController:Start()
 	InputController.ActionTriggered:Connect(onActionTriggered)
 	CombatController.AttackResult:Connect(onAttackResult)
 	CombatController.Rejected:Connect(onRejected)
+	CombatController.Blocked:Connect(onBlocked)
+	CombatController.Evaded:Connect(onEvaded)
 	TargetLockController.TargetChanged:Connect(onTargetChanged)
 	TargetLockController.LockFailed:Connect(onLockFailed)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshDebug)
 	refreshDebug()
+
+	-- Our HP bar replaces Roblox's health bar in the top right. SetCoreGuiEnabled can fail if
+	-- the core scripts are not ready yet; the game still works then, with two health bars.
+	local ok, err = pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+	end)
+	if not ok then
+		warn("[HudController] Could not hide the Roblox health bar: " .. tostring(err))
+	end
+
+	-- Mana comes from attributes the server sets on our Player.
+	refreshMana()
+	localPlayer:GetAttributeChangedSignal("Mana"):Connect(refreshMana)
+	localPlayer:GetAttributeChangedSignal("MaxMana"):Connect(refreshMana)
+
+	-- HP comes from the Humanoid of the current character (a new one after each respawn).
+	localPlayer.CharacterAdded:Connect(watchHealth)
+	local character = localPlayer.Character
+	if character then
+		task.spawn(watchHealth, character)
+	end
+
+	RunService.RenderStepped:Connect(refreshCooldowns)
+
+	-- The camera normally exists by now; wait for it just in case.
+	if not workspace.CurrentCamera then
+		workspace:GetPropertyChangedSignal("CurrentCamera"):Wait()
+	end
+	local camera = workspace.CurrentCamera
+	refreshScale(camera)
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		refreshScale(camera)
+	end)
 
 	local gui = localPlayer:WaitForChild("PlayerGui")
 	playerGui = gui

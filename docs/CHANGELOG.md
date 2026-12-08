@@ -5,6 +5,26 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M6 Dodge, Spin Slash, mana, HUD bars
+- Dodge: a short dash in the move direction (backwards when standing
+  still) with a brief server-owned invulnerability window and a 1 s
+  cooldown; dodging ends the current combo.
+- Skill 1, Spin Slash: hits every enemy within 10 studs for 25, costs
+  30 mana, 6 s cooldown.
+- Mana (100, +5 per second) and cooldowns are kept on the server and
+  shown to the client through player attributes.
+- `ServerModules.PlayerCombatState` (i-frames, mana) with Lune tests.
+- Grunt hits that land during a dodge's invulnerability do no damage
+  and show "Dodged!".
+- HUD: `Hud.StatusBars` (HP bar, mana bar, Dodge and Skill cooldown
+  slots) at the bottom centre; Roblox's own health bar is hidden.
+- `docs/tests/M6.md`: M6 test checklist (Thai).
+
+### Changed
+- `docs/tests/M1.md`–`M5.md`: notes for testing on the latest code
+  (buttons that now work, the HP bar's new place). M3 exploit test 6.13
+  now checks `Dodge` with a target (`UnexpectedTarget`).
+
 ### Added: M5 Enemy AI (one enemy)
 - Grunt enemy spawned from the red marker in the TestArena: notices
   visible players, chases, telegraphs with a red ground area, attacks

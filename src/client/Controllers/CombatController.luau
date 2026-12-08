@@ -5,22 +5,31 @@
 	File:        src/client/Controllers/CombatController.luau
 
 	The client side of combat (GDD §7.5, §7.6). It only asks; the server decides.
-	  - Owns the BasicAttack action (InputController:BindAction).
-	  - Sends CombatAction:FireServer("BasicAttack", targetId?) at most as fast as the combo
-	    allows, using the same ComboRules as the server.
-	  - Input buffer: an attack pressed up to InputBufferSeconds too early is remembered and
-	    sent as soon as it is allowed, so quick presses do not drop the combo.
-	  - Sends the locked target's id (TargetLockController) when it is within aim range, so the
-	    server turns the attack towards it. The server re-checks that target every time.
-	  - Shows a short see-through box where the server will check for hits (swing preview).
-	  - Receives CombatFeedback from the server and passes it on through AttackResult and
-	    Rejected, which the HUD listens to.
-	M6 adds Dodge and Skill1.
+	Owns three actions (InputController:BindAction):
+
+	  BasicAttack  Sends CombatAction:FireServer("BasicAttack", targetId?) at most as fast as the
+	               combo allows (same ComboRules as the server). An attack pressed up to
+	               InputBufferSeconds too early is remembered and sent when allowed.
+	               targetId = the locked target (TargetLockController) when within aim range.
+	  Dodge        Dashes the character right away (the client owns its own movement), then
+	               tells the server, which opens the invulnerability window and the cooldown.
+	  Skill1       Spin Slash. Checks mana and cooldown first so the player gets instant
+	               feedback; the server checks both again and is the one that counts.
+
+	Mana and cooldowns are read from the server's player attributes (Mana, DodgeReadyAt,
+	Skill1ReadyAt). Short visuals (swing box, spin ring) play at once on this device only.
+
+	Signals for the HUD:
+	  AttackResult(action, step, hits)  the server resolved one of our attacks
+	  Rejected(reason)                  the server refused a request
+	  Blocked(action, reason)           this client did not send (reason: "Cooldown", "NotEnoughMana")
+	  Evaded()                          an enemy hit landed during our dodge and did no damage
 ]]
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
@@ -33,22 +42,35 @@ local localPlayer = Players.LocalPlayer
 
 local PREVIEW_SECONDS = 0.12
 local PREVIEW_COLOR = Color3.fromRGB(255, 255, 255)
+local SPIN_SECONDS = 0.25
+local SPIN_COLOR = Color3.fromRGB(150, 200, 255)
+-- Strong enough to move the character sideways; up/down is left to gravity.
+local DASH_FORCE = 1e6
+-- Our own cooldown guess is used only this long after a press. By then the server's answer
+-- (the ReadyAt attribute) has arrived; if the server refused, the HUD stops showing a cooldown.
+local PREDICTION_SECONDS = 1
 
 export type Hit = { TargetId: string, Model: Model?, Damage: number }
 
 local combatAction: RemoteEvent? = nil
 local combo = ComboRules.newState()
 local bufferedAttack = false
+-- Our own guess of when Dodge / Skill1 are ready (server time), so a quick second press is not
+-- sent before the server's new cooldown reaches us.
+local predictedReadyAt: { [string]: number } = {}
+local predictionEndsAt: { [string]: number } = {}
 
-local attackResult: Signal.Signal<number, { Hit }> = Signal.new()
+local attackResult: Signal.Signal<string, number, { Hit }> = Signal.new()
 local rejected: Signal.Signal<string> = Signal.new()
+local blocked: Signal.Signal<string, string> = Signal.new()
+local evaded: Signal.Signal<()> = Signal.new()
 
 local CombatController = {}
 
--- (step, hits) after the server resolves one of our attacks.
 CombatController.AttackResult = attackResult
--- (reason) when the server refuses a request (for the debug panel).
 CombatController.Rejected = rejected
+CombatController.Blocked = blocked
+CombatController.Evaded = evaded
 
 local function getRoot(): BasePart?
 	local character = localPlayer.Character
@@ -58,6 +80,38 @@ local function getRoot(): BasePart?
 	end
 	return nil
 end
+
+local function getHumanoid(): Humanoid?
+	local character = localPlayer.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+local function numberAttribute(name: string): number
+	local value = localPlayer:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+-- When an action is ready again, in server time (workspace:GetServerTimeNow()).
+function CombatController:GetReadyAt(action: string): number
+	local fromServer = numberAttribute(action .. "ReadyAt")
+	local predicted = predictedReadyAt[action]
+	if predicted and workspace:GetServerTimeNow() < (predictionEndsAt[action] or 0) then
+		return math.max(fromServer, predicted)
+	end
+	return fromServer
+end
+
+local function isReady(action: string): boolean
+	return workspace:GetServerTimeNow() >= CombatController:GetReadyAt(action)
+end
+
+local function predictCooldown(action: string, seconds: number)
+	local now = workspace:GetServerTimeNow()
+	predictedReadyAt[action] = now + seconds
+	predictionEndsAt[action] = now + PREDICTION_SECONDS
+end
+
+-- ===== BasicAttack =====
 
 -- The locked target, if it is close enough to aim at: (id, position) or nil.
 local function getAimTarget(root: BasePart): (string?, Vector3?)
@@ -137,21 +191,128 @@ local function onBasicAttack()
 	end
 end
 
+-- ===== Dodge =====
+
+-- Moves the character DashDistance studs in `direction` over DashSeconds.
+local function dash(root: BasePart, direction: Vector3)
+	local config = CombatConfig.Dodge
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "DashAttachment"
+	attachment.Parent = root
+
+	local velocity = Instance.new("LinearVelocity")
+	velocity.Name = "Dash"
+	velocity.Attachment0 = attachment
+	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	velocity.ForceLimitMode = Enum.ForceLimitMode.PerAxis
+	velocity.MaxAxesForce = Vector3.new(DASH_FORCE, 0, DASH_FORCE)
+	velocity.VectorVelocity = direction * (config.DashDistance / config.DashSeconds)
+	velocity.Parent = root
+
+	task.delay(config.DashSeconds, function()
+		velocity:Destroy()
+		attachment:Destroy()
+	end)
+end
+
+local function onDodge()
+	local remote = combatAction
+	local root = getRoot()
+	local humanoid = getHumanoid()
+	if not remote or not root or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if not isReady("Dodge") then
+		blocked:Fire("Dodge", "Cooldown")
+		return
+	end
+
+	-- Dash where the player is moving; if standing still, dash backwards.
+	local moving = humanoid.MoveDirection
+	local direction = Vector3.new(moving.X, 0, moving.Z)
+	if direction.Magnitude < 0.1 then
+		local look = root.CFrame.LookVector
+		direction = -Vector3.new(look.X, 0, look.Z)
+	end
+	if direction.Magnitude < 0.01 then
+		return
+	end
+
+	predictCooldown("Dodge", CombatConfig.Dodge.CooldownSeconds)
+	dash(root, direction.Unit)
+	-- Same as the server: a dodge ends the current combo.
+	combo = ComboRules.newState()
+	remote:FireServer("Dodge")
+end
+
+-- ===== Skill1: Spin Slash =====
+
+-- Client-only visual: a ring that grows to the skill's radius around the character.
+local function showSpin(root: BasePart)
+	local radius = CombatConfig.Skill1.Radius
+	local ring = Instance.new("Part")
+	ring.Name = "SpinPreview"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.ForceField
+	ring.Color = SPIN_COLOR
+	ring.Transparency = 0.3
+	-- A cylinder's round faces point along its X axis; turn it so it lies flat.
+	ring.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Size = Vector3.new(1, 2, 2)
+	ring.Parent = workspace
+	local info = TweenInfo.new(SPIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(ring, info, { Size = Vector3.new(1, radius * 2, radius * 2), Transparency = 0.8 }):Play()
+	Debris:AddItem(ring, SPIN_SECONDS)
+end
+
+local function onSkill1()
+	local remote = combatAction
+	local root = getRoot()
+	local humanoid = getHumanoid()
+	if not remote or not root or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if not isReady("Skill1") then
+		blocked:Fire("Skill1", "Cooldown")
+		return
+	end
+	if numberAttribute("Mana") < CombatConfig.Skill1.ManaCost then
+		blocked:Fire("Skill1", "NotEnoughMana")
+		return
+	end
+	predictCooldown("Skill1", CombatConfig.Skill1.CooldownSeconds)
+	showSpin(root)
+	remote:FireServer("Skill1")
+end
+
+-- ===== Server feedback =====
+
 local function onFeedback(kind: unknown, payload: unknown)
 	if type(payload) ~= "table" then
 		return
 	end
 	local data = payload :: { [string]: any }
 	if kind == "AttackResult" and type(data.Step) == "number" and type(data.Hits) == "table" then
-		attackResult:Fire(data.Step, data.Hits)
+		local action = if type(data.Action) == "string" then data.Action else "BasicAttack"
+		attackResult:Fire(action, data.Step, data.Hits)
 	elseif kind == "Rejected" and type(data.Reason) == "string" then
 		rejected:Fire(data.Reason)
+	elseif kind == "Evaded" then
+		evaded:Fire()
 	end
 end
 
 -- Runs once at startup, before any Start(). Set up state here. Must not yield.
 function CombatController:Init()
 	InputController:BindAction("BasicAttack", onBasicAttack)
+	InputController:BindAction("Dodge", onDodge)
+	InputController:BindAction("Skill1", onSkill1)
 end
 
 -- Runs once after every controller has finished Init(). Connect events and start loops here.

@@ -1,0 +1,75 @@
+--!strict
+-- Unit tests for src/server/ServerModules/PlayerCombatState.luau.
+-- Run: lune run tests/PlayerCombatState.spec.luau
+
+local Harness = require("./Harness")
+local PlayerCombatState = require("../src/server/ServerModules/PlayerCombatState")
+
+local test, equal = Harness.test, Harness.equal
+
+-- A stand-in for a Player: only the attribute methods the module uses.
+-- `writes` counts SetAttribute calls, to check that unchanged values are not sent again.
+local function fakePlayer(attributes: { [string]: any })
+	local player = { writes = 0 }
+	function player.GetAttribute(_self, name: string): any
+		return attributes[name]
+	end
+	function player.SetAttribute(self, name: string, value: any)
+		attributes[name] = value
+		self.writes += 1
+	end
+	return player :: any
+end
+
+print("PlayerCombatState")
+
+test("not invulnerable before any dodge", function()
+	local player = fakePlayer({})
+	equal(PlayerCombatState.isInvulnerable(player, 10), false)
+end)
+
+test("invulnerable only until the given time", function()
+	local player = fakePlayer({})
+	PlayerCombatState.setInvulnerableUntil(player, 10.3)
+	equal(PlayerCombatState.isInvulnerable(player, 10), true, "during")
+	equal(PlayerCombatState.isInvulnerable(player, 10.29), true, "just before the end")
+	equal(PlayerCombatState.isInvulnerable(player, 10.3), false, "at the end")
+	equal(PlayerCombatState.isInvulnerable(player, 11), false, "after")
+end)
+
+test("players have separate invulnerability", function()
+	local a, b = fakePlayer({}), fakePlayer({})
+	PlayerCombatState.setInvulnerableUntil(a, 5)
+	equal(PlayerCombatState.isInvulnerable(b, 4), false)
+end)
+
+test("forget ends invulnerability", function()
+	local player = fakePlayer({})
+	PlayerCombatState.setInvulnerableUntil(player, 5)
+	PlayerCombatState.forget(player)
+	equal(PlayerCombatState.isInvulnerable(player, 4), false)
+end)
+
+test("mana reads 0 when the attributes are missing or not numbers", function()
+	equal(PlayerCombatState.getMana(fakePlayer({})), 0, "missing")
+	equal(PlayerCombatState.getMana(fakePlayer({ Mana = "100" })), 0, "string")
+	equal(PlayerCombatState.getMaxMana(fakePlayer({})), 0, "max missing")
+end)
+
+test("setMana stays between 0 and MaxMana", function()
+	local player = fakePlayer({ Mana = 50, MaxMana = 100 })
+	PlayerCombatState.setMana(player, 130)
+	equal(PlayerCombatState.getMana(player), 100, "above max")
+	PlayerCombatState.setMana(player, -20)
+	equal(PlayerCombatState.getMana(player), 0, "below zero")
+	PlayerCombatState.setMana(player, 42.5)
+	equal(PlayerCombatState.getMana(player), 42.5, "in range")
+end)
+
+test("setMana does not write when the value is unchanged", function()
+	local player = fakePlayer({ Mana = 100, MaxMana = 100 })
+	PlayerCombatState.setMana(player, 120) -- clamps to 100, same as now
+	equal(player.writes, 0)
+end)
+
+Harness.finish("PlayerCombatState")

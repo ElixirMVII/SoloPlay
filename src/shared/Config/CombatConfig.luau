@@ -8,7 +8,7 @@
 	The client may read these to predict timing, but the server always decides.
 	M3: basic attack combo, hit box, aim range, request limits.
 	M4: soft target lock.
-	Later: dodge, Spin Slash and mana (M6).
+	M6: dodge, Spin Slash, mana, cooldowns.
 ]]
 
 local CombatConfig = {}
@@ -20,9 +20,41 @@ CombatConfig.DefaultContextId = "TestArena"
 -- the server only re-checks the target that comes with an attack.
 CombatConfig.ServerActions = table.freeze({
 	BasicAttack = true,
-	Dodge = true, -- M6
-	Skill1 = true, -- M6
+	Dodge = true,
+	Skill1 = true,
 })
+
+-- Mana (GDD §7.2). Server-owned: the server keeps it in the player's "Mana" attribute.
+CombatConfig.Mana = table.freeze({
+	Max = 100,
+	RegenPerSecond = 5,
+	-- How often the server updates mana regeneration (times per second).
+	UpdateRate = 5,
+})
+
+-- Dodge: a short dash with a moment of invulnerability ("i-frames").
+CombatConfig.Dodge = table.freeze({
+	CooldownSeconds = 1,
+	-- Invulnerable for this long from when the server accepts the dodge (seconds).
+	IFrameSeconds = 0.3,
+	-- Extra invulnerability for the player's network delay, at most this much (seconds).
+	MaxPingAllowanceSeconds = 0.15,
+	-- The dash itself is client movement (the client owns its character's movement).
+	DashDistance = 12,
+	DashSeconds = 0.2,
+})
+
+-- Skill 1: Spin Slash, a circular attack around the player.
+CombatConfig.Skill1 = table.freeze({
+	DisplayName = "Spin Slash",
+	ManaCost = 30,
+	CooldownSeconds = 6,
+	Radius = 10,
+	Damage = 25,
+})
+
+-- Server only: a cooldown may end this much early, for network timing (seconds).
+CombatConfig.CooldownToleranceSeconds = 0.1
 
 CombatConfig.BasicAttack = table.freeze({
 	-- The combo (see Shared.Combat.ComboRules for how the timing works).

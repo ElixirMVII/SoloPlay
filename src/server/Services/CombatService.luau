@@ -15,15 +15,25 @@
 	  3. action name             BadAction / UnknownAction
 	  4. target id type          BadTargetId     (nil or a short string; numbers, NaN, tables fail)
 	  5. character alive         NoCharacter / Dead
-	  6. action rules            for BasicAttack: TooSoon, then the target checks
-	                             (UnknownTarget, TargetDead, WrongContext, TargetOutOfRange)
+	  6. action rules
+	       BasicAttack: TooSoon, then the target checks
+	                    (UnknownTarget, TargetDead, WrongContext, TargetOutOfRange)
+	       Dodge:       UnexpectedTarget, OnCooldown
+	       Skill1:      UnexpectedTarget, OnCooldown, NotEnoughMana
 	Then the server finds hits itself (HitQuery) and EnemyService applies the damage.
 
-	M3: BasicAttack (3-hit combo). Dodge and Skill1 answer NotImplemented until M6.
+	Actions:
+	  BasicAttack (M3)  3-hit sword combo in front of the player.
+	  Dodge (M6)        the dash is client movement; the server opens the invulnerability window
+	                    (i-frames, PlayerCombatState), sets the cooldown, and ends the combo.
+	  Skill1 (M6)       Spin Slash: costs mana, has a cooldown, hits everything around the player.
+	Mana and cooldowns are server-owned. Clients see them as player attributes:
+	  Mana, MaxMana, DodgeReadyAt, Skill1ReadyAt (ReadyAt = workspace:GetServerTimeNow() time).
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
@@ -31,6 +41,7 @@ local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
+local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
 local TargetValidator = require(ServerScriptService.ServerModules.TargetValidator)
 local EnemyService = require(script.Parent.EnemyService)
@@ -41,6 +52,8 @@ local LOG_INTERVAL_SECONDS = 1
 
 type PlayerState = {
 	combo: ComboRules.State,
+	-- When each action with a cooldown may be used again (os.clock time).
+	readyAt: { [string]: number },
 	-- Rejection logging: last log time and how many were not logged since, per reason.
 	lastLog: { [string]: number },
 	suppressed: { [string]: number },
@@ -50,13 +63,14 @@ local combatAction: RemoteEvent
 local combatFeedback: RemoteEvent
 local limiter = RateLimiter.new(CombatConfig.RateLimit.Burst, CombatConfig.RateLimit.RefillPerSecond)
 local playerStates: { [Player]: PlayerState } = {}
+local manaTimer = 0
 
 local CombatService = {}
 
 local function getState(player: Player): PlayerState
 	local state = playerStates[player]
 	if not state then
-		state = { combo = ComboRules.newState(), lastLog = {}, suppressed = {} }
+		state = { combo = ComboRules.newState(), readyAt = {}, lastLog = {}, suppressed = {} }
 		playerStates[player] = state
 	end
 	return state
@@ -148,6 +162,94 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 	combatFeedback:FireClient(player, "AttackResult", { Action = "BasicAttack", Step = step, Hits = hits })
 end
 
+-- True if `action` is off cooldown (with a small network tolerance).
+local function isReady(state: PlayerState, action: string, now: number): boolean
+	local readyAt = state.readyAt[action]
+	return readyAt == nil or now >= readyAt - CombatConfig.CooldownToleranceSeconds
+end
+
+-- Starts a cooldown and tells clients when it ends (in shared server time).
+local function startCooldown(player: Player, state: PlayerState, action: string, seconds: number, now: number)
+	state.readyAt[action] = now + seconds
+	player:SetAttribute(action .. "ReadyAt", workspace:GetServerTimeNow() + seconds)
+end
+
+local function dodge(player: Player, targetId: string?)
+	if targetId ~= nil then
+		reject(player, "UnexpectedTarget", " action=Dodge")
+		return
+	end
+	local config = CombatConfig.Dodge
+	local state = getState(player)
+	local now = os.clock()
+	if not isReady(state, "Dodge", now) then
+		reject(player, "OnCooldown", " action=Dodge")
+		return
+	end
+
+	-- Invulnerable from now, plus a little for the player's network delay (capped).
+	local allowance = math.clamp(player:GetNetworkPing(), 0, config.MaxPingAllowanceSeconds)
+	PlayerCombatState.setInvulnerableUntil(player, now + config.IFrameSeconds + allowance)
+	startCooldown(player, state, "Dodge", config.CooldownSeconds, now)
+	-- A dodge cancels the attack recovery: the next attack starts a new combo (GDD §26).
+	state.combo = ComboRules.newState()
+end
+
+local function spinSlash(player: Player, root: BasePart, targetId: string?)
+	if targetId ~= nil then
+		reject(player, "UnexpectedTarget", " action=Skill1")
+		return
+	end
+	local config = CombatConfig.Skill1
+	local state = getState(player)
+	local now = os.clock()
+	if not isReady(state, "Skill1", now) then
+		reject(player, "OnCooldown", " action=Skill1")
+		return
+	end
+	local mana = PlayerCombatState.getMana(player)
+	if mana < config.ManaCost then
+		reject(player, "NotEnoughMana", string.format(" mana=%d", math.floor(mana)))
+		return
+	end
+
+	PlayerCombatState.setMana(player, mana - config.ManaCost)
+	startCooldown(player, state, "Skill1", config.CooldownSeconds, now)
+
+	local hits = {}
+	for _, target in HitQuery.radius(root.Position, config.Radius, CombatConfig.DefaultContextId) do
+		local dealt = EnemyService:ApplyDamage(target, config.Damage, player)
+		if dealt > 0 then
+			table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
+		end
+	end
+	combatFeedback:FireClient(player, "AttackResult", { Action = "Skill1", Step = 0, Hits = hits })
+end
+
+local function setUpPlayer(player: Player)
+	player:SetAttribute("MaxMana", CombatConfig.Mana.Max)
+	player:SetAttribute("Mana", CombatConfig.Mana.Max)
+	player:SetAttribute("DodgeReadyAt", 0)
+	player:SetAttribute("Skill1ReadyAt", 0)
+end
+
+-- Mana comes back over time, a few updates per second.
+local function regenerateMana(deltaTime: number)
+	manaTimer += deltaTime
+	local interval = 1 / CombatConfig.Mana.UpdateRate
+	if manaTimer < interval then
+		return
+	end
+	local elapsed = manaTimer
+	manaTimer = 0
+	for _, player in Players:GetPlayers() do
+		local mana = PlayerCombatState.getMana(player)
+		if mana < PlayerCombatState.getMaxMana(player) then
+			PlayerCombatState.setMana(player, mana + CombatConfig.Mana.RegenPerSecond * elapsed)
+		end
+	end
+end
+
 local function onCombatAction(player: Player, ...: unknown)
 	-- 1. Rate limit, before any other work.
 	if not limiter:allow(player) then
@@ -189,6 +291,10 @@ local function onCombatAction(player: Player, ...: unknown)
 	-- 6. The action itself.
 	if actionName == "BasicAttack" then
 		basicAttack(player, root, targetId :: string?)
+	elseif actionName == "Dodge" then
+		dodge(player, targetId :: string?)
+	elseif actionName == "Skill1" then
+		spinSlash(player, root, targetId :: string?)
 	else
 		reject(player, "NotImplemented", string.format(" action=%q", actionName :: string))
 	end
@@ -203,10 +309,16 @@ end
 -- Runs once after every service has finished Init(). Connect events and start loops here.
 function CombatService:Start()
 	combatAction.OnServerEvent:Connect(onCombatAction)
+	Players.PlayerAdded:Connect(setUpPlayer)
+	for _, player in Players:GetPlayers() do
+		setUpPlayer(player)
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		playerStates[player] = nil
 		limiter:forget(player)
+		PlayerCombatState.forget(player)
 	end)
+	RunService.Heartbeat:Connect(regenerateMana)
 end
 
 return CombatService

@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.6
+**Document version:** 0.4.7
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -334,6 +334,18 @@ skills pay off at higher ranks.
 Later (not Phase 1): heavy/charged attack, block/guard, more skills,
 ultimate ability.
 
+M6 implementation:
+- Dodge: the dash is client movement (Roblox characters move on the
+  player's device), 12 studs in 0.2 s, horizontal only. The server owns
+  the i-frames: 0.3 s from when it accepts the dodge, plus the player's
+  ping capped at 0.15 s. Enemy hits during i-frames do no damage and the
+  player sees "Dodged!". A dodge ends the current combo.
+- Spin Slash: damage 25 to every enemy within 10 studs in the player's
+  context.
+- Cooldowns are kept on the server. Their end times are shared with the
+  client as player attributes (`DodgeReadyAt`, `Skill1ReadyAt`) in
+  `workspace:GetServerTimeNow()` time, so the HUD matches the server.
+
 ### 7.2 Mana
 
 - Mana is **server-owned**. The server deducts mana when it accepts a
@@ -341,6 +353,11 @@ ultimate ability.
 - The client shows a mana bar from replicated values and may predict the
   bar locally, but the server's value is authoritative.
 - Basic attacks and dodge do not cost mana.
+- M6 implementation: max 100, +5 per second, stored in the player's
+  `Mana` / `MaxMana` attributes (set only by the server; a client that
+  changes its own copy changes nothing). With one skill, regeneration
+  during the cooldown equals the cost, so mana matters once more skills
+  exist.
 
 ### 7.3 Soft Target Lock
 
@@ -737,6 +754,7 @@ ServerScriptService
    ├─ RateLimiter                        [P1] token bucket per player per remote
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
+   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services
    ├─ TargetValidator                    [P1] exists, alive, same context, in range
    └─ HitQuery                           [P1] wrapper around spatial queries
 
@@ -748,13 +766,15 @@ ServerStorage
 StarterPlayer
 ├─ StarterPlayerScripts/
 │  ├─ ClientBootstrap (LocalScript)      [P1] requires controllers in a fixed order
-│  └─ Controllers/
-│     ├─ InputController                 [P1] action ↔ device bindings
-│     ├─ TouchControlsController         [P1] on-screen buttons → InputController
-│     ├─ CameraController                [P1]
-│     ├─ TargetLockController            [P1]
-│     ├─ CombatController                [P1]
-│     └─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] Power
+│  ├─ Controllers/
+│  │  ├─ InputController                 [P1] action ↔ device bindings
+│  │  ├─ TouchControlsController         [P1] on-screen buttons → InputController
+│  │  ├─ CameraController                [P1]
+│  │  ├─ TargetLockController            [P1]
+│  │  ├─ CombatController                [P1]
+│  │  └─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] Power
+│  └─ Hud/
+│     └─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 └─ StarterCharacterScripts/
    └─ Health (empty Script)              [P1] disables Roblox's default HP regeneration
 
@@ -1309,6 +1329,11 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.7
+- M6 implementation notes for Dodge, Spin Slash and cooldowns (§7.1)
+  and mana (§7.2); `PlayerCombatState` and `Hud/StatusBars` added to
+  §14.2. Roblox's default health bar is replaced by the HUD's HP bar.
 
 ### v0.4.6
 - M5 implementation notes for the Grunt (§8); `EnemyBrain` and
