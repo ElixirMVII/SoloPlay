@@ -11,20 +11,29 @@
 	  - Message line: short feedback such as "Dodge is not available yet".
 	  - Input debug panel (Studio only, InputConfig.DebugOverlayInStudio): the last action,
 	    which device triggered it, and a count per action and device. Used for the M2 test.
+	M3:
+	  - Damage numbers above enemies, only when the server confirms a hit.
+	  - Debug panel line with the last combat result or rejection from the server.
 	Later: HP / mana bars and cooldowns (M6), target indicator (M4).
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
+local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
 
 local localPlayer = Players.LocalPlayer
 
 local MESSAGE_SECONDS = 1.5
+local DAMAGE_NUMBER_SECONDS = 0.7
+local DAMAGE_NUMBER_COLOR = Color3.fromRGB(255, 220, 90)
+local FINISHER_COLOR = Color3.fromRGB(255, 120, 60)
 local PANEL_COLOR = Color3.fromRGB(10, 12, 18)
 local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
 
@@ -41,6 +50,7 @@ local ACTION_LABELS: { [string]: string } = {
 type Counts = { [string]: number }
 
 local screenGui: ScreenGui
+local playerGui: Instance? = nil
 local messageLabel: TextLabel
 local debugLabel: TextLabel? = nil
 
@@ -48,6 +58,7 @@ local debugLabel: TextLabel? = nil
 local messageToken = 0
 local counts: { [string]: Counts } = {}
 local lastLine = "(none yet)"
+local lastCombatLine = "(none yet)"
 
 local HudController = {}
 
@@ -87,6 +98,7 @@ local function refreshDebug()
 		"INPUT DEBUG (Studio only)",
 		"Preferred input: " .. UserInputService.PreferredInput.Name,
 		"Last: " .. lastLine,
+		"Combat: " .. lastCombatLine,
 		"",
 		string.format("%-12s %4s %4s %6s", "Action", "KB", "Pad", "Touch"),
 	}
@@ -108,6 +120,59 @@ local function onActionTriggered(actionName: string, source: string, result: str
 	if result == "Unavailable" then
 		showMessage(`{ACTION_LABELS[actionName] or actionName} is not available yet`)
 	end
+end
+
+-- A number that floats up from the enemy and fades out. Shown only for server-confirmed hits.
+local function showDamageNumber(model: Model, damage: number, isFinisher: boolean)
+	local adornee = model.PrimaryPart
+	if not adornee or not playerGui then
+		return
+	end
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "DamageNumber"
+	billboard.Adornee = adornee
+	billboard.AlwaysOnTop = true
+	billboard.Size = UDim2.fromOffset(90, 36)
+	-- A little sideways jitter so quick hits do not cover each other.
+	local startOffset = Vector3.new((math.random() - 0.5) * 2, 3, 0)
+	billboard.StudsOffset = startOffset
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.BuilderSansBold
+	label.TextSize = if isFinisher then 30 else 24
+	label.TextColor3 = if isFinisher then FINISHER_COLOR else DAMAGE_NUMBER_COLOR
+	label.TextStrokeTransparency = 0.3
+	label.Text = tostring(damage)
+	label.Parent = billboard
+	-- A BillboardGui shows in PlayerGui when its Adornee is set.
+	billboard.Parent = playerGui
+
+	local info = TweenInfo.new(DAMAGE_NUMBER_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(billboard, info, { StudsOffset = startOffset + Vector3.new(0, 2, 0) }):Play()
+	TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(DAMAGE_NUMBER_SECONDS, function()
+		billboard:Destroy()
+	end)
+end
+
+local function onAttackResult(step: number, hits: { CombatController.Hit })
+	local parts = {}
+	for _, hit in hits do
+		if typeof(hit.Model) == "Instance" and hit.Model:IsA("Model") and type(hit.Damage) == "number" then
+			showDamageNumber(hit.Model, hit.Damage, step == CombatConfig.BasicAttack.Combo.HitCount)
+		end
+		table.insert(parts, string.format("%s -%s", tostring(hit.TargetId), tostring(hit.Damage)))
+	end
+	local summary = if #parts > 0 then table.concat(parts, ", ") else "no hit"
+	lastCombatLine = string.format("hit %d: %s", step, summary)
+	refreshDebug()
+end
+
+local function onRejected(reason: string)
+	lastCombatLine = "rejected " .. reason
+	refreshDebug()
 end
 
 local function createMessageLabel(): TextLabel
@@ -175,10 +240,14 @@ end
 -- Runs once after every controller has finished Init(). Connect events and start loops here.
 function HudController:Start()
 	InputController.ActionTriggered:Connect(onActionTriggered)
+	CombatController.AttackResult:Connect(onAttackResult)
+	CombatController.Rejected:Connect(onRejected)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshDebug)
 	refreshDebug()
 
-	screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+	local gui = localPlayer:WaitForChild("PlayerGui")
+	playerGui = gui
+	screenGui.Parent = gui
 end
 
 return HudController

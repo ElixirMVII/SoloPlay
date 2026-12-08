@@ -947,6 +947,62 @@
           "attributes": {
             "EnemyType": "Grunt"
           }
+        },
+        {
+          "name": "DummySpawnOtherContext",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  20,
+                  0.5,
+                  -20
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.6,
+              0.35,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "TrainingDummy",
+            "ContextId": "OtherContext"
+          }
         }
       ]
     }

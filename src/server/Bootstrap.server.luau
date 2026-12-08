@@ -15,8 +15,12 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Loader = require(Shared:WaitForChild("Util"):WaitForChild("Loader") :: ModuleScript)
+local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes") :: ModuleScript)
+
+-- Create ReplicatedStorage.Remotes before any service starts, so services can use them in Init().
+Remotes.createAll()
 
 Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
-	"CombatService",
-	"EnemyService",
+	"EnemyService", -- enemies and their health
+	"CombatService", -- uses EnemyService to apply damage
 })

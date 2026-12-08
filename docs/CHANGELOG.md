@@ -5,6 +5,24 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M3 Server combat core + training dummy
+- `Shared.Net.Remotes`: the list of RemoteEvents; the server creates
+  `ReplicatedStorage.Remotes` (`CombatAction`, `CombatFeedback`) at startup.
+- `Shared.Util.Validate`, `Shared.Combat.ComboRules`,
+  `Shared.Config.CombatConfig`, `Shared.Config.EnemyConfig`.
+- `ServerScriptService.ServerModules`: `RateLimiter` (token bucket),
+  `CombatantRegistry`, `TargetValidator`, `HitQuery`.
+- `CombatService`: server-validated 3-hit sword combo with server-side
+  hit detection; every rejected request deals no damage and is logged.
+- `EnemyService`: training dummies with server-owned health bars; a
+  dummy in another context for exploit testing.
+- `CombatController`: BasicAttack with a 0.2 s input buffer and a swing
+  preview; `HudController` shows server-confirmed damage numbers.
+- Bootstrap starts `EnemyService` before `CombatService`.
+- Lune tests for Validate, ComboRules and RateLimiter;
+  `tools/gen_test_arena.py` (arena generator) added to the repository.
+- `docs/tests/M3.md`: M3 test checklist with exploit tests (Thai).
+
 ### Added: M2 Input abstraction + touch controls
 - `Shared.Config.InputConfig`: actions (BasicAttack, Dodge, Skill1,
   LockTarget, CycleTarget), keyboard/mouse and controller bindings, touch

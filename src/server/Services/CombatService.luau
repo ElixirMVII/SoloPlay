@@ -4,17 +4,209 @@
 	Roblox path: ServerScriptService.Services.CombatService (ModuleScript)
 	File:        src/server/Services/CombatService.luau
 
-	Will own: action validation, hit detection, damage, mana, cooldowns, i-frames.
-	Built in: M3 (combat core) and M6 (dodge, Spin Slash, mana). See docs/GDD.md §7, §14.4.
-	M0: placeholder, so Bootstrap can show the start order.
+	Receives CombatAction requests and decides everything on the server (GDD §7.5, §14.6):
+	  CombatAction:FireServer(actionName, targetId?)
+	The client only says what it wants to do. It never sends damage, hits, or positions.
+
+	Every request goes through these checks, in order; the first failure refuses it, logs the
+	reason (at most once per second per player and reason), and deals no damage:
+	  1. rate limit              RateLimited
+	  2. argument count          BadArgCount     (1 or 2 values; an extra "damage" value fails)
+	  3. action name             BadAction / UnknownAction
+	  4. target id type          BadTargetId     (nil or a short string; numbers, NaN, tables fail)
+	  5. character alive         NoCharacter / Dead
+	  6. action rules            for BasicAttack: TooSoon, then the target checks
+	                             (UnknownTarget, TargetDead, WrongContext, TargetOutOfRange)
+	Then the server finds hits itself (HitQuery) and EnemyService applies the damage.
+
+	M3: BasicAttack (3-hit combo). Dodge and Skill1 answer NotImplemented until M6.
 ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
+local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
+local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
+local TargetValidator = require(ServerScriptService.ServerModules.TargetValidator)
+local EnemyService = require(script.Parent.EnemyService)
+
+local MAX_ACTION_NAME_LENGTH = 32
+local MAX_TARGET_ID_LENGTH = 16
+local LOG_INTERVAL_SECONDS = 1
+
+type PlayerState = {
+	combo: ComboRules.State,
+	-- Rejection logging: last log time and how many were not logged since, per reason.
+	lastLog: { [string]: number },
+	suppressed: { [string]: number },
+}
+
+local combatAction: RemoteEvent
+local combatFeedback: RemoteEvent
+local limiter = RateLimiter.new(CombatConfig.RateLimit.Burst, CombatConfig.RateLimit.RefillPerSecond)
+local playerStates: { [Player]: PlayerState } = {}
 
 local CombatService = {}
 
+local function getState(player: Player): PlayerState
+	local state = playerStates[player]
+	if not state then
+		state = { combo = ComboRules.newState(), lastLog = {}, suppressed = {} }
+		playerStates[player] = state
+	end
+	return state
+end
+
+-- Logs a refused request and tells the client why. Limited to once per second per player and
+-- reason, so a spamming client cannot flood the log or the network.
+local function reject(player: Player, reason: string, detail: string?)
+	local state = getState(player)
+	local now = os.clock()
+	local last = state.lastLog[reason]
+	if last and now - last < LOG_INTERVAL_SECONDS then
+		state.suppressed[reason] = (state.suppressed[reason] or 0) + 1
+		return
+	end
+	local skipped = state.suppressed[reason] or 0
+	state.lastLog[reason] = now
+	state.suppressed[reason] = 0
+
+	local extra = if skipped > 0 then string.format(" (+%d more not shown)", skipped) else ""
+	warn(string.format("[VOIDRA][Combat] Rejected %s: %s%s%s", player.Name, reason, detail or "", extra))
+	combatFeedback:FireClient(player, "Rejected", { Reason = reason })
+end
+
+-- The player's character root, if the character exists and is alive.
+local function getLivingRoot(player: Player): (BasePart?, string?)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") then
+		return nil, "NoCharacter"
+	end
+	if humanoid.Health <= 0 then
+		return nil, "Dead"
+	end
+	return root, nil
+end
+
+local function basicAttack(player: Player, root: BasePart, targetId: string?)
+	local config = CombatConfig.BasicAttack
+	local state = getState(player)
+	local now = os.clock()
+
+	local allowed, result = ComboRules.tryAttack(state.combo, now, config.Combo, CombatConfig.CadenceToleranceSeconds)
+	if not allowed then
+		reject(player, result :: string)
+		return
+	end
+	local newCombo = result :: ComboRules.State
+
+	local contextId = CombatConfig.DefaultContextId
+	local rootPosition = root.Position
+
+	-- Face the attack: towards the aim target if one was sent and is valid, else where the
+	-- character faces. Only the horizontal direction is used.
+	local direction = root.CFrame.LookVector
+	if targetId ~= nil then
+		local target, reason =
+			TargetValidator.check(targetId, contextId, rootPosition, config.AimRange + CombatConfig.RangeToleranceStuds)
+		if not target then
+			reject(player, reason or "BadTarget", string.format(" target=%q", targetId))
+			return
+		end
+		direction = target.Model:GetPivot().Position - rootPosition
+	end
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	end
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(0, 0, -1)
+	end
+	flat = flat.Unit
+
+	-- Accepted: remember this hit for the combo timing.
+	state.combo = newCombo
+	local step = newCombo.Step
+	local damage = config.Damage[step]
+
+	local boxCFrame = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -config.HitboxForwardOffset)
+	local hits = {}
+	for _, target in HitQuery.box(boxCFrame, config.HitboxSize, contextId) do
+		local dealt = EnemyService:ApplyDamage(target, damage, player)
+		if dealt > 0 then
+			table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
+		end
+	end
+
+	combatFeedback:FireClient(player, "AttackResult", { Action = "BasicAttack", Step = step, Hits = hits })
+end
+
+local function onCombatAction(player: Player, ...: unknown)
+	-- 1. Rate limit, before any other work.
+	if not limiter:allow(player) then
+		reject(player, "RateLimited")
+		return
+	end
+
+	-- 2. Exactly (actionName) or (actionName, targetId). Anything else is a modified client.
+	local count = select("#", ...)
+	if not Validate.argCountInRange(count, 1, 2) then
+		reject(player, "BadArgCount", string.format(" count=%d", count))
+		return
+	end
+	local actionName, targetId = ...
+
+	-- 3. A known action name.
+	if not Validate.isShortString(actionName, MAX_ACTION_NAME_LENGTH) then
+		reject(player, "BadAction", " type=" .. typeof(actionName))
+		return
+	end
+	if not Validate.isOneOf(actionName, CombatConfig.ServerActions, MAX_ACTION_NAME_LENGTH) then
+		reject(player, "UnknownAction", string.format(" action=%q", actionName :: string))
+		return
+	end
+
+	-- 4. Target id: nil, or a short string. Numbers (including NaN and infinity) are refused.
+	if targetId ~= nil and not Validate.isShortString(targetId, MAX_TARGET_ID_LENGTH) then
+		reject(player, "BadTargetId", " type=" .. typeof(targetId))
+		return
+	end
+
+	-- 5. The character exists and is alive (server values only).
+	local root, reason = getLivingRoot(player)
+	if not root then
+		reject(player, reason or "NoCharacter")
+		return
+	end
+
+	-- 6. The action itself.
+	if actionName == "BasicAttack" then
+		basicAttack(player, root, targetId :: string?)
+	else
+		reject(player, "NotImplemented", string.format(" action=%q", actionName :: string))
+	end
+end
+
 -- Runs once at startup, before any Start(). Set up state here. Must not yield.
-function CombatService:Init() end
+function CombatService:Init()
+	combatAction = Remotes.get("CombatAction")
+	combatFeedback = Remotes.get("CombatFeedback")
+end
 
 -- Runs once after every service has finished Init(). Connect events and start loops here.
-function CombatService:Start() end
+function CombatService:Start()
+	combatAction.OnServerEvent:Connect(onCombatAction)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		playerStates[player] = nil
+		limiter:forget(player)
+	end)
+end
 
 return CombatService

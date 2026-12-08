@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.3
+**Document version:** 0.4.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -321,7 +321,7 @@ target lock helps attacks behave consistently.
 
 | Action | Description | Resource | Initial tuning (CombatConfig) |
 |---|---|---|---|
-| Basic Attack | One-handed sword, 3-hit combo chain | none | next hit within ~0.6 s continues the combo; input buffered ~0.2 s; per-hit damage in config |
+| Basic Attack | One-handed sword, 3-hit combo chain | none | each hit has a short recovery; the next hit within ~0.6 s after it continues the combo; input buffered ~0.2 s; per-hit damage in config |
 | Dodge | Short dash in movement direction (or backwards if standing still) with i-frames; can cancel an attack's recovery | cooldown | ~0.3 s i-frames, ~1 s cooldown, ~12 studs |
 | Skill 1 – Spin Slash | Circular area attack around the player | mana + cooldown | ~30 mana, ~6 s cooldown, radius ~10 studs |
 | Lock Target | Toggle soft lock on the best target | — | acquire range ~50 studs, auto-release ~60 studs |
@@ -674,6 +674,7 @@ ReplicatedStorage
 │  │  ├─ WorldConfig                     [P4] regions, gates
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
+│  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -770,8 +771,9 @@ SoloPlay/                    (Git repository; game name: VOIDRA)
 │  ├─ client/      → StarterPlayer.StarterPlayerScripts
 │  ├─ character/   → StarterPlayer.StarterCharacterScripts
 │  └─ world/       → Workspace.TestArena (Phase 1 graybox only)
-├─ docs/           GDD, CHANGELOG.md, TASKS.md
-└─ tests/          optional unit tests for pure logic (Lune)
+├─ docs/           GDD, CHANGELOG.md, TASKS.md, SETUP.md, tests/ (Thai test checklists)
+├─ tests/          unit tests for pure logic (Lune)
+└─ tools/          helper scripts Claude uses (e.g. TestArena generator)
 ```
 
 - Rojo manages only the folders mapped in `default.project.json`.
@@ -1284,6 +1286,13 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.4.4
+- M3 implementation notes: combo timing is "recovery, then a ~0.6 s
+  window" (§7.1, §26), in `Shared.Combat.ComboRules`; `tools/` folder
+  added to the layout (§14.3).
+- TestArena has a purple dummy in another context (`OtherContext`) to
+  test context checks (§14.5).
+
 ### v0.4.3
 - Input bindings decided in M2 (§7.7). Lock Target on a controller is
   `R1`, not the right-stick click, which Roblox's camera already uses.
@@ -1395,7 +1404,8 @@ Core, §29); crafting and selling arrive in Phase 5.
 - Enemy scaling counts bots as partial players (config value).
 
 ## 26. Combat Feel (starting proposals)
-- Combo continues if the next attack is pressed within ~0.6 s.
+- Combo continues if the next attack is pressed within ~0.6 s after the
+  previous hit's recovery (`Shared.Combat.ComboRules`).
 - Attack input is buffered ~0.2 s so mobile players do not drop combos.
 - Dodge can cancel an attack's recovery, not a hit already resolved.
 - Mashing Attack is enough for D Rank; timing and skills pay off later.

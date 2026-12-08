@@ -1,0 +1,66 @@
+--!strict
+--[[
+	CombatConfig
+	Roblox path: ReplicatedStorage.Shared.Config.CombatConfig (ModuleScript)
+	File:        src/shared/Config/CombatConfig.luau
+
+	Combat tuning (GDD §7.1, §26). All numbers are starting values for playtesting.
+	The client may read these to predict timing, but the server always decides.
+	M3: basic attack combo, hit box, aim range, request limits.
+	Later: dodge, Spin Slash and mana (M6), lock-on ranges (M4).
+]]
+
+local CombatConfig = {}
+
+-- Context of everyone in Phase 1 (GDD §14.5). Dungeons use their own session id later.
+CombatConfig.DefaultContextId = "TestArena"
+
+-- Actions the server accepts in CombatAction. LockTarget and CycleTarget stay on the client:
+-- the server only re-checks the target that comes with an attack.
+CombatConfig.ServerActions = table.freeze({
+	BasicAttack = true,
+	Dodge = true, -- M6
+	Skill1 = true, -- M6
+})
+
+CombatConfig.BasicAttack = table.freeze({
+	-- The combo (see Shared.Combat.ComboRules for how the timing works).
+	Combo = table.freeze({
+		HitCount = 3,
+		-- Recovery after each hit before the next attack is allowed (seconds).
+		HitInterval = table.freeze({ 0.35, 0.35, 0.7 }),
+		-- After recovery, the next press within this time continues the combo (seconds).
+		ComboWindow = 0.6,
+	}),
+	Damage = table.freeze({ 10, 10, 20 }),
+
+	-- Area in front of the attacker that the server checks for hits (studs).
+	-- Width, height, depth; its centre is HitboxForwardOffset in front of the character's root.
+	HitboxSize = Vector3.new(6, 5, 6),
+	HitboxForwardOffset = 3.5,
+
+	-- A target sent with an attack (aim hint) must be at most this far away (studs).
+	AimRange = 12,
+})
+
+-- Client only: an attack pressed this long before it is allowed is remembered and sent
+-- as soon as it is allowed, so quick presses (especially on mobile) do not drop the combo.
+CombatConfig.InputBufferSeconds = 0.2
+
+-- Server only: extra time allowed for network timing when checking the combo cadence.
+CombatConfig.CadenceToleranceSeconds = 0.1
+
+-- Server only: extra distance allowed for movement during network delay (studs).
+CombatConfig.RangeToleranceStuds = 3
+
+-- Server only: CombatAction requests per player (token bucket, see ServerModules.RateLimiter).
+-- Allows short bursts of Burst requests, then RefillPerSecond requests every second.
+CombatConfig.RateLimit = table.freeze({
+	Burst = 10,
+	RefillPerSecond = 8,
+})
+
+-- Client only: show a short see-through box where the server checks for hits.
+CombatConfig.ShowSwingPreview = true
+
+return table.freeze(CombatConfig)

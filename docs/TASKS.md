@@ -12,7 +12,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M0 | Project foundation | 🧪 | Code delivered. Developer follows [SETUP.md](SETUP.md) Tests 1–4 |
 | M1 | Test arena, movement, camera | 🧪 | Built while the developer was away; test with [tests/M1.md](tests/M1.md) after M0 |
 | M2 | Input abstraction + touch controls | 🧪 | Test with [tests/M2.md](tests/M2.md) after M1 |
-| M3 | Server combat core + training dummy | ⏳ | |
+| M3 | Server combat core + training dummy | 🧪 | Test with [tests/M3.md](tests/M3.md) after M2 |
 | M4 | Soft target lock | ⏳ | |
 | M5 | Enemy AI (one enemy) | ⏳ | Decide experience owner before uploading animations |
 | M6 | Dodge, Spin Slash, mana, HUD bars | ⏳ | |
@@ -50,6 +50,30 @@ Assumptions to confirm in the M2 test:
   the touch buttons may overlap it; positions are in `InputConfig.Touch`.
 - `UserInputService.PreferredInput` reports `Touch` in Studio's Device
   Emulator, so the touch buttons appear there.
+
+## M3 checklist
+
+- [x] `Shared.Net.Remotes`: one list of remotes; the server creates `ReplicatedStorage.Remotes`
+- [x] `Shared.Util.Validate`, `Shared.Combat.ComboRules`, `CombatConfig`, `EnemyConfig`
+- [x] `ServerModules`: `RateLimiter`, `CombatantRegistry`, `TargetValidator`, `HitQuery`
+- [x] `CombatService`: checks every `CombatAction` (rate limit, argument count, types, NaN,
+      action whitelist, alive, combo cadence, target exists / alive / same context / in range),
+      finds hits on the server, logs rejections at most once per second per reason
+- [x] `EnemyService`: training dummies from spawn markers, server-owned health bar,
+      defeat exactly once, reset after 3 s; one dummy in another context for the exploit test
+- [x] `CombatController`: owns BasicAttack, input buffer, swing preview, feedback signals
+- [x] HUD: damage numbers only for server-confirmed hits; combat line in the debug panel
+- [x] Lune unit tests: Validate, ComboRules, RateLimiter (36 tests in total pass)
+- [x] Test checklist in Thai with 15 exploit tests ([tests/M3.md](tests/M3.md))
+- [ ] Developer: Tests 1–7 in tests/M3.md (Tests 8–9 optional)
+
+Known limits (by design for Phase 1, review in M8):
+- The server trusts the character's position and facing, which Roblox
+  replicates from the player's device. A cheater who teleports their
+  character could still reach targets; movement checks are a later
+  hardening task.
+- Damage numbers and the swing preview have no animation yet (no
+  animation assets until the experience owner is decided, M5 note).
 
 ## Testing order
 
