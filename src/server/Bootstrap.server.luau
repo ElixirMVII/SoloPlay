@@ -1,0 +1,22 @@
+--!strict
+--[[
+	Bootstrap (Script, runs on the server)
+	Roblox path: ServerScriptService.Bootstrap
+	File:        src/server/Bootstrap.server.luau
+
+	The single entry point for every server system. Do not add other Scripts that start
+	systems; add a ModuleScript to ServerScriptService.Services and list it below instead.
+
+	Rule: a service may only use services listed ABOVE it. See docs/GDD.md §14.4.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Loader = require(Shared:WaitForChild("Util"):WaitForChild("Loader") :: ModuleScript)
+
+Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
+	"CombatService",
+	"EnemyService",
+})

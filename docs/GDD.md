@@ -78,8 +78,8 @@ original worldbuilding, enemies, quests, and visual identity.
 
 - **Phase 0 (pre-production): complete.** Decisions are recorded in §3
   and §20.
-- **Next work item:** Phase 1, milestone **M0 – Project foundation**
-  (§17.2). Start only when the developer says to begin.
+- **Phase 1 has started.** Live milestone status is in
+  `docs/TASKS.md`; setup and test steps are in `docs/SETUP.md`.
 
 ------------------------------------------------------------------------
 

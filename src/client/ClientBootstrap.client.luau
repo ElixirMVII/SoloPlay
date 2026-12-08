@@ -1,0 +1,30 @@
+--!strict
+--[[
+	ClientBootstrap (LocalScript, runs on each player's device)
+	Roblox path: StarterPlayer.StarterPlayerScripts.ClientBootstrap
+	             (Roblox copies it to Player.PlayerScripts when the player joins)
+	File:        src/client/ClientBootstrap.client.luau
+
+	The single entry point for every client system. Do not add other LocalScripts that start
+	systems; add a ModuleScript to Controllers and list it below instead.
+
+	Rule: a controller may only use controllers listed ABOVE it.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- On the client, objects may still be arriving from the server, so wait for them.
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Loader = require(Shared:WaitForChild("Util"):WaitForChild("Loader") :: ModuleScript)
+
+local playerScripts = Players.LocalPlayer:WaitForChild("PlayerScripts")
+
+Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
+	"InputController",
+	"TouchControlsController",
+	"CameraController",
+	"TargetLockController",
+	"CombatController",
+	"HudController",
+})

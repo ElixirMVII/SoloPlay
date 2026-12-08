@@ -1,0 +1,7 @@
+# Keep line endings consistent between Windows and macOS
+* text=auto
+*.luau text eol=lf
+*.lua text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.md text eol=lf

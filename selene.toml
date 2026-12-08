@@ -1,0 +1,2 @@
+# selene: Luau linter. Run `selene src` from the project folder.
+std = "roblox"

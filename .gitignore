@@ -1,0 +1,21 @@
+# Roblox place files: the map is saved to Roblox ("Publish to Roblox"), not to Git
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Rojo / tooling output
+/build/
+sourcemap.json
+
+# Secrets: never commit these (this repository is public)
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
