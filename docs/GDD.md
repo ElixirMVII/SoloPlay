@@ -1,17 +1,17 @@
-# SoloPlay — Game Design Document (GDD)
+# VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.3
+**Document version:** 0.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
 **Development approach:** Small playable prototype first, then expand
-**Working title:** SoloPlay
+**Working title:** VOIDRA: Rank Zero (formerly SoloPlay)
 **Project type:** Personal hobby project, intended for public release on Roblox
 
-> **What changed in v0.3:** Phase 0 review is complete and the open
-> pre-production decisions are now answered (developer profile, workflow,
-> devices, weapon, dodge, resources, lock-on, death/revive, terminology,
-> phase order, audience). See §23 Changelog for the full list.
+> **What changed in v0.4:** new name, signature system (Monster Cores),
+> bot companions, parties and revive moved to Phase 3, setting defined.
+> See §23. Where older text conflicts with §2.1 or §24–§28, the newer
+> sections win.
 
 ------------------------------------------------------------------------
 
@@ -20,7 +20,7 @@
 You are acting as a senior Roblox game designer, technical game
 architect, and Luau development assistant.
 
-Your task is to help plan and build **SoloPlay**, an original Roblox
+Your task is to help plan and build **VOIDRA**, an original Roblox
 multiplayer Action RPG inspired by the broad progression fantasy and
 dungeon-hunting appeal of *Solo Leveling*. Do not copy its protected
 characters, names, story, dialogue, art, or distinctive assets. Create
@@ -82,7 +82,7 @@ original worldbuilding, enemies, quests, and visual identity.
 
 ## 2. High Concept
 
-SoloPlay is a dark-fantasy multiplayer Action RPG in which players
+VOIDRA is a modern-fantasy multiplayer Action RPG with dark-fantasy undertones in which players
 become hunters, enter dangerous dungeons through gates, defeat monsters
 and bosses, collect equipment, complete quests, and steadily improve
 their characters.
@@ -108,6 +108,18 @@ story, and mechanics.
 
 ------------------------------------------------------------------------
 
+### 2.1 Identity and Setting
+- **Rank Zero:** every player starts as an unranked Hunter, below E
+  Rank, and climbs from there. It is a story status, not a dungeon rank.
+- **Signature system:** Monster Cores (§24).
+- **Experience goal:** easy to enjoy casually, including for younger
+  players; deeper play (builds, cores, enemy patterns) adds more fun.
+- **Memorable for:** combat, progression, varied dungeons, builds, and
+  the Monster Core system.
+- **Setting:** modern-day world where Gates appear (mainly Modern
+  Fantasy), with dark-fantasy gods working behind the scenes. Dark tone
+  must stay suitable for a young audience.
+
 ## 3. Product Direction and Approved Design Decisions
 
 | Category | Decision |
@@ -125,12 +137,13 @@ story, and mechanics.
 | Skill resource | **Mana + cooldown** |
 | First skill | **Spin Slash** – circular area attack around the player |
 | Camera | Third person, over-the-shoulder |
-| Death (dungeon) | **Downed state; party members can revive.** Whole party downed = run failed. Solo player downed = run failed |
+| Death (dungeon) | **Downed state; party members can revive.** Revive costs mana. Whole party downed = run failed. Solo without bots: HP 0 = run failed |
 | Death (overworld) | Respawn at the Hub, no penalty (MVP) |
+| Bots | Optional bot companions for players without a party; true solo also allowed (§25) |
 | Class system | Shared baseline; classes unlock later |
 | World structure | Open World + instanced Dungeons (same-server sessions first) |
 | Phase order | **Dungeon loop (graybox) before the Open World build** |
-| Art direction | Original Dark Fantasy |
+| Art direction | Original Modern Fantasy with Dark Fantasy elements |
 | Progression | Character levels, attributes, skills, equipment, class unlocks |
 | Business model | Free-to-play; optional cosmetics later; no pay-to-win |
 | Dev workflow | **Rojo + Git**; map/terrain lives in the place file |
@@ -412,28 +425,27 @@ MVP structure:
 5. Boss arena
 6. Completion and reward sequence, then exit
 
-Difficulty ranks:
-
-- **E Rank:** beginner dungeon
-- **D Rank:** next difficulty tier (added after the first dungeon works)
-
-Do not build a large rank ladder before the first dungeon is fun and
-stable.
+Difficulty ranks follow §29. Build only **D Rank** first (lowest Gate),
+then **C Rank** after the first dungeon is fun and stable.
 
 ### 9.1 Death, Downed State, and Revive (dungeon)
 
 | Situation | Result |
 |---|---|
 | Player's HP reaches 0 in a party | Player becomes **Downed** (cannot act, bleed-out timer ~20 s) |
-| Teammate holds the revive interaction near a downed player (~3 s, within ~6 studs) | Player is revived with partial HP |
+| Teammate with enough mana holds the revive interaction near a downed player (~3 s, within ~6 studs) | Mana is deducted on success; player is revived with partial HP |
+| Teammate does not have enough mana | Revive cannot start |
 | Bleed-out timer ends | Player is out for the rest of the run (spectates or waits at the dungeon entrance) |
 | Every party member is downed or out | **Run failed** |
-| Solo player's HP reaches 0 | **Run failed** |
+| Solo player without bots reaches 0 HP | **Run failed** |
+| Player with bot companions reaches 0 HP | Downed; a bot may revive (same rules) |
 | Run failed | No dungeon completion rewards; players return to the gate area and can retry |
 
 All timers and values are in `DungeonConfig`. Downed/revive state is
-server-owned. Downed/revive is implemented in Phase 5 (Multiplayer);
-until then, solo death = run failed.
+server-owned and implemented in Phase 3 with the first dungeon. Revive
+cost starts at 30% of max mana (tunable). The server checks mana when the
+revive starts and again when it completes. An interrupted revive costs
+nothing.
 
 ------------------------------------------------------------------------
 
@@ -582,7 +594,7 @@ ReplicatedStorage
    ├─ PlayerStateSync   RemoteEvent S→C  [P2] profile/progression/inventory updates
    ├─ InventoryRequest  RemoteEvent C→S  [P2] equip / unequip intent
    ├─ DungeonRequest    RemoteEvent C→S  [P3] enter / leave intent
-   └─ PartyRequest      RemoteEvent C→S  [P5] create / invite / accept / leave / kick
+   └─ PartyRequest      RemoteEvent C→S  [P3] create / invite / accept / leave / kick
 
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
@@ -596,8 +608,10 @@ ServerScriptService
 │  ├─ RewardService                      [P3] exactly-once grants
 │  ├─ WorldService                       [P4]
 │  ├─ QuestService                       [P4]
-│  ├─ PartyService                       [P5]
-│  ├─ ReviveService                      [P5] downed / revive / bleed-out
+│  ├─ PartyService                       [P3]
+│  ├─ ReviveService                      [P3] downed / revive / bleed-out
+│  ├─ BotService                         [P3] bot companions
+│  ├─ CraftingService                    [P5] cores, selling
 │  └─ ClassService                       [P6]
 └─ ServerModules/
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players later)
@@ -643,7 +657,7 @@ state is client-only, the target travels with each action); generic
 ### 14.3 Rojo Project Layout
 
 ```text
-SoloPlay/                      (Git repository)
+VOIDRA/                      (Git repository)
 ├─ default.project.json        Rojo mapping
 ├─ rokit.toml                  pinned tool versions (Rojo, selene, StyLua)
 ├─ selene.toml, stylua.toml    lint / format settings
@@ -805,7 +819,7 @@ animations (they must be re-uploaded if ownership changes).
 - More enemy types and weapon types
 - First class unlock path
 - More quests and world activities
-- D Rank dungeon variant
+- C Rank dungeon variant
 
 ### Acceptance criteria
 
@@ -843,10 +857,10 @@ first milestones reveal the actual pace.
 | 0 | Pre-production | ✅ Complete (this document) |
 | 1 | Foundation + Combat Prototype | Third-person character, PC + mobile input, soft lock, sword combo, dodge, Spin Slash with mana, one enemy, test arena |
 | 2 | RPG Core + Persistence Foundation | Profile schema + session lock, EXP/levels 1–10, attributes, inventory and equipment basics |
-| 3 | Dungeon Loop (graybox) | Gate in test hub, dungeon session, objectives, boss, exactly-once rewards, return flow; solo death = run failed |
+| 3 | Dungeon Loop (graybox), split into 3a-3c | 3a: solo run, boss, exactly-once rewards, material drops. 3b: same-server party, downed/revive, disconnect handling, session isolation. 3c: bot companions |
 | 4 | World Vertical Slice | Hub settlement, one encounter area, gate placement, 1–3 quests, enemy roster to three types |
-| 5 | Multiplayer | Same-server parties, shared dungeon runs, downed/revive, disconnect handling, session isolation tests, movement sanity checks |
-| 6 | Class Unlock + Content | First unlockable class, class-specific skill, D Rank dungeon |
+| 5 | Depth and Multiplayer Polish | Monster Core crafting, selling, random rooms and special dungeons, movement sanity checks, load tests |
+| 6 | Class Unlock + Content | First unlockable class, class-specific skill, C Rank dungeon |
 | 7 | Hardening, Polish, Public Release | Persistence failure tests, anti-exploit audit, mobile performance, UI polish, Roblox maturity/compliance questionnaire, playtests, release candidate |
 
 ### 17.2 Phase 1 — Detailed Milestones
@@ -998,6 +1012,11 @@ Prioritize these only after the MVP has a fun and stable core loop.
 
 ------------------------------------------------------------------------
 
+### 18.1 Parked ideas (kept, not scheduled)
+- **God pacts per class:** a pact with one of the hidden gods.
+- **Summon / companion system:** the old shadow summon stays removed
+  because it resembled an existing IP; an original design may return.
+
 ## 19. Monetization Principles
 
 Potential optional monetization: character cosmetics, weapon skins,
@@ -1030,7 +1049,12 @@ Principles:
 | First skill | Spin Slash (area around player) |
 | Death in dungeon | Downed → teammate revive; all down = fail; solo = fail |
 | Death in overworld | Respawn at Hub, no penalty |
-| Terminology | Keep Hunter / Gate / E–D ranks; shadow summon removed |
+| Terminology | Keep Hunter / Gate / letter ranks (§29); shadow summon removed |
+| Name (v0.4) | VOIDRA |
+| Signature system (v0.4) | Monster Cores |
+| Combat feel (v0.4) | Mix of action, timing and skills; simple on mobile |
+| Dungeons (v0.4) | Room-to-boss, randomized, normal and special |
+| Growth (v0.4) | Level, equipment and skills matter about equally |
 | Phase order | Graybox dungeon loop before Open World |
 | Party | Same-server only; no join-in-progress |
 | Class system | Unlock later through progression |
@@ -1045,7 +1069,7 @@ Principles:
 | AGI effect | Attack speed or dodge cooldown | Phase 2 |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
 | Partial rewards on failed run | None | Phase 3 |
-| Original setting, story, factions, enemy names | To be written | Phase 4 |
+| Story, factions, god and enemy names | To be written | Phase 4 |
 | Class roster | 2–3 distinct classes after base combat works | Phase 6 |
 | Class switching / respec | Changeable with a cost or safe-area rule | Phase 6 |
 | Experience owner (personal vs Group) | Personal account | Before uploading animations (M5–M6) |
@@ -1091,6 +1115,17 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.4
+- Renamed SoloPlay to VOIDRA: Rank Zero.
+- Added Rank Zero as the player's starting story status (§2.1).
+- Added rank ladder, tutorial Gate, random Core values and
+  daily/weekly quests (§29).
+- Added identity and setting (§2.1) and Monster Cores (§24).
+- Added bot companions (§25) and mana-cost revive (§9.1).
+- Moved parties and revive from Phase 5 to Phase 3.
+- Added combat feel, dungeon variety, loot and scope rules (§26–§28).
+- Parked god pacts and an original summon system (§18.1).
+
 ### v0.3
 - Added developer profile and working agreement (beginner, Thai
   explanations, Rojo + Git, Claude cannot run Studio) (§1.1).
@@ -1123,3 +1158,94 @@ reliably with multiple players.
 ### v0.2
 - Initial baseline with approved Hybrid Combat, Third Person,
   unlockable classes, and Open World + Dungeon.
+
+------------------------------------------------------------------------
+
+## 24. Monster Cores (signature system)
+Dungeons drop **magic stones** and **monster remains**. Players sell them
+or craft them into **Cores** that are socketed into a weapon and change
+how it plays, not only its numbers.
+
+Starting proposal (tune later): one socket; three Cores (e.g. Spin Slash
+leaves a burn area; a well-timed dodge restores mana; third combo hit
+sends a shockwave). Casual players can equip any Core and benefit;
+deeper players combine Cores with stats and skills.
+
+Server owns drops, crafting, selling and socketing. Each transaction is
+atomic and cannot be replayed. No trading and no paid Cores.
+Phase 3a drops and saves materials; crafting and selling arrive in Phase 5.
+
+## 25. Bot Companions
+- Optional. A player with no party may add bots or play true solo.
+- Target difficulty: easier than true solo, but bots must not clear the
+  dungeon for the player.
+- Starting proposal: up to 2 bots, only in a one-player run; bot damage
+  about 50% of a player's.
+- Bots follow, attack, dodge clear telegraphs, and revive with the same
+  mana rule. Downed bots can be revived. Bots receive no rewards.
+- A run fails when the player and all bots are downed or out.
+- Server-controlled, same ContextId, run by the central AI loop.
+- Enemy scaling counts bots as partial players (config value).
+
+## 26. Combat Feel (starting proposals)
+- Combo continues if the next attack is pressed within ~0.6 s.
+- Attack input is buffered ~0.2 s so mobile players do not drop combos.
+- Dodge can cancel an attack's recovery, not a hit already resolved.
+- Mashing Attack is enough for D Rank; timing and skills pay off later.
+
+## 27. Dungeons and Loot (starting proposals)
+- Normal run: handmade rooms in random order, random enemy groups, boss.
+- Special dungeon: rarer, with one extra rule or event.
+- Phase 3a uses a fixed layout; randomness and special dungeons are Phase 5.
+- Loot is rolled per player on the server. No sharing or stealing.
+- Items have one main stat; Rare and above may add one bonus stat.
+- Drop rates live in server-only config.
+
+## 28. Scope Definitions
+- **Vertical slice:** end of Phase 4 (combat, one dungeon with party,
+  revive and bots, one region, persistence).
+- **MVP public release:** end of Phase 7, including Phase 5 and 6 content.
+- The §16 acceptance criteria apply to the vertical slice.
+
+------------------------------------------------------------------------
+
+## 29. Ranks, First Session and Return Reasons
+Where older text mentions only E–D ranks, this section wins.
+
+### Hunter ranks
+Zero → F → E → D → C → B → A → S → SS → SSS → **Absolute Zero**
+(final rank, hidden until SSS). Promotion requires a server-validated
+trial boss. Rank is separate from Level.
+
+### Dungeon ranks
+D, C, B, A, S, SS, SSS (lowest Gate is D). Difficulty and length grow with rank. Starting proposal:
+D 3–5 min, C–B 5–8 min, A–S 8–12 min, SS–SSS 10–15 min.
+Zero, F, E and Absolute Zero are Hunter ranks only.
+
+### Gate entry requirement: minimum Power
+Each Gate rank has a minimum **Power**. Hunter rank alone does not block
+entry.
+- The server calculates Power from level, attributes, equipment, Core and
+  skills. The client only displays it.
+- The server checks every party member on entry. Bots do not count.
+- A new character must already meet the D Rank minimum.
+- Starting proposal (tune after balancing): D 100, C 250. Set higher
+  ranks when their content is built.
+- The Gate UI shows required and current Power and names who is short.
+
+Ranks are data-driven. The vertical slice builds D, then C. Higher ranks
+are added after release testing; do not build content for them early.
+
+### First 5 minutes (Phase 4)
+Spawn → tutorial Gate → learn attack and dodge → small boss → first
+Monster Core (fixed, granted once). Show the next goal: F Rank trial.
+The tutorial Gate is an easy, unranked Gate.
+Because socketing is needed here, a minimal equip-Core feature moves to
+Phase 4; crafting and selling stay in Phase 5.
+
+### Core random values (Phase 5)
+Each dropped or crafted Core rolls within a narrow server-side range
+(e.g. burn 8–15%). Show the value and its range clearly.
+
+### Daily and weekly quests (after the core loop is fun, Phase 5 or later)
+Server time and server-validated progress; each reward claimed once.
