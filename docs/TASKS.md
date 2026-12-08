@@ -13,7 +13,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M1 | Test arena, movement, camera | 🧪 | Built while the developer was away; test with [tests/M1.md](tests/M1.md) after M0 |
 | M2 | Input abstraction + touch controls | 🧪 | Test with [tests/M2.md](tests/M2.md) after M1 |
 | M3 | Server combat core + training dummy | 🧪 | Test with [tests/M3.md](tests/M3.md) after M2 |
-| M4 | Soft target lock | ⏳ | |
+| M4 | Soft target lock | 🧪 | Test with [tests/M4.md](tests/M4.md) after M3 |
 | M5 | Enemy AI (one enemy) | ⏳ | Decide experience owner before uploading animations |
 | M6 | Dodge, Spin Slash, mana, HUD bars | ⏳ | |
 | M7 | Multiplayer smoke test | ⏳ | |
@@ -74,6 +74,19 @@ Known limits (by design for Phase 1, review in M8):
   hardening task.
 - Damage numbers and the swing preview have no animation yet (no
   animation assets until the experience owner is decided, M5 note).
+
+## M4 checklist
+
+- [x] `Shared.Combat.TargetSelection`: best target (cone, range, line of sight), next target
+      to the right with wrap-around, release rules (gone, defeated, too far, hidden 1.5 s)
+- [x] `TargetLockController`: owns LockTarget and CycleTarget; character faces the target;
+      only enemies in the player's context; released on respawn
+- [x] `CombatController` sends the locked target's id when within aim range; the server
+      re-checks it on every attack (M3)
+- [x] HUD: red outline and marker on the target; messages for no target / target lost
+- [x] Lune tests: TargetSelection (48 tests in total pass)
+- [x] Test checklist in Thai ([tests/M4.md](tests/M4.md))
+- [ ] Developer: Tests 1–9 in tests/M4.md (Test 8 needs a controller)
 
 ## Testing order
 

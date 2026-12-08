@@ -14,7 +14,10 @@
 	M3:
 	  - Damage numbers above enemies, only when the server confirms a hit.
 	  - Debug panel line with the last combat result or rejection from the server.
-	Later: HP / mana bars and cooldowns (M6), target indicator (M4).
+	M4:
+	  - Target indicator on the locked enemy: a red outline and a marker above it.
+	  - Messages when lock finds no target or a target is lost; lock line in the debug panel.
+	Later: HP / mana bars and cooldowns (M6).
 ]]
 
 local Players = game:GetService("Players")
@@ -27,6 +30,7 @@ local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
 local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
+local TargetLockController = require(script.Parent.TargetLockController)
 
 local localPlayer = Players.LocalPlayer
 
@@ -34,6 +38,16 @@ local MESSAGE_SECONDS = 1.5
 local DAMAGE_NUMBER_SECONDS = 0.7
 local DAMAGE_NUMBER_COLOR = Color3.fromRGB(255, 220, 90)
 local FINISHER_COLOR = Color3.fromRGB(255, 120, 60)
+local LOCK_COLOR = Color3.fromRGB(255, 70, 70)
+
+-- Messages for lock events. Releases the player asked for show nothing.
+local LOCK_MESSAGES: { [string]: string } = {
+	NoTarget = "No target in front of you",
+	TargetDied = "Target defeated",
+	OutOfRange = "Target too far away",
+	LostSight = "Target lost",
+	Gone = "Target lost",
+}
 local PANEL_COLOR = Color3.fromRGB(10, 12, 18)
 local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
 
@@ -59,6 +73,11 @@ local messageToken = 0
 local counts: { [string]: Counts } = {}
 local lastLine = "(none yet)"
 local lastCombatLine = "(none yet)"
+local lastLockLine = "none"
+
+-- The current target indicator (destroyed when the target changes).
+local indicatorBillboard: BillboardGui? = nil
+local indicatorHighlight: Highlight? = nil
 
 local HudController = {}
 
@@ -99,6 +118,7 @@ local function refreshDebug()
 		"Preferred input: " .. UserInputService.PreferredInput.Name,
 		"Last: " .. lastLine,
 		"Combat: " .. lastCombatLine,
+		"Lock: " .. lastLockLine,
 		"",
 		string.format("%-12s %4s %4s %6s", "Action", "KB", "Pad", "Touch"),
 	}
@@ -175,6 +195,82 @@ local function onRejected(reason: string)
 	refreshDebug()
 end
 
+local function clearIndicator()
+	if indicatorBillboard then
+		indicatorBillboard:Destroy()
+		indicatorBillboard = nil
+	end
+	if indicatorHighlight then
+		indicatorHighlight:Destroy()
+		indicatorHighlight = nil
+	end
+end
+
+local function showIndicator(model: Model)
+	local adornee = model.PrimaryPart
+	if not adornee or not playerGui then
+		return
+	end
+
+	-- Outline around the whole enemy. Created only on this device: other players never see it.
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "LockHighlight"
+	highlight.Adornee = model
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = LOCK_COLOR
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = model
+	indicatorHighlight = highlight
+
+	-- A red diamond above the enemy's health bar.
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "LockIndicator"
+	billboard.Adornee = adornee
+	billboard.AlwaysOnTop = true
+	billboard.Size = UDim2.fromOffset(24, 24)
+	billboard.StudsOffset = Vector3.new(0, 6, 0)
+
+	local diamond = Instance.new("Frame")
+	diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+	diamond.Position = UDim2.fromScale(0.5, 0.5)
+	diamond.Size = UDim2.fromOffset(14, 14)
+	diamond.Rotation = 45
+	diamond.BackgroundColor3 = LOCK_COLOR
+	diamond.BorderSizePixel = 0
+	diamond.Parent = billboard
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.new(1, 1, 1)
+	stroke.Thickness = 2
+	stroke.Parent = diamond
+
+	billboard.Parent = playerGui
+	indicatorBillboard = billboard
+end
+
+local function onTargetChanged(model: Model?, reason: string)
+	clearIndicator()
+	if model then
+		showIndicator(model)
+		local id = model:GetAttribute("CombatantId")
+		lastLockLine = string.format("%s (%s)", tostring(id), reason)
+	else
+		lastLockLine = string.format("none (%s)", reason)
+		local message = LOCK_MESSAGES[reason]
+		if message then
+			showMessage(message)
+		end
+	end
+	refreshDebug()
+end
+
+local function onLockFailed(reason: string)
+	lastLockLine = "none (" .. reason .. ")"
+	showMessage(LOCK_MESSAGES[reason] or reason)
+	refreshDebug()
+end
+
 local function createMessageLabel(): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = "Message"
@@ -242,6 +338,8 @@ function HudController:Start()
 	InputController.ActionTriggered:Connect(onActionTriggered)
 	CombatController.AttackResult:Connect(onAttackResult)
 	CombatController.Rejected:Connect(onRejected)
+	TargetLockController.TargetChanged:Connect(onTargetChanged)
+	TargetLockController.LockFailed:Connect(onLockFailed)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshDebug)
 	refreshDebug()
 

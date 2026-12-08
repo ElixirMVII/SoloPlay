@@ -10,10 +10,12 @@
 	    allows, using the same ComboRules as the server.
 	  - Input buffer: an attack pressed up to InputBufferSeconds too early is remembered and
 	    sent as soon as it is allowed, so quick presses do not drop the combo.
+	  - Sends the locked target's id (TargetLockController) when it is within aim range, so the
+	    server turns the attack towards it. The server re-checks that target every time.
 	  - Shows a short see-through box where the server will check for hits (swing preview).
 	  - Receives CombatFeedback from the server and passes it on through AttackResult and
 	    Rejected, which the HUD listens to.
-	M4 adds the locked target as targetId. M6 adds Dodge and Skill1.
+	M6 adds Dodge and Skill1.
 ]]
 
 local Debris = game:GetService("Debris")
@@ -25,6 +27,7 @@ local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local InputController = require(script.Parent.InputController)
+local TargetLockController = require(script.Parent.TargetLockController)
 
 local localPlayer = Players.LocalPlayer
 
@@ -56,11 +59,26 @@ local function getRoot(): BasePart?
 	return nil
 end
 
--- Client-only visual: never used for hit detection.
-local function showSwingPreview(root: BasePart)
+-- The locked target, if it is close enough to aim at: (id, position) or nil.
+local function getAimTarget(root: BasePart): (string?, Vector3?)
+	local model = TargetLockController:GetTarget()
+	local id = TargetLockController:GetTargetId()
+	if not model or not id or not model.PrimaryPart then
+		return nil, nil
+	end
+	local position = model.PrimaryPart.Position
+	if (position - root.Position).Magnitude > CombatConfig.BasicAttack.AimRange then
+		return nil, nil
+	end
+	return id, position
+end
+
+-- Client-only visual: never used for hit detection. Faces the same way the server will:
+-- towards the aim target if there is one, else where the character faces.
+local function showSwingPreview(root: BasePart, aimPosition: Vector3?)
 	local config = CombatConfig.BasicAttack
-	local look = root.CFrame.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
+	local direction = if aimPosition then aimPosition - root.Position else root.CFrame.LookVector
+	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if flat.Magnitude < 0.01 then
 		return
 	end
@@ -92,10 +110,15 @@ local function sendAttack(): boolean
 		return false
 	end
 	combo = result :: ComboRules.State
+	local targetId, aimPosition = getAimTarget(root)
 	if CombatConfig.ShowSwingPreview then
-		showSwingPreview(root)
+		showSwingPreview(root, aimPosition)
 	end
-	remote:FireServer("BasicAttack")
+	if targetId then
+		remote:FireServer("BasicAttack", targetId)
+	else
+		remote:FireServer("BasicAttack")
+	end
 	return true
 end
 

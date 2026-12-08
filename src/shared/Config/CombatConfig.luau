@@ -7,7 +7,8 @@
 	Combat tuning (GDD §7.1, §26). All numbers are starting values for playtesting.
 	The client may read these to predict timing, but the server always decides.
 	M3: basic attack combo, hit box, aim range, request limits.
-	Later: dodge, Spin Slash and mana (M6), lock-on ranges (M4).
+	M4: soft target lock.
+	Later: dodge, Spin Slash and mana (M6).
 ]]
 
 local CombatConfig = {}
@@ -41,6 +42,24 @@ CombatConfig.BasicAttack = table.freeze({
 
 	-- A target sent with an attack (aim hint) must be at most this far away (studs).
 	AimRange = 12,
+})
+
+-- Soft target lock (GDD §7.3). Client only: the server re-checks the target on every attack.
+CombatConfig.Lock = table.freeze({
+	-- Lock on to enemies up to this far away (studs).
+	AcquireRange = 50,
+	-- A locked target further away than this is released (studs).
+	ReleaseRange = 60,
+	-- Lock only picks enemies within this angle left or right of the camera's centre (degrees).
+	ConeHalfAngle = 40,
+	-- Cycle (next target) may pick enemies a bit further to the side (degrees).
+	CycleConeHalfAngle = 75,
+	-- How much distance matters compared to being near the centre of the view (0 = not at all).
+	DistanceWeight = 0.5,
+	-- A target hidden behind a wall for this long is released (seconds).
+	LostSightSeconds = 1.5,
+	-- How often the release rules and the wall check run (seconds).
+	CheckInterval = 0.1,
 })
 
 -- Client only: an attack pressed this long before it is allowed is remembered and sent

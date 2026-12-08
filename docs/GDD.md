@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.4
+**Document version:** 0.4.5
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -359,6 +359,12 @@ ultimate ability.
   `R1`. Full bindings are in §7.7.
 - A hard-lock camera mode may be added later as an optional setting, but
   it is not in the MVP.
+- M4 implementation: the camera cone is ±40° (±75° for Cycle Target),
+  acquire range 50, release range 60, release after 1.5 s hidden behind
+  a wall. Cycle Target moves to the next enemy on the right and wraps.
+  While locked, the character's automatic turning is switched off and
+  the character faces the target, so moving sideways circles it. Values
+  are in `CombatConfig.Lock`; rules in `Shared.Combat.TargetSelection`.
 
 ### 7.4 Third-Person Camera
 
@@ -675,6 +681,7 @@ ReplicatedStorage
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
+│  ├─ Combat/TargetSelection             [P1] soft lock rules: best target, next target, release
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -1285,6 +1292,10 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.5
+- M4 implementation notes for soft target lock (§7.3);
+  `Combat/TargetSelection` added to §14.2.
 
 ### v0.4.4
 - M3 implementation notes: combo timing is "recovery, then a ~0.6 s

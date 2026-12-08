@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M4 Soft target lock
+- `Shared.Combat.TargetSelection`: pure rules for picking, cycling and
+  releasing a target, with Lune tests.
+- `TargetLockController`: Lock Target and Cycle Target; the character
+  faces the locked enemy; automatic release when the target is defeated,
+  too far, hidden behind a wall, or gone; released on respawn.
+- `CombatConfig.Lock` values; `CombatController` sends the locked
+  target's id as the aim hint.
+- HUD: target indicator (outline and marker) and lock messages.
+- `docs/tests/M4.md`: M4 test checklist (Thai).
+
 ### Added: M3 Server combat core + training dummy
 - `Shared.Net.Remotes`: the list of RemoteEvents; the server creates
   `ReplicatedStorage.Remotes` (`CombatAction`, `CombatFeedback`) at startup.
