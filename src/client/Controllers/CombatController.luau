@@ -18,6 +18,7 @@
 
 	Mana and cooldowns are read from the server's player attributes (Mana, DodgeReadyAt,
 	Skill1ReadyAt). Short visuals (swing box, spin ring) play at once on this device only.
+	Animations (AnimationController) also start at once; other players see them too.
 
 	Signals for the HUD:
 	  AttackResult(action, step, hits)  the server resolved one of our attacks
@@ -35,6 +36,7 @@ local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local AnimationController = require(script.Parent.AnimationController)
 local InputController = require(script.Parent.InputController)
 local TargetLockController = require(script.Parent.TargetLockController)
 
@@ -164,6 +166,7 @@ local function sendAttack(): boolean
 		return false
 	end
 	combo = result :: ComboRules.State
+	AnimationController:Play("Attack" .. tostring(combo.Step))
 	local targetId, aimPosition = getAimTarget(root)
 	if CombatConfig.ShowSwingPreview then
 		showSwingPreview(root, aimPosition)
@@ -240,6 +243,7 @@ local function onDodge()
 	end
 
 	predictCooldown("Dodge", CombatConfig.Dodge.CooldownSeconds)
+	AnimationController:Play("Dodge")
 	dash(root, direction.Unit)
 	-- Same as the server: a dodge ends the current combo.
 	combo = ComboRules.newState()
@@ -287,6 +291,7 @@ local function onSkill1()
 		return
 	end
 	predictCooldown("Skill1", CombatConfig.Skill1.CooldownSeconds)
+	AnimationController:Play("SpinSlash")
 	showSpin(root)
 	remote:FireServer("Skill1")
 end

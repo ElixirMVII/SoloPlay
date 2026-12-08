@@ -14,10 +14,10 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M2 | Input abstraction + touch controls | 🧪 | Test with [tests/M2.md](tests/M2.md) after M1 |
 | M3 | Server combat core + training dummy | 🧪 | Test with [tests/M3.md](tests/M3.md) after M2 |
 | M4 | Soft target lock | 🧪 | Test with [tests/M4.md](tests/M4.md) after M3 |
-| M5 | Enemy AI (one enemy) | 🧪 | Test with [tests/M5.md](tests/M5.md) after M4. No animations yet: decide the experience owner first |
+| M5 | Enemy AI (one enemy) | 🧪 | Test with [tests/M5.md](tests/M5.md) after M4. Grunt has no animations (graybox body) |
 | M6 | Dodge, Spin Slash, mana, HUD bars | 🧪 | Test with [tests/M6.md](tests/M6.md) after M5 |
 | M7 | Multiplayer smoke test | 🧪 | Test with [tests/M7.md](tests/M7.md) after M6 (Studio, 2–3 players) |
-| M8 | Phase 1 review and hardening | 🔨 | Draft in [PHASE1_REVIEW.md](PHASE1_REVIEW.md); finished after the M0–M7 test results |
+| M8 | Phase 1 review and hardening | 🔨 | Draft in [PHASE1_REVIEW.md](PHASE1_REVIEW.md); finished after the M0–M7 test results. Animation support ready: [ANIMATIONS.md](ANIMATIONS.md) |
 
 ## M0 checklist
 
@@ -72,8 +72,8 @@ Known limits (by design for Phase 1, review in M8):
   replicates from the player's device. A cheater who teleports their
   character could still reach targets; movement checks are a later
   hardening task.
-- Damage numbers and the swing preview have no animation yet (no
-  animation assets until the experience owner is decided, M5 note).
+- No sword animations yet: code support is ready (M8), the animations
+  are uploaded under the Group by the developer (ANIMATIONS.md).
 
 ## M4 checklist
 
@@ -105,7 +105,7 @@ Known limits (by design for Phase 1, review in M8):
 Known limits (Phase 1):
 - No pathfinding: the grunt walks straight at its target and can get stuck behind crates
   (it still gives up when the player leaves, and is moved home if stuck while returning).
-- No animations until the experience owner is decided (GDD §21).
+- No grunt animations: the graybox grunt has no R15 joints. Player animations: see M8.
 
 ## M6 checklist
 
@@ -156,6 +156,18 @@ Known limits (Phase 1):
   local). Animations played on the player's own character replicate to others by Roblox,
   so this is solved with animations (GDD §21).
 - A grunt keeps its first target; there is no threat / aggro switching yet.
+
+## M8 checklist (in progress)
+
+- [x] Review draft ([PHASE1_REVIEW.md](PHASE1_REVIEW.md))
+- [x] Decision: the experience is owned by a Roblox Group (GDD §20.1); SETUP §1.5 updated
+- [x] Animation support: `Shared.Config.AnimationConfig` (ids, 0 = none yet) and
+      `AnimationController` (plays on the player's own character, so other players see it);
+      `CombatController` plays Attack1–3, Dodge and SpinSlash; Lune test for the config
+      (75 tests in total pass); guide in Thai ([ANIMATIONS.md](ANIMATIONS.md))
+- [ ] Developer: create the Group and publish `VOIDRA Dev` under it (SETUP §1.5)
+- [ ] Developer: make and upload the 5 animations, paste the ids, test (ANIMATIONS.md)
+- [ ] Developer: M0–M7 test results → Claude finishes the review and the Phase 2 plan
 
 ## Testing order
 

@@ -68,8 +68,8 @@ Not verifiable without Studio: Luau type checking in Studio, runtime behaviour, 
 
 | Priority | Item | Why / when |
 |---|---|---|
-| Decision | **Experience owner (personal account or Group)** | Blocks animations (GDD §20.2) and should come before Phase 2 persistence, because DataStore data belongs to the experience |
-| High | Animations for attack, dodge, Spin Slash | Players cannot see each other's attacks (M7). Needs the owner decision |
+| Done | ~~Experience owner~~ | Decided: a Roblox Group (GDD §20.1). Setup steps in SETUP.md §1.5 |
+| High | Animations for attack, dodge, Spin Slash | Players cannot see each other's attacks (M7). Code is ready (`AnimationController`); the developer uploads the animations under the Group ([ANIMATIONS.md](ANIMATIONS.md)) |
 | High | Movement sanity check | The server trusts the client's character position (M3 known limit). GDD schedules it for Phase 5; a cheap speed check on combat requests could come earlier |
 | Medium | Enemy pathfinding | The Grunt walks straight and can get stuck (M5); needed for dungeon layouts in Phase 3a |
 | Medium | Threat / aggro switching | A Grunt keeps its first target (M7); matters for parties in Phase 3b |
@@ -84,7 +84,7 @@ checklist like Phase 1:
 
 | # | Milestone | Notes |
 |---|---|---|
-| P2-M0 | Decisions and setup | Experience owner; a separate development experience for DataStore tests (GDD §14.7); "Enable Studio Access to API Services" only in the development experience; choose ProfileStore (open source, review the code and pin a version before use) or a custom `UpdateAsync` lock |
+| P2-M0 | Decisions and setup | Group already decided; a separate development experience for DataStore tests (GDD §14.7); "Enable Studio Access to API Services" only in the development experience; choose ProfileStore (open source, review the code and pin a version before use) or a custom `UpdateAsync` lock |
 | P2-M1 | `PlayerDataService` | Schema v1 with `Version` and defaults; load, session lock, autosave, save on leave and on `BindToClose`; retries; failure tests |
 | P2-M2 | EXP and levels 1–10 | `ProgressionService`; EXP for defeating an enemy granted exactly once to each player who contributed; max mana scales with level (GDD §6.2) |
 | P2-M3 | Attributes | STR, AGI, VIT, INT (GDD §6.2); stat points per level; server-side effects; AGI choice decided here (GDD §20.2) |

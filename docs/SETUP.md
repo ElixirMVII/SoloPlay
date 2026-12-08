@@ -94,15 +94,29 @@ Rokit ติดตั้ง Rojo, selene, StyLua และ Lune ให้ตร�
 > 🔒 ติดตั้ง Rojo plugin ด้วยคำสั่งนี้เท่านั้น อย่าค้นหาใน Toolbox เพราะมี plugin
 > ปลอมที่ตั้งชื่อเลียนแบบและแฝงโค้ดอันตราย
 
-### 1.5 สร้าง place สำหรับพัฒนา
+### 1.5 สร้าง Group และ place สำหรับพัฒนา
 
-1. Roblox Studio → **New** → เลือก **Baseplate**
-2. เมนู **File → Publish to Roblox As…** → **Create new experience**
+เกมนี้ใช้ **Group** (Roblox เรียกว่า Communities) เป็นเจ้าของ experience (GDD §20.1)
+เพราะ animation และข้อมูลผู้เล่นผูกกับเจ้าของ experience และให้เพื่อนช่วยทำได้โดยไม่ต้องให้รหัสบัญชี
+
+1. 🔒 **เปิด 2-Step Verification ก่อน:** roblox.com → **Settings → Security → 2-Step Verification**
+   (แบบ Authenticator App ปลอดภัยที่สุด) บัญชีนี้จะเป็นเจ้าของ Group ถ้าบัญชีถูกแฮก Group และเกมจะหายไปด้วย
+2. **สร้าง Group:** roblox.com → **Communities** → **Create Community**
+   - ตั้งชื่อทีมหรือชื่อสตูดิโอ 🔒 ห้ามมีข้อมูลส่วนตัว (ชื่อจริง ที่อยู่ ที่เรียน ที่ทำงาน)
+   - จ่าย **100 Robux ครั้งเดียว** (ไม่ใช่รายเดือน) ซื้อ Robux จากเว็บหรือแอป Roblox หรือบัตร Gift Card เท่านั้น
+3. Roblox Studio → **New** → เลือก **Baseplate**
+4. เมนู **File → Publish to Roblox As…** → **Create new experience**
    - Name: `VOIDRA Dev`
-   - Creator: บัญชีของคุณเอง
+   - Creator: **เลือก Group ของคุณ** (ไม่ใช่บัญชีส่วนตัว)
    - กด **Create**
-3. Experience ใหม่จะเป็น **Private** (มีแค่คุณที่เข้าเล่นได้) ให้คงไว้แบบนี้
-4. ไม่ต้องเปิด *Allow HTTP Requests* ใน Game Settings
+   - ถ้าเคย publish `VOIDRA Dev` ใต้บัญชีส่วนตัวไปแล้ว ให้ทำข้อนี้ใหม่ใต้ Group แล้วใช้อันใหม่แทน
+     (ตอนนี้ยังไม่มีข้อมูลผู้เล่นหรือ animation จึงไม่เสียอะไร)
+5. Experience ใหม่จะเป็น **Private** (มีแค่คุณที่เข้าเล่นได้) ให้คงไว้แบบนี้
+6. ไม่ต้องเปิด *Allow HTTP Requests* ใน Game Settings
+7. ถ้าวันหลังมีเพื่อนมาช่วย ให้เชิญเข้า Group แล้วให้ **Role ที่มีสิทธิ์เท่าที่จำเป็น**
+   อย่าให้สิทธิ์เจ้าของ และอย่าบอกรหัสผ่านบัญชีกับใคร
+8. ภายหลัง (ก่อนเปิดให้คนเล่นจริง) จะสร้าง experience สำหรับเปิดจริงอีกอันใต้ Group เดียวกัน
+   `VOIDRA Dev` ใช้ทดสอบต่อไป (GDD §14.7)
 
 ---
 

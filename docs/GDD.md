@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.8
+**Document version:** 0.4.9
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -702,6 +702,7 @@ ReplicatedStorage
 │  │  ├─ CombatConfig                    [P1] combo, input buffer, dodge, skill, mana, lock-on values
 │  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout
 │  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
+│  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
 │  │  ├─ EnemyConfig                     [P1] enemy definitions
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
@@ -771,6 +772,7 @@ StarterPlayer
 │  │  ├─ TouchControlsController         [P1] on-screen buttons → InputController
 │  │  ├─ CameraController                [P1]
 │  │  ├─ TargetLockController            [P1]
+│  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
 │  │  └─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] Power
 │  └─ Hud/
@@ -976,9 +978,12 @@ Daily loop for the developer:
 4. Test (Play, or Test → Clients and Servers for multiplayer).
 5. Report results to Claude.
 
-**Experience owner:** assumed to be the developer's personal Roblox
-account. If a Roblox Group will own the game, decide before uploading
-animations (they must be re-uploaded if ownership changes).
+**Experience owner: a Roblox Group** (decided in v0.4.9). Animations,
+the development experience and the later release experience are all
+created under the Group. The owner account uses 2-Step Verification;
+helpers get Group roles with only the permissions they need, never the
+owner's account. Steps are in `docs/SETUP.md` §1.5 and
+`docs/ANIMATIONS.md`.
 
 ------------------------------------------------------------------------
 
@@ -1275,6 +1280,7 @@ Principles:
 | Class system | Unlock later through progression |
 | PvP | Disabled |
 | Persistence | Phase 2, with session locking |
+| Experience owner (v0.4.9) | A Roblox Group (Community); 100 Robux once |
 
 ### 20.2 Remaining questions (not blocking Phase 1)
 
@@ -1291,7 +1297,6 @@ Principles:
 | Story, factions, god and enemy names | To be written | Phase 4 |
 | Class roster | 2–3 distinct classes after base combat works | Phase 6 |
 | Class switching / respec | Changeable with a cost or safe-area rule | Phase 6 |
-| Experience owner (personal vs Group) | Personal account | Before uploading animations (M5–M6) |
 | Server size | 12, tune after load testing | Phase 5 |
 | World size and streaming strategy | One compact region | Phase 4 |
 | Always-on shoulder camera | Shift Lock on PC; centred focus elsewhere | After the M1 playtest |
@@ -1310,7 +1315,7 @@ Principles:
 | Camera / lock-on complexity on mobile | Soft lock only; keep the default camera |
 | Data loss or item duplication | Session-locked profiles in Phase 2; schema versioning; test failures in a dev experience |
 | Dungeon sessions leaking state or memory | `ContextId` everywhere; strict cleanup on session end; test empty-session cleanup |
-| Animations failing to load | Upload under the experience owner; decide owner before M5 |
+| Animations failing to load | Upload under the Group that owns the experience (decided v0.4.9); `docs/ANIMATIONS.md` |
 | Beginner workflow friction (Rojo, Git) | Step-by-step setup guide in M0; GitHub Desktop; small milestones |
 | Claude cannot run Studio | Detailed test checklists; unit tests for pure logic with Lune where possible |
 | Malicious Toolbox models/plugins | Do not use script-containing free models without review; `LoadStringEnabled` off |
@@ -1338,6 +1343,12 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.9
+- Experience owner decided: a Roblox Group (§15, §20.1, §21).
+- `AnimationConfig` and `AnimationController` added to §14.2: combat
+  animations play on the player's own character (replicated by Roblox);
+  ids are filled in after uploading under the Group.
 
 ### v0.4.8
 - M7: players have a server-set `ContextId` attribute (§14.5), so the

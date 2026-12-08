@@ -5,6 +5,21 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: animation support (M8)
+- `Shared.Config.AnimationConfig`: asset ids for Attack1–3, Dodge and
+  SpinSlash (0 = not uploaded yet, nothing plays).
+- `AnimationController`: loads the animations for the player's own R15
+  character and plays them; Roblox shows them to other players.
+  `CombatController` plays them when an attack, dodge or skill starts.
+- Lune test that checks the id table (75 tests pass).
+- `docs/ANIMATIONS.md`: how to make, publish (under the Group) and plug
+  in the animations, with a test checklist (Thai).
+
+### Changed
+- Experience owner decided: a Roblox Group. `docs/SETUP.md` §1.5 now
+  creates the Group (with 2-Step Verification first) and publishes
+  `VOIDRA Dev` under it. GDD v0.4.9.
+
 ### Added: M8 draft
 - `docs/PHASE1_REVIEW.md`: Phase 1 acceptance checklist mapped to the
   tests, what was verified without Studio, architecture as built, known

@@ -30,6 +30,7 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"TouchControlsController",
 	"CameraController",
 	"TargetLockController",
+	"AnimationController",
 	"CombatController",
 	"HudController",
 })
