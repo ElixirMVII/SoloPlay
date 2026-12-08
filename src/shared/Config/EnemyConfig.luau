@@ -6,10 +6,17 @@
 
 	Enemy definitions (GDD §8). The key is the EnemyType attribute on spawn markers in
 	Workspace.TestArena.EnemySpawns.
-	M3: TrainingDummy. M5 adds the first real enemy (Grunt).
+	M3: TrainingDummy. M5: Grunt, the first enemy that fights back.
+	All numbers are starting values for playtesting.
 ]]
 
 local EnemyConfig = {}
+
+-- How many times per second the server's central AI loop updates every enemy (GDD §8).
+EnemyConfig.AIUpdateRate = 10
+
+-- Studio only: show each enemy's AI state (Idle, Chase, ...) under its name, for testing.
+EnemyConfig.ShowAIStateInStudio = true
 
 EnemyConfig.TrainingDummy = table.freeze({
 	DisplayName = "Training Dummy",
@@ -17,6 +24,39 @@ EnemyConfig.TrainingDummy = table.freeze({
 	-- After its health reaches 0, the dummy comes back with full health after this long.
 	ResetSeconds = 3,
 	Color = Color3.fromRGB(196, 160, 110),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+EnemyConfig.Grunt = table.freeze({
+	DisplayName = "Grunt",
+	MaxHealth = 120,
+	Damage = 15, -- per hit on a player (players have 100 HP)
+
+	-- Movement (studs per second). Players walk at 16, so they can escape.
+	WalkSpeed = 12,
+	ReturnWalkSpeed = 18,
+
+	-- AI ranges (studs). See ServerModules.EnemyBrain for what each state does.
+	DetectRange = 30, -- notices a visible player this close
+	LoseRange = 45, -- gives up if the target gets further than this
+	LeashRange = 55, -- gives up if it is pulled this far from its spawn
+	AttackRange = 6, -- starts an attack when the target is this close
+	ReturnArriveDistance = 3, -- "home" when this close to its spawn
+
+	-- AI timing (seconds).
+	DetectSeconds = 0.5, -- "!" pause before chasing
+	TelegraphSeconds = 0.6, -- the red area shows this long before the hit (GDD §7.6: 0.4-0.6+)
+	RecoverSeconds = 1.0, -- pause after each hit
+	RespawnSeconds = 6, -- after being defeated
+	ReturnTimeoutSeconds = 8, -- if walking home takes longer (stuck on a wall), it is moved home
+
+	-- The hit area in front of the enemy (studs), like the player's sword hit box.
+	HitboxSize = Vector3.new(6, 5, 6),
+	HitboxForwardOffset = 3.5,
+
+	Color = Color3.fromRGB(120, 55, 55),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
 	DefeatedColor = Color3.fromRGB(90, 90, 90),
 })
 

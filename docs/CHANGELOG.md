@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: M5 Enemy AI (one enemy)
+- Grunt enemy spawned from the red marker in the TestArena: notices
+  visible players, chases, telegraphs with a red ground area, attacks
+  players in the area, recovers, returns home when the player escapes
+  (healed on arrival), is defeated exactly once, and respawns.
+- `ServerModules.EnemyBrain` (pure state machine, Lune-tested) and
+  `ServerModules.EnemyFactory` (graybox models, health display, alert).
+- `EnemyService` rewritten around one central AI loop; enemies are
+  server-owned (`SetNetworkOwner(nil)`).
+- `EnemyConfig.Grunt` and AI settings.
+- `docs/tests/M5.md`: M5 test checklist (Thai).
+
 ### Added: M4 Soft target lock
 - `Shared.Combat.TargetSelection`: pure rules for picking, cycling and
   releasing a target, with Lune tests.

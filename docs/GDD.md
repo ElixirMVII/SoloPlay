@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.5
+**Document version:** 0.4.6
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -473,6 +473,21 @@ Bosses use a small number of clearly telegraphed attacks. Prioritize
 readable behavior, fair hitboxes, and reliable multiplayer
 synchronization over complex AI.
 
+M5 implementation (Grunt, the Phase 1 enemy):
+
+- States in `ServerModules/EnemyBrain`: Idle, Detect (a "!" for 0.5 s),
+  Chase, Telegraph (orange body and a red area on the ground where the
+  hit will land, 0.6 s), Recover (1 s), Return, Defeated (respawn after
+  6 s). The attack area is fixed when the telegraph starts, so stepping
+  out of it avoids the hit.
+- Return: the grunt gives up when the target is more than 45 studs away
+  or it is pulled 55 studs from its spawn. It ignores players on the way
+  home and is healed when it arrives; if stuck for 8 s it is moved home.
+- Graybox body built in code (`ServerModules/EnemyFactory`), a Humanoid
+  for walking, no animations yet. It walks straight at its target (no
+  pathfinding), so it can get stuck behind obstacles.
+- Values are in `EnemyConfig.Grunt`.
+
 ------------------------------------------------------------------------
 
 ## 9. Dungeon Design
@@ -720,11 +735,13 @@ ServerScriptService
 └─ ServerModules/
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
    ├─ RateLimiter                        [P1] token bucket per player per remote
+   ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
+   ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
    ├─ TargetValidator                    [P1] exists, alive, same context, in range
    └─ HitQuery                           [P1] wrapper around spatial queries
 
 ServerStorage
-├─ EnemyTemplates/                       [P1]
+├─ EnemyTemplates/                       [P1] not used yet: Phase 1 enemies are built in code (EnemyFactory)
 ├─ DungeonTemplates/                     [P3a] D Rank layout; [P4] tutorial and F Rank trial
 └─ ItemAssets/                           [P2]
 
@@ -1292,6 +1309,10 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.4.6
+- M5 implementation notes for the Grunt (§8); `EnemyBrain` and
+  `EnemyFactory` added to §14.2.
 
 ### v0.4.5
 - M4 implementation notes for soft target lock (§7.3);

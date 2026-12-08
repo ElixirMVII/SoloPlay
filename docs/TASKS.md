@@ -14,7 +14,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M2 | Input abstraction + touch controls | 🧪 | Test with [tests/M2.md](tests/M2.md) after M1 |
 | M3 | Server combat core + training dummy | 🧪 | Test with [tests/M3.md](tests/M3.md) after M2 |
 | M4 | Soft target lock | 🧪 | Test with [tests/M4.md](tests/M4.md) after M3 |
-| M5 | Enemy AI (one enemy) | ⏳ | Decide experience owner before uploading animations |
+| M5 | Enemy AI (one enemy) | 🧪 | Test with [tests/M5.md](tests/M5.md) after M4. No animations yet: decide the experience owner first |
 | M6 | Dodge, Spin Slash, mana, HUD bars | ⏳ | |
 | M7 | Multiplayer smoke test | ⏳ | |
 | M8 | Phase 1 review and hardening | ⏳ | |
@@ -87,6 +87,25 @@ Known limits (by design for Phase 1, review in M8):
 - [x] Lune tests: TargetSelection (48 tests in total pass)
 - [x] Test checklist in Thai ([tests/M4.md](tests/M4.md))
 - [ ] Developer: Tests 1–9 in tests/M4.md (Test 8 needs a controller)
+
+## M5 checklist
+
+- [x] `ServerModules.EnemyBrain`: 7-state machine (Idle, Detect, Chase, Telegraph, Recover,
+      Return, Defeated), pure and unit-tested; defeat and attack happen exactly once
+- [x] `ServerModules.EnemyFactory`: graybox dummy and Grunt models (Humanoid, welded parts),
+      health display, "!" alert
+- [x] `EnemyService`: Grunt from the red spawn marker; central AI loop at 10 updates per second;
+      server network ownership; line-of-sight detection; telegraph area on the ground; damage to
+      players in the area (same context); leash, return home with heal, stuck timeout; respawn
+- [x] `EnemyConfig.Grunt` values; AI state shown under the name in Studio only
+- [x] Lune tests: EnemyBrain (62 tests in total pass)
+- [x] Test checklist in Thai ([tests/M5.md](tests/M5.md))
+- [ ] Developer: Tests 1–11 in tests/M5.md
+
+Known limits (Phase 1):
+- No pathfinding: the grunt walks straight at its target and can get stuck behind crates
+  (it still gives up when the player leaves, and is moved home if stuck while returning).
+- No animations until the experience owner is decided (GDD §21).
 
 ## Testing order
 

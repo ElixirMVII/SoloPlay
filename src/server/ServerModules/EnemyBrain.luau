@@ -1,0 +1,119 @@
+--!strict
+--[[
+	EnemyBrain (server)
+	Roblox path: ServerScriptService.ServerModules.EnemyBrain (ModuleScript)
+	File:        src/server/ServerModules/EnemyBrain.luau
+
+	The enemy state machine (GDD §8). Seven states:
+	  Idle -> Detect -> Chase -> Telegraph -> Recover -> (Chase again or Return) ... Defeated
+
+	  Idle      stands at its spawn; notices a player within DetectRange (or one who hits it)
+	  Detect    short pause with a "!" before it chases (DetectSeconds)
+	  Chase     walks to the target; when close enough (AttackRange) it starts an attack
+	  Telegraph shows where it will hit, for TelegraphSeconds, then the hit happens ("Attack")
+	  Recover   a pause after the hit (RecoverSeconds): the safe moment to hit back
+	  Return    the target escaped (too far, or the enemy went too far from its spawn):
+	            walks home, ignores players, and is healed when it arrives ("Reset")
+	  Defeated  health reached 0; comes back after RespawnSeconds ("Respawn")
+
+	step() only decides the next state; EnemyService moves the enemy, shows the telegraph,
+	and deals the damage when step() returns the "Attack" event.
+	Pure Luau (no Roblox objects), so tests/EnemyBrain.spec.luau can test it with Lune.
+]]
+
+export type StateName = "Idle" | "Detect" | "Chase" | "Telegraph" | "Recover" | "Return" | "Defeated"
+
+export type State = {
+	Name: StateName,
+	Since: number, -- when this state started
+	Target: any?, -- the player being fought (any value works as an id)
+}
+
+-- What the enemy knows this tick, measured by EnemyService.
+export type Perception = {
+	Alive: boolean,
+	TargetValid: boolean, -- State.Target still exists, is alive and in the same context
+	TargetDistance: number,
+	NearestTarget: any?, -- closest valid, visible player within DetectRange (nil if none)
+	Aggressor: any?, -- a valid player who hit this enemy since the last tick
+	DistanceFromSpawn: number,
+}
+
+export type Config = {
+	DetectRange: number,
+	LoseRange: number,
+	LeashRange: number,
+	AttackRange: number,
+	DetectSeconds: number,
+	TelegraphSeconds: number,
+	RecoverSeconds: number,
+	RespawnSeconds: number,
+	ReturnArriveDistance: number,
+}
+
+local EnemyBrain = {}
+
+function EnemyBrain.newState(now: number): State
+	return { Name = "Idle", Since = now, Target = nil }
+end
+
+local function enter(name: StateName, now: number, target: any?): State
+	return { Name = name, Since = now, Target = target }
+end
+
+-- Returns the next state and, when the state changes, an event name:
+-- "Detect", "Lost", "Chase", "Telegraph", "Attack", "Return", "Reset", "Defeated", "Respawn".
+function EnemyBrain.step(state: State, p: Perception, now: number, config: Config): (State, string?)
+	if state.Name ~= "Defeated" and not p.Alive then
+		return enter("Defeated", now, nil), "Defeated"
+	end
+
+	local elapsed = now - state.Since
+	local name = state.Name
+
+	if name == "Defeated" then
+		if elapsed >= config.RespawnSeconds then
+			return enter("Idle", now, nil), "Respawn"
+		end
+	elseif name == "Idle" then
+		local target = p.Aggressor or p.NearestTarget
+		if target ~= nil then
+			return enter("Detect", now, target), "Detect"
+		end
+	elseif name == "Detect" then
+		if not p.TargetValid then
+			return enter("Idle", now, nil), "Lost"
+		elseif elapsed >= config.DetectSeconds then
+			return enter("Chase", now, state.Target), "Chase"
+		end
+	elseif name == "Chase" then
+		if not p.TargetValid or p.TargetDistance > config.LoseRange or p.DistanceFromSpawn > config.LeashRange then
+			return enter("Return", now, nil), "Return"
+		elseif p.TargetDistance <= config.AttackRange then
+			return enter("Telegraph", now, state.Target), "Telegraph"
+		end
+	elseif name == "Telegraph" then
+		-- The hit always happens at the end of the telegraph, on whoever is in the area.
+		if elapsed >= config.TelegraphSeconds then
+			return enter("Recover", now, state.Target), "Attack"
+		end
+	elseif name == "Recover" then
+		if elapsed >= config.RecoverSeconds then
+			local keepFighting = p.TargetValid
+				and p.TargetDistance <= config.LoseRange
+				and p.DistanceFromSpawn <= config.LeashRange
+			if keepFighting then
+				return enter("Chase", now, state.Target), "Chase"
+			end
+			return enter("Return", now, nil), "Return"
+		end
+	elseif name == "Return" then
+		if p.DistanceFromSpawn <= config.ReturnArriveDistance then
+			return enter("Idle", now, nil), "Reset"
+		end
+	end
+
+	return state, nil
+end
+
+return table.freeze(EnemyBrain)
