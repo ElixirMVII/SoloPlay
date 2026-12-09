@@ -22,8 +22,11 @@ Monster Cores. Hobby project, work in progress.
 | `src/server/` | `ServerScriptService` |
 | `src/client/` | `StarterPlayer.StarterPlayerScripts` |
 | `src/character/` | `StarterPlayer.StarterCharacterScripts` |
-| `src/world/` | `Workspace.TestArena` (Phase 1 graybox) |
+| `src/world/` | `Workspace.TestArena` and `Workspace.Overworld` (graybox maps) |
 
 Not synced to Roblox: `tests/` (Lune unit tests) and `tools/` (helper scripts).
 
 Tools are pinned in `rokit.toml`: run `rokit install`, then `rojo serve`.
+
+Run every offline check (Rojo build, StyLua, selene, Lune tests) with
+`bash tools/check.sh`. Notes for Claude sessions are in [CLAUDE.md](CLAUDE.md).

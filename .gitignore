@@ -19,3 +19,6 @@ secrets/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# selene's generated Roblox standard library (large; regenerate with `selene generate-roblox-std`)
+roblox.yml

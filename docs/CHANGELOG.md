@@ -5,6 +5,13 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Tooling
+- `tools/check.sh`: one command for every offline check (Rojo build, StyLua, selene, all Lune
+  tests, with a pass/fail total).
+- `tools/api_check.py`: checks Roblox API names against the API dump before code uses them.
+- `CLAUDE.md`: short working notes and the pre-commit security checklist for Claude sessions.
+- `roblox.yml` (selene's generated Roblox library) is now gitignored.
+
 ### Phase 4 review (P4-M8)
 - `docs/PHASE4_REVIEW.md` (draft): checks the vertical slice against GDD §16, reviews trust,
   exactly-once rewards and saving, and lists the first session's numbers and known limits.

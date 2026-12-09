@@ -311,6 +311,9 @@ stylua --check src tests
 - `selene` ครั้งแรกจะดาวน์โหลดข้อมูล Roblox API (ต้องต่ออินเทอร์เน็ต)
   ผลที่ถูกต้องคือ `0 errors` และ `0 warnings`
 - `stylua --check src tests` ต้องไม่แสดงอะไรเลย ถ้าไม่แสดงอะไรแปลว่าผ่าน
+- (ไม่บังคับ) ถ้าเครื่องมี Git Bash ใช้คำสั่งเดียวตรวจทุกอย่างได้ (build, stylua,
+  selene และ unit test ทั้งหมด): `bash tools/check.sh` บรรทัดสุดท้ายต้องเป็น
+  `== all checks passed`
 
 ### Test 4: บันทึก place
 
