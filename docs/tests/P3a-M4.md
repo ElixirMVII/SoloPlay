@@ -1,5 +1,9 @@
 # Test checklist: P3a-M4 รางวัลดันเจียน (ให้ครั้งเดียว) และวัสดุที่บันทึกได้
 
+> **ห้องสุ่ม (ตั้งแต่ P5-M4):** ดันเจียน D Rank สุ่มห้องและกลุ่มศัตรูทุกรอบ ถ้าจะให้ห้องตรงกับไฟล์นี้
+> (Entry → Hall → Barracks → Boss Arena) รันใน Command Bar โหมด **Server** ก่อนเข้า Gate:
+> `game.ServerStorage.DevCommands:Invoke("DungeonService", "SetFixedLayouts", true)` (ดู [P5-M4.md](P5-M4.md))
+
 > **หมายเหตุ (คำสั่งช่วย):** คำสั่ง Command Bar ในไฟล์นี้เรียกผ่าน `game.ServerStorage.DevCommands` แล้ว
 > (เดิมใช้ `require(...)` ซึ่งอาจได้สำเนาโมดูลแยก ไม่ถึงเกมที่กำลังรันอยู่) ผลขึ้นใน Output เป็นบรรทัด
 > `[VOIDRA][Dev] ...` ดู [DEV_COMMANDS.md](DEV_COMMANDS.md)

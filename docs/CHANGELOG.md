@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M4 random room order and enemy groups
+- Every D Rank run (Graybox Gate) is different: it uses 2 of 3 middle rooms (Hall, Barracks
+  and the new **Guard Post**) in a random order, and each room gets one of its 2–3 enemy
+  groups (Grunts, Rift Spitters and Rift Hounds mixed differently). The entry is always first
+  and the boss arena always last, so a run is still two fights and then the boss.
+- The server rolls the layout once when the run opens; everyone in a party shares it. The
+  Output names the rooms of each run.
+- The Tutorial Gate and the F Rank trial keep their fixed rooms.
+- Studio only: `DungeonService:SetFixedLayouts(true)` (through DevCommands) brings back the
+  old layout for the older test checklists.
+- 6 new unit tests (349 in total). Test with `docs/tests/P5-M4.md` (Thai).
+
 ### Added: P5-M3 random Core values
 - Every Monster Core has a **quality** from 90% to 110%. It scales the Core's Power and how
   strong its effect is (Echo: mana back; Ember: burn damage and size; Quake: shockwave damage

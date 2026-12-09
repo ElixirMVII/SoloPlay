@@ -25,6 +25,11 @@
 	Party runs (P3b-M2): only the party leader can open a Gate. Each other member is checked
 	like the leader (splitParty), from further away; those who pass come along, the others
 	stay behind with the reason. Nobody joins a run once it has started.
+
+	Random layouts (P5-M4): rollRooms picks one run's rooms. The first room (exit portal) and
+	the last room (boss) never move; a dungeon with MiddleRooms gets that many of the rooms
+	between them, all different, in a random order. A room with Groups gets one of its enemy
+	groups. The server rolls once when the run opens, so everyone in the run shares it.
 ]]
 
 export type SessionState = "Starting" | "Active" | "Cleared" | "Ended"
@@ -67,6 +72,17 @@ export type Scaling = {
 }
 
 export type RoomSize = { X: number, Z: number }
+
+-- The parts of DungeonConfig that a layout roll reads (P5-M4).
+export type Placement = { Type: string, X: number, Z: number }
+export type LayoutRoom = {
+	Name: string,
+	Size: RoomSize,
+	Enemies: { Placement },
+	Hint: string?,
+	Groups: { { Placement } }?,
+}
+export type Layout = { Rooms: { LayoutRoom }, MiddleRooms: number? }
 
 -- Living enemies per room (P3a-M2). Rooms are numbered in the order players reach them.
 export type Progress = {
@@ -287,6 +303,91 @@ end
 function DungeonRules.formatClock(seconds: number): string
 	local whole = math.max(0, math.ceil(seconds))
 	return string.format("%d:%02d", whole // 60, whole % 60)
+end
+
+-- P5-M4: every enemy group a room can get: its Groups, or else its Enemies.
+function DungeonRules.roomGroups(room: LayoutRoom): { { Placement } }
+	local groups = room.Groups
+	if groups ~= nil then
+		return groups
+	end
+	return { room.Enemies }
+end
+
+-- P5-M4: the rooms of one run, in the order players reach them. The first and last rooms stay
+-- in place. With `middleRooms`, that many different rooms from between them come in a random
+-- order; without it, every room keeps its place. A room with Groups gets one of them as its
+-- Enemies (and no Groups). `nextInteger(min, max)` returns a whole number from min to max:
+-- Random:NextInteger on the server, a fake in tests. Returns new tables; the config is not
+-- changed.
+function DungeonRules.rollRooms(
+	rooms: { LayoutRoom },
+	middleRooms: number?,
+	nextInteger: (number, number) -> number
+): { LayoutRoom }
+	local count = #rooms
+	local order: { number } = {}
+	if middleRooms == nil or count <= 2 then
+		for index = 1, count do
+			order[index] = index
+		end
+	else
+		local pool: { number } = {}
+		for index = 2, count - 1 do
+			table.insert(pool, index)
+		end
+		table.insert(order, 1)
+		for _ = 1, math.min(middleRooms, #pool) do
+			table.insert(order, table.remove(pool, nextInteger(1, #pool)) :: number)
+		end
+		table.insert(order, count)
+	end
+
+	local rolled: { LayoutRoom } = {}
+	for _, index in order do
+		local room = rooms[index]
+		local copy = table.clone(room)
+		local groups = room.Groups
+		if groups ~= nil and #groups > 0 then
+			copy.Enemies = groups[nextInteger(1, #groups)]
+		end
+		copy.Groups = nil
+		table.insert(rolled, copy)
+	end
+	return rolled
+end
+
+-- P5-M4: mistakes in the dungeons' layouts (empty when fine). MiddleRooms must be a whole
+-- number from 1 to the number of rooms between the first and the last. A room with Groups
+-- leaves Enemies empty, and each group has at least one enemy.
+function DungeonRules.checkLayouts(dungeons: { [string]: Layout }): { string }
+	local problems: { string } = {}
+	for dungeonId, dungeon in dungeons do
+		local middle = dungeon.MiddleRooms
+		if middle ~= nil then
+			local between = #dungeon.Rooms - 2
+			if type(middle) ~= "number" or middle % 1 ~= 0 or middle < 1 or middle > between then
+				table.insert(problems, `{dungeonId}: MiddleRooms {tostring(middle)} is not from 1 to {between}`)
+			end
+		end
+		for _, room in dungeon.Rooms do
+			local groups = room.Groups
+			if groups ~= nil then
+				if #room.Enemies > 0 then
+					table.insert(problems, `{dungeonId} {room.Name}: has both Groups and Enemies`)
+				end
+				if #groups == 0 then
+					table.insert(problems, `{dungeonId} {room.Name}: Groups is empty`)
+				end
+				for index, group in groups do
+					if #group == 0 then
+						table.insert(problems, `{dungeonId} {room.Name}: group {index} has no enemies`)
+					end
+				end
+			end
+		end
+	end
+	return problems
 end
 
 -- P4-M5: mistakes in the dungeons' PromotesTo (empty when fine). It must be a Hunter rank id

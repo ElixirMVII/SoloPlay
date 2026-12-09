@@ -105,12 +105,32 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M1 | Gold and selling at the Market | 🧪 | Profile version 4. Test with [tests/P5-M1.md](tests/P5-M1.md) after the Phase 4 tests |
 | P5-M2 | Core crafting at the Forge | 🧪 | Test with [tests/P5-M2.md](tests/P5-M2.md) after P5-M1 |
 | P5-M3 | Random Core values | 🧪 | Profile version 5. Test with [tests/P5-M3.md](tests/P5-M3.md) after P5-M2 |
-| P5-M4 | Random room order and enemy groups | ⏳ | |
+| P5-M4 | Random room order and enemy groups | 🧪 | Test with [tests/P5-M4.md](tests/P5-M4.md) after P4-M6 |
 | P5-M5 | Special dungeon (Frenzy) | ⏳ | |
 | P5-M6 | Movement sanity checks | ⏳ | |
 | P5-M7 | Load test tools | ⏳ | |
 | P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
 | P5-M9 | Phase 5 review | ⏳ | |
+
+## P5-M4 checklist
+
+- [x] `DungeonConfig`: `MiddleRooms` (rooms picked per run) and room `Groups` (one enemy group
+      picked per run); the D Gate has 3 middle rooms (Hall, Barracks, new Guard Post), uses 2
+      per run, with 2–3 groups each
+- [x] Pure `DungeonRules.rollRooms` (entry first, boss room last, different middle rooms in a
+      random order, one group per room) and `DungeonRules.checkLayouts`, with tests
+- [x] `DungeonService` rolls the layout once when a run opens (server `Random`), keeps it in
+      `session.Layout` for the area, the enemies and the HUD, logs the rooms, and checks the
+      layouts at startup
+- [x] Studio switch `DungeonService:SetFixedLayouts(true)` gives the layout from before P5-M4;
+      notes in the older test checklists (P3a–P4-M6) and DEV_COMMANDS
+- [x] GDD v0.10.3 (§9, decision details in §17.8), test checklist in Thai
+      ([tests/P5-M4.md](tests/P5-M4.md))
+- [ ] Developer: Studio test with tests/P5-M4.md (after P4-M6)
+
+Known limits:
+- Rooms are still in a straight line; only their choice and order change.
+- The Tutorial Gate and the F Rank trial stay fixed on purpose.
 
 ## P5-M3 checklist
 

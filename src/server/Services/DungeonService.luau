@@ -26,7 +26,7 @@
 	  - The player's client gets PlayerStateSync("Dungeon", { Active, ... }) when it changes.
 
 	P3a-M2:
-	  - Rooms come in a fixed order (DungeonConfig). Every enemy belongs to its room; a room
+	  - Rooms come in order (DungeonConfig; P5-M4 rolls it). Every enemy belongs to its room; a room
 	    with enemies is sealed on its far side. The defeat that brings a room to 0 opens its
 	    door exactly once (DungeonRules.enemyDefeated) and tells the player ("DoorOpened").
 	  - When every room is cleared the run is Cleared ("RunCleared"): an exit portal appears in
@@ -90,11 +90,22 @@
 	  - The Tutorial Gate in the Hub is a Gate like the others with an "Unranked" rank (Power
 	    0). Its rooms have a Hint (DungeonConfig) that the run view sends while the player is
 	    in that room. Its first clear gives the first Monster Core (RewardService).
+
+	P5-M4 (random layouts):
+	  - When a run opens, the server rolls its rooms once (DungeonRules.rollRooms with a
+	    server Random) and keeps them in session.Layout. The area, the enemies and the HUD
+	    all use that layout. A dungeon with MiddleRooms gets a random choice and order of its
+	    middle rooms, and a room with Groups gets one of its enemy groups. The first room
+	    (exit portal) and the boss room never move. The open log line names the rooms.
+	  - Studio test switch: DungeonService:SetFixedLayouts(true) makes every run take the first
+	    middle rooms and the first enemy groups (the layout from before P5-M4), so the older
+	    test checklists still match. Refused outside Studio.
 ]]
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
@@ -125,6 +136,7 @@ type Session = {
 	Id: string, -- also the ContextId of everything in the run
 	RunId: string, -- unique across all servers (reward grant ids, P3a-M4)
 	Gate: GateEntry,
+	Layout: DungeonConfig.Dungeon, -- this run's rooms, rolled when it opens (P5-M4)
 	Slot: number,
 	State: DungeonRules.SessionState,
 	Players: { Player }, -- the players still in the run
@@ -168,6 +180,10 @@ local playerLeftRun: Signal.Signal<Player, string, string> = Signal.new()
 -- (player, sessionId) once a player is inside a run (P3c-M1).
 local playerEnteredRun: Signal.Signal<Player, string> = Signal.new()
 local lastLogAt: { [string]: number } = {}
+-- Rolls each run's layout (P5-M4). Only the server rolls.
+local layoutRandom = Random.new()
+-- Studio test switch (P5-M4): every run gets the first choices (SetFixedLayouts).
+local fixedLayouts = false
 
 local DungeonService = {}
 
@@ -231,7 +247,7 @@ end
 -- What the player's HUD shows about the run.
 local function runView(session: Session, result: string?): { [string]: any }
 	local ended = DungeonRules.isEnded(session.State)
-	local rooms = session.Gate.Dungeon.Rooms
+	local rooms = session.Layout.Rooms
 	local current = DungeonRules.currentRoom(session.Progress)
 	local shown = current or #rooms
 	local view: { [string]: any } = {
@@ -567,15 +583,29 @@ local function onEnemyDefeated(record: CombatantRegistry.Combatant)
 	sendRun(session)
 end
 
+-- This run's layout (P5-M4): a copy of the dungeon with its rooms rolled.
+local function rollLayout(dungeon: DungeonConfig.Dungeon): DungeonConfig.Dungeon
+	local layout = table.clone(dungeon)
+	layout.Rooms = DungeonRules.rollRooms(dungeon.Rooms, dungeon.MiddleRooms, function(min: number, max: number)
+		if fixedLayouts then
+			return min
+		end
+		return layoutRandom:NextInteger(min, max)
+	end) :: any
+	return layout
+end
+
 -- Opens a run for `group` (the player who opened the Gate first, then their party members),
 -- with `bots` bot companions (P3c-M1; 0 unless the group is one player with no party).
 local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: number)
 	nextSessionNumber += 1
 	local id = "Dungeon" .. nextSessionNumber
+	local layout = rollLayout(gate.Dungeon)
 	local session: Session = {
 		Id = id,
 		RunId = HttpService:GenerateGUID(false),
 		Gate = gate,
+		Layout = layout,
 		Slot = slot,
 		State = "Starting",
 		Players = table.clone(group),
@@ -601,7 +631,7 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: 
 		originConfig.Y,
 		originConfig.Z
 	)
-	local built, result = pcall(DungeonBuilder.buildArea, gate.Dungeon, origin, id)
+	local built, result = pcall(DungeonBuilder.buildArea, layout, origin, id)
 	if not built then
 		warn(`[VOIDRA][Dungeon] Could not build {id}: {result}`)
 		endRun(session, "Cancelled")
@@ -669,6 +699,12 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: 
 		`[VOIDRA][Dungeon] {table.concat(names, ", ")} opened {id} ({gate.DungeonId}, area {slot}, {botText}`
 			.. string.format("enemy HP x%.2f, damage x%.2f)", healthScale, damageScale)
 	)
+	-- P5-M4: the rolled rooms and how many enemies each got.
+	local roomTexts = {}
+	for index, room in layout.Rooms do
+		table.insert(roomTexts, `{room.Name} ({counts[index]})`)
+	end
+	print(`[VOIDRA][Dungeon] {id} rooms: {table.concat(roomTexts, " > ")}`)
 	for _, player in group do
 		task.spawn(moveIn, session, player)
 	end
@@ -864,6 +900,10 @@ function DungeonService:Start()
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	EnemyService.EnemyDefeated:Connect(onEnemyDefeated)
 	EnemyService.EnemyEngaged:Connect(onEnemyEngaged)
+	-- P5-M4: a broken layout is a config mistake; say so at startup.
+	for _, problem in DungeonRules.checkLayouts(DungeonConfig.Dungeons :: any) do
+		warn(`[VOIDRA][Dungeon] DungeonConfig: {problem}`)
+	end
 	setUpGates()
 end
 
@@ -908,6 +948,20 @@ function DungeonService:FailRun(sessionId: string): boolean
 	end
 	endRun(session, "Failed")
 	return true
+end
+
+-- Studio tests only (P5-M4): with `on`, runs opened from now on take the first middle rooms
+-- and the first enemy groups, which is the layout from before P5-M4 (the older test
+-- checklists describe it). Returns whether fixed layouts are now on; refused (false) outside
+-- Studio. Call it through DevCommands: Invoke("DungeonService", "SetFixedLayouts", true).
+function DungeonService:SetFixedLayouts(on: boolean): boolean
+	if not RunService:IsStudio() then
+		warn("[VOIDRA][Dungeon] SetFixedLayouts is for Studio tests only")
+		return false
+	end
+	fixedLayouts = on == true
+	print(`[VOIDRA][Dungeon] Fixed layouts (Studio test): {if fixedLayouts then "on" else "off"}`)
+	return fixedLayouts
 end
 
 return DungeonService

@@ -1,5 +1,9 @@
 # Test checklist: P3a-M5 ทบทวน Phase 3a (แยกรอบ, เก็บกวาด, รางวัลซ้ำ)
 
+> **ห้องสุ่ม (ตั้งแต่ P5-M4):** ดันเจียน D Rank สุ่มห้องและกลุ่มศัตรูทุกรอบ ถ้าจะให้ห้องตรงกับไฟล์นี้
+> (Entry → Hall → Barracks → Boss Arena) รันใน Command Bar โหมด **Server** ก่อนเข้า Gate:
+> `game.ServerStorage.DevCommands:Invoke("DungeonService", "SetFixedLayouts", true)` (ดู [P5-M4.md](P5-M4.md))
+
 ทำหลังผ่าน [P3a-M1.md](P3a-M1.md) ถึง [P3a-M4.md](P3a-M4.md) แล้ว
 ข้อเหล่านี้ทดสอบเรื่องที่ต้องดูหลายระบบพร้อมกัน ผลไปเติมใน [../PHASE3A_REVIEW.md](../PHASE3A_REVIEW.md)
 

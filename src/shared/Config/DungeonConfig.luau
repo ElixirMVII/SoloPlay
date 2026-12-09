@@ -19,6 +19,10 @@
 	P4-M5: a dungeon may have PromotesTo, a Hunter rank id (RankConfig.Hunter): clearing it
 	promotes each player in the run to that rank if it is their very next one (RewardService
 	calls RankService:Promote, which refuses anything else).
+	P5-M4: random layouts. A dungeon with MiddleRooms keeps its first and last rooms, and each
+	run gets that many of the rooms between them, all different, in a random order. A room
+	with Groups (and empty Enemies) gets one of its enemy groups each run. The server rolls
+	once when the run opens (DungeonRules.rollRooms); everyone in the run shares the layout.
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -34,6 +38,7 @@ export type Room = {
 	Size: { X: number, Z: number },
 	Enemies: { EnemyPlacement },
 	Hint: string?, -- P4-M3: at most DungeonConfig.MaxHintLength characters
+	Groups: { { EnemyPlacement } }?, -- P5-M4: one is picked per run; Enemies stays empty
 }
 
 export type Dungeon = {
@@ -41,6 +46,7 @@ export type Dungeon = {
 	Rank: string, -- a RankConfig.Gates key
 	Rooms: { Room },
 	PromotesTo: string?, -- P4-M5: a RankConfig.Hunter id
+	MiddleRooms: number?, -- P5-M4: rooms picked per run from those between the first and last
 }
 
 local DungeonConfig = {}
@@ -126,30 +132,77 @@ DungeonConfig.Build = table.freeze({
 
 local dungeons: { [string]: Dungeon } = {
 	-- Target length 3-5 minutes (GDD §29): two fights, then the boss (P3a-M3).
+	-- P5-M4: each run picks 2 of the 3 middle rooms in a random order, and one enemy group in
+	-- each. Every group mixes the regular enemy types (P4-M6) differently.
 	GrayboxD = {
 		DisplayName = "Graybox Gate",
 		Rank = "D",
+		MiddleRooms = 2,
 		Rooms = {
 			{ Name = "Entry", Size = { X = 36, Z = 36 }, Enemies = {} },
-			-- First encounter: a grunt and (P4-M6) a Rift Hound that charges.
+			-- A small room: two enemies.
 			{
 				Name = "Hall",
 				Size = { X = 44, Z = 48 },
-				Enemies = {
-					{ Type = "Grunt", X = -8, Z = -6 },
-					{ Type = "RiftHound", X = 8, Z = -12 },
+				Enemies = {},
+				Groups = {
+					-- A grunt and a Rift Hound that charges (the P4-M6 layout).
+					{
+						{ Type = "Grunt", X = -8, Z = -6 },
+						{ Type = "RiftHound", X = 8, Z = -12 },
+					},
+					{
+						{ Type = "Grunt", X = -10, Z = -8 },
+						{ Type = "Grunt", X = 10, Z = -8 },
+					},
+					{
+						{ Type = "RiftHound", X = -8, Z = -10 },
+						{ Type = "RiftHound", X = 8, Z = -10 },
+					},
 				},
 			},
-			-- Main combat room: a front pair of grunts, then (P4-M6) two Rift Spitters at the back
-			-- that shoot over them.
+			-- The big combat room: grunts in front, Rift Spitters at the back that shoot over them.
 			{
 				Name = "Barracks",
 				Size = { X = 56, Z = 60 },
-				Enemies = {
-					{ Type = "Grunt", X = -12, Z = 6 },
-					{ Type = "Grunt", X = 12, Z = 6 },
-					{ Type = "RiftSpitter", X = -10, Z = -18 },
-					{ Type = "RiftSpitter", X = 10, Z = -18 },
+				Enemies = {},
+				Groups = {
+					-- The P4-M6 layout.
+					{
+						{ Type = "Grunt", X = -12, Z = 6 },
+						{ Type = "Grunt", X = 12, Z = 6 },
+						{ Type = "RiftSpitter", X = -10, Z = -18 },
+						{ Type = "RiftSpitter", X = 10, Z = -18 },
+					},
+					{
+						{ Type = "Grunt", X = -12, Z = 6 },
+						{ Type = "RiftHound", X = 12, Z = 0 },
+						{ Type = "RiftSpitter", X = 0, Z = -18 },
+					},
+					{
+						{ Type = "Grunt", X = -14, Z = 4 },
+						{ Type = "Grunt", X = 0, Z = -4 },
+						{ Type = "Grunt", X = 14, Z = 4 },
+						{ Type = "RiftSpitter", X = 0, Z = -20 },
+					},
+				},
+			},
+			-- A middle-sized room: three enemies.
+			{
+				Name = "Guard Post",
+				Size = { X = 48, Z = 52 },
+				Enemies = {},
+				Groups = {
+					{
+						{ Type = "RiftSpitter", X = -12, Z = -16 },
+						{ Type = "RiftSpitter", X = 12, Z = -16 },
+						{ Type = "RiftHound", X = 0, Z = -4 },
+					},
+					{
+						{ Type = "Grunt", X = -10, Z = 0 },
+						{ Type = "Grunt", X = 10, Z = 0 },
+						{ Type = "RiftHound", X = 0, Z = -16 },
+					},
 				},
 			},
 			-- The boss stands in the far half, so it only wakes up when the player is well inside

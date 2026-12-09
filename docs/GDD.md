@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.2
+**Document version:** 0.10.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -97,8 +97,9 @@ original worldbuilding, enemies, quests, and visual identity.
   session from spawn to the third quest).
 - **Phase 5 has started** at the developer's request while the Phase 1–4
   tests wait (§17.8). P5-M1 (Gold and selling at the Market, profile
-  version 4), P5-M2 (Core crafting at the Forge) and P5-M3 (Core quality
-  and re-rolls, profile version 5) are written.
+  version 4), P5-M2 (Core crafting at the Forge), P5-M3 (Core quality
+  and re-rolls, profile version 5) and P5-M4 (random room order and enemy
+  groups in D runs) are written.
 
 ------------------------------------------------------------------------
 
@@ -761,6 +762,20 @@ four rooms in a straight line joined by short corridors:
 - The HUD shows the room to clear (`Hall (2/4)`), enemies left in it and
   the time left.
 
+**P5-M4 random layout (v0.10.3):** `GrayboxD` now lists five rooms: the
+Entry, three middle rooms (Hall, Barracks, Guard Post) and the Boss
+Arena, with `MiddleRooms = 2`. When a run opens, `DungeonService` rolls
+the layout once with a server `Random` (`DungeonRules.rollRooms`): the
+Entry stays first and the Boss Arena last, and two different middle rooms
+come between them in a random order. Each middle room has `Groups` (2–3
+enemy groups that mix Grunts, Rift Spitters and Rift Hounds) and gets one
+of them. Everyone in the run shares the layout, and the area, the enemies
+and the HUD all use it. The Output names the rooms
+(`Dungeon1 rooms: Entry (0) > Guard Post (3) > Hall (2) > Boss Arena (1)`).
+`DungeonRules.checkLayouts` warns at startup about a broken layout.
+Gates without `MiddleRooms` or `Groups` (Tutorial, F Rank trial) keep
+their fixed layout.
+
 ### 9.1 Death, Downed State, and Revive (dungeon)
 
 | Situation | Result |
@@ -1069,7 +1084,7 @@ ReplicatedStorage
 │  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
-│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo
+│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first); [P4-M5] F Gate rank (Power 110)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
@@ -1090,7 +1105,7 @@ ReplicatedStorage
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
 │  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks; [P5-M3] paying for a re-roll (pure)
-│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check
+│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
 │  ├─ World/WorldRules                   [P4-M1] overworld areas: which area a position is in, safe or not (pure)
@@ -1120,7 +1135,7 @@ ServerScriptService
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
 │  ├─ PowerService                       [P2] server-side Power calculation; [P4-M4] socketed Core
-│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup
+│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup; [P5-M4] rolls each run's layout
 │  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute; [P4-M5] trial promotion (PromotesTo)
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
@@ -1758,6 +1773,7 @@ placeholder to tune in playtests.
 | Random Core values | Each crafted Core rolls a **quality** of 90–110% that scales its effect and Power; the tutorial Echo Core is fixed at 100% | Gives a reason to craft again without new effect code |
 | Re-roll (P5-M3) | At the Forge, for 40 Gold, re-roll the quality of the **socketed** Core (any Core, the tutorial's too); the new roll replaces the old one even if it is lower | One row on the Forge screen, no Core picker; a cheaper Gold sink than crafting |
 | Random rooms | Handmade rooms in a random order, random enemy groups per room, the boss room always last; rolled on the server per run | Matches §27; fair for parties because everyone shares the run |
+| Random rooms, details (P5-M4) | The D Gate has 3 middle rooms (Hall, Barracks, Guard Post) and each run uses **2 of them**, all different, in a random order; each middle room has 2–3 enemy groups. The entry and the boss arena never move. The Tutorial Gate and the F Rank trial stay fixed | Keeps the run length (two fights, then the boss; §29) while every run differs; fixed teaching Gates stay predictable |
 | Special dungeons | A rare (10%) D run with one rule (first rule: "Frenzy": enemies move 20% faster and drop 50% more materials) | One rule first; more after playtests |
 | Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
 | Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
@@ -1932,6 +1948,15 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.10.3
+- P5-M4: random room order and enemy groups (§9, §17.8): `DungeonConfig`
+  `MiddleRooms` and room `Groups`; the D Gate picks 2 of 3 middle rooms
+  (Hall, Barracks, new Guard Post) in a random order and one enemy group
+  in each, rolled once per run on the server (`DungeonRules.rollRooms`,
+  `session.Layout` in `DungeonService`); `DungeonRules.checkLayouts` at
+  startup; the boss room and the entry never move (decision details
+  added to the §17.8 table). §1.3, §14.2, §27.
 
 ### v0.10.2
 - P5-M3: random Core values (§14.7, §17.8, §24): profile version 5
@@ -2479,7 +2504,8 @@ jumps when stuck and appears next to them when stuck longer or more than
 ## 27. Dungeons and Loot (starting proposals)
 - Normal run: handmade rooms in random order, random enemy groups, boss.
 - Special dungeon: rarer, with one extra rule or event.
-- Phase 3a uses a fixed layout; randomness and special dungeons are Phase 5.
+- Phase 3a uses a fixed layout; randomness and special dungeons are Phase 5
+  (random D layouts since P5-M4, §9).
 - Loot is rolled per player on the server. No sharing or stealing.
 - Items have one main stat; Rare and above may add one bonus stat.
 - Drop rates live in server-only config.

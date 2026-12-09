@@ -55,6 +55,7 @@
 | ดูเควสปัจจุบัน | `"QuestService", "GetState", p` |
 | ดู Power | `"PowerService", "GetPower", p` |
 | ดูข้อมูลทั้งหมด (profile) | `"PlayerDataService", "GetProfile", p` |
+| ดันเจียน D Rank ได้ผังแบบเดิมทุกรอบ (P5-M4; `false` = กลับไปสุ่ม) | `"DungeonService", "SetFixedLayouts", true` |
 
 ตัวอย่างเต็ม:
 

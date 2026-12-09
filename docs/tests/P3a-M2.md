@@ -1,5 +1,9 @@
 # Test checklist: P3a-M2 ห้องตามลำดับและประตูที่เปิดเมื่อเคลียร์ห้อง
 
+> **ห้องสุ่ม (ตั้งแต่ P5-M4):** ดันเจียน D Rank สุ่มห้องและกลุ่มศัตรูทุกรอบ ถ้าจะให้ห้องตรงกับไฟล์นี้
+> (Entry → Hall → Barracks → Boss Arena) รันใน Command Bar โหมด **Server** ก่อนเข้า Gate:
+> `game.ServerStorage.DevCommands:Invoke("DungeonService", "SetFixedLayouts", true)` (ดู [P5-M4.md](P5-M4.md))
+
 ต้องผ่าน [P3a-M1.md](P3a-M1.md) ก่อน
 
 **ผังดันเจียน `Graybox Gate` (D Rank)** เรียงเป็นเส้นตรง เชื่อมด้วยทางเดินสั้น ๆ (GDD §9):

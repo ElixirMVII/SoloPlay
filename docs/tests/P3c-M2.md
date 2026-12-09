@@ -1,5 +1,9 @@
 # Test checklist: P3c-M2 บอทต่อสู้
 
+> **ห้องสุ่ม (ตั้งแต่ P5-M4):** ดันเจียน D Rank สุ่มห้องและกลุ่มศัตรูทุกรอบ ถ้าจะให้ห้องตรงกับไฟล์นี้
+> (Entry → Hall → Barracks → Boss Arena) รันใน Command Bar โหมด **Server** ก่อนเข้า Gate:
+> `game.ServerStorage.DevCommands:Invoke("DungeonService", "SetFixedLayouts", true)` (ดู [P5-M4.md](P5-M4.md))
+
 ทำหลังผ่าน [P3c-M1.md](P3c-M1.md) แล้ว
 
 > **ถ้าเทสด้วยโค้ดล่าสุด (P3c-M3 ขึ้นไป) จะต่างจากด้านล่างนิดหน่อย:** บอทที่ล้มเขียน `Down · 20 s` นับถอยหลัง

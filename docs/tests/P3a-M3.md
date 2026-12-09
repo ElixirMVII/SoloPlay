@@ -1,5 +1,9 @@
 # Test checklist: P3a-M3 บอส D Rank (Hollow Warden) และการล้มเหลวในห้องบอส
 
+> **ห้องสุ่ม (ตั้งแต่ P5-M4):** ดันเจียน D Rank สุ่มห้องและกลุ่มศัตรูทุกรอบ ถ้าจะให้ห้องตรงกับไฟล์นี้
+> (Entry → Hall → Barracks → Boss Arena) รันใน Command Bar โหมด **Server** ก่อนเข้า Gate:
+> `game.ServerStorage.DevCommands:Invoke("DungeonService", "SetFixedLayouts", true)` (ดู [P5-M4.md](P5-M4.md))
+
 ต้องผ่าน [P3a-M2.md](P3a-M2.md) ก่อน
 
 **สิ่งที่เพิ่มมา**

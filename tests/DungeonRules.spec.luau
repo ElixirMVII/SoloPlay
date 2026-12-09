@@ -358,6 +358,152 @@ test("timer text", function()
 	equal(DungeonRules.formatClock(-5), "0:00", "negative")
 end)
 
+-- P5-M4: a fake nextInteger that returns `picks` in order and checks each is in range.
+local function fakeRandom(picks: { number }): ((number, number) -> number, () -> number)
+	local used = 0
+	local function nextInteger(min: number, max: number): number
+		used += 1
+		local pick = picks[used]
+		assert(pick ~= nil, `nextInteger call {used} has no pick`)
+		assert(pick >= min and pick <= max, `pick {pick} is not from {min} to {max}`)
+		return pick
+	end
+	return nextInteger, function()
+		return used
+	end
+end
+
+local function layoutRoom(name: string, enemies: { any }, groups: { { any } }?): DungeonRules.LayoutRoom
+	return { Name = name, Size = { X = 40, Z = 40 }, Enemies = enemies, Groups = groups }
+end
+
+local function roomNames(rooms: { DungeonRules.LayoutRoom }): string
+	local names = {}
+	for _, room in rooms do
+		table.insert(names, room.Name)
+	end
+	return table.concat(names, ",")
+end
+
+test("rollRooms keeps a fixed layout as it is, in new tables (P5-M4)", function()
+	local grunt = { Type = "Grunt", X = 0, Z = 0 }
+	local rooms = { layoutRoom("A", {}), layoutRoom("B", { grunt }), layoutRoom("C", { grunt }) }
+	local nextInteger, calls = fakeRandom({})
+	local rolled = DungeonRules.rollRooms(rooms, nil, nextInteger)
+	equal(roomNames(rolled), "A,B,C", "same order")
+	equal(calls(), 0, "nothing rolled")
+	equal(rolled[2] ~= rooms[2], true, "a copy")
+	equal(rolled[2].Enemies[1], grunt, "same enemies")
+end)
+
+test("rollRooms picks different middle rooms in a random order (P5-M4)", function()
+	local rooms = {
+		layoutRoom("A", {}),
+		layoutRoom("B", {}),
+		layoutRoom("C", {}),
+		layoutRoom("D", {}),
+		layoutRoom("E", {}),
+	}
+	-- From B, C, D the 3rd (D); from B, C the 1st (B).
+	local nextInteger, calls = fakeRandom({ 3, 1 })
+	local rolled = DungeonRules.rollRooms(rooms, 2, nextInteger)
+	equal(roomNames(rolled), "A,D,B,E", "first and last stay, two middle rooms")
+	equal(calls(), 2, "one roll per middle room")
+	-- Asking for more middle rooms than there are uses each once.
+	local allInteger = fakeRandom({ 1, 1, 1 })
+	equal(roomNames(DungeonRules.rollRooms(rooms, 9, allInteger)), "A,B,C,D,E", "every room once")
+	-- Two rooms or fewer: nothing to pick.
+	local twoInteger, twoCalls = fakeRandom({})
+	equal(roomNames(DungeonRules.rollRooms({ rooms[1], rooms[5] }, 2, twoInteger)), "A,E", "two rooms")
+	equal(twoCalls(), 0, "nothing rolled for two rooms")
+end)
+
+test("rollRooms gives a room one of its groups and leaves the config alone (P5-M4)", function()
+	local groupA = { { Type = "Grunt", X = 0, Z = 0 } }
+	local groupB = { { Type = "RiftHound", X = 0, Z = 0 }, { Type = "Grunt", X = 4, Z = 0 } }
+	local rooms = { layoutRoom("Entry", {}), layoutRoom("Fight", {}, { groupA, groupB }), layoutRoom("Boss", {}) }
+	local rolled = DungeonRules.rollRooms(rooms, nil, (fakeRandom({ 2 })))
+	equal(rolled[2].Enemies, groupB, "the second group")
+	equal(rolled[2].Groups, nil, "a rolled room has no Groups")
+	equal(#rooms[2].Enemies, 0, "the config room keeps empty Enemies")
+	equal(rooms[2].Groups ~= nil, true, "the config room keeps its Groups")
+	equal(#DungeonRules.roomGroups(rooms[2]), 2, "roomGroups gives the Groups")
+	equal(DungeonRules.roomGroups(rooms[1])[1], rooms[1].Enemies, "or else the Enemies")
+end)
+
+test("checkLayouts finds broken layouts (P5-M4)", function()
+	equal(#DungeonRules.checkLayouts(DungeonConfig.Dungeons :: any), 0, "real config")
+	local grunt = { Type = "Grunt", X = 0, Z = 0 }
+	local three = { layoutRoom("A", {}), layoutRoom("B", { grunt }), layoutRoom("C", { grunt }) }
+	local bad = {
+		TooMany = { MiddleRooms = 2, Rooms = three },
+		Zero = { MiddleRooms = 0, Rooms = three },
+		Half = { MiddleRooms = 0.5, Rooms = three },
+		Both = { Rooms = { layoutRoom("A", {}), layoutRoom("B", { grunt }, { { grunt } }) } },
+		NoGroups = { Rooms = { layoutRoom("A", {}), layoutRoom("B", {}, {}) } },
+		EmptyGroup = { Rooms = { layoutRoom("A", {}), layoutRoom("B", {}, { { grunt }, {} }) } },
+		Fine = { MiddleRooms = 1, Rooms = three },
+	}
+	local problems = DungeonRules.checkLayouts(bad :: any)
+	equal(#problems, 6, table.concat(problems, "; "))
+end)
+
+test("the D Rank Gate rolls good layouts every time (P5-M4)", function()
+	local dungeon = DungeonConfig.Dungeons.GrayboxD
+	equal(dungeon.MiddleRooms, 2, "two of the middle rooms per run")
+	local first, last = dungeon.Rooms[1], dungeon.Rooms[#dungeon.Rooms]
+	local seen: { [string]: boolean } = {}
+	local groupsSeen: { [any]: boolean } = {}
+	math.randomseed(5)
+	local function nextInteger(min: number, max: number): number
+		return math.random(min, max)
+	end
+	for roll = 1, 300 do
+		local rolled = DungeonRules.rollRooms(dungeon.Rooms :: any, dungeon.MiddleRooms, nextInteger)
+		equal(#rolled, 4, `roll {roll} has four rooms`)
+		equal(rolled[1].Name, first.Name, "the entry first")
+		equal(rolled[4].Name, last.Name, "the boss room last")
+		equal(rolled[2].Name ~= rolled[3].Name, true, `roll {roll}: two different middle rooms`)
+		for index = 2, 3 do
+			local room = rolled[index]
+			equal(#room.Enemies > 0, true, `roll {roll}: {room.Name} has enemies`)
+			equal(room.Groups, nil, "no Groups left")
+			seen[`{index}:{room.Name}`] = true
+			groupsSeen[room.Enemies] = true
+		end
+	end
+	-- Every middle room comes up in both places, and every group comes up.
+	local groups = 0
+	for index = 2, #dungeon.Rooms - 1 do
+		local room = dungeon.Rooms[index]
+		equal(seen[`2:{room.Name}`] and seen[`3:{room.Name}`], true, `{room.Name} in both places`)
+		for _, group in DungeonRules.roomGroups(room :: any) do
+			groups += 1
+			equal(groupsSeen[group], true, `{room.Name} group {groups} came up`)
+		end
+	end
+	equal(groups >= 6, true, "at least six groups")
+end)
+
+test("the first choices give the D Gate's layout from before P5-M4 (Studio fixed layouts)", function()
+	local dungeon = DungeonConfig.Dungeons.GrayboxD
+	local function first(min: number, _max: number): number
+		return min
+	end
+	local rolled = DungeonRules.rollRooms(dungeon.Rooms :: any, dungeon.MiddleRooms, first)
+	equal(roomNames(rolled), "Entry,Hall,Barracks,Boss Arena", "the P3a-M2 rooms")
+	local function types(room: DungeonRules.LayoutRoom): string
+		local names = {}
+		for _, placement in room.Enemies do
+			table.insert(names, placement.Type)
+		end
+		return table.concat(names, ",")
+	end
+	equal(types(rolled[2]), "Grunt,RiftHound", "the P4-M6 Hall")
+	equal(types(rolled[3]), "Grunt,Grunt,RiftSpitter,RiftSpitter", "the P4-M6 Barracks")
+	equal(types(rolled[4]), "HollowWarden", "the boss")
+end)
+
 print("DungeonConfig")
 
 test("every dungeon has a known rank, rooms and spawnable enemies", function()
@@ -367,16 +513,19 @@ test("every dungeon has a known rank, rooms and spawnable enemies", function()
 		equal(RankConfig.Gates[dungeon.Rank] ~= nil, true, id .. " rank")
 		equal(#dungeon.Rooms >= 1, true, id .. " rooms")
 		equal(#dungeon.Rooms[1].Enemies, 0, id .. " the first room (exit portal) is safe")
+		equal(dungeon.Rooms[1].Groups, nil, id .. " the first room has no enemy groups (P5-M4)")
 		local fights = 0
 		for _, room in dungeon.Rooms do
-			if #room.Enemies > 0 then
+			if #room.Enemies > 0 or room.Groups ~= nil then
 				fights += 1
 			end
 		end
 		equal(fights >= 1, true, id .. " has something to fight")
 		for _, room in dungeon.Rooms do
-			for _, placement in room.Enemies do
-				equal(SPAWNABLE[placement.Type] == true, true, `{id} {room.Name} {placement.Type}`)
+			for _, group in DungeonRules.roomGroups(room :: any) do
+				for _, placement in group do
+					equal(SPAWNABLE[placement.Type] == true, true, `{id} {room.Name} {placement.Type}`)
+				end
 			end
 		end
 	end
@@ -432,8 +581,10 @@ end)
 test("the D Rank Gate has all three regular enemy types (P4-M6)", function()
 	local found = {}
 	for _, room in DungeonConfig.Dungeons.GrayboxD.Rooms do
-		for _, placement in room.Enemies do
-			found[placement.Type] = true
+		for _, group in DungeonRules.roomGroups(room :: any) do
+			for _, placement in group do
+				found[placement.Type] = true
+			end
 		end
 	end
 	for _, enemyType in { "Grunt", "RiftSpitter", "RiftHound" } do
@@ -445,9 +596,11 @@ test("every enemy stands inside its room", function()
 	local margin = DungeonConfig.Build.SpawnMargin
 	for id, dungeon in DungeonConfig.Dungeons do
 		for _, room in dungeon.Rooms do
-			for index, placement in room.Enemies do
-				local inside = DungeonRules.isInsideRoom(room.Size, placement.X, placement.Z, margin)
-				equal(inside, true, `{id} {room.Name} enemy {index}`)
+			for groupIndex, group in DungeonRules.roomGroups(room :: any) do
+				for index, placement in group do
+					local inside = DungeonRules.isInsideRoom(room.Size, placement.X, placement.Z, margin)
+					equal(inside, true, `{id} {room.Name} group {groupIndex} enemy {index}`)
+				end
 			end
 		end
 	end
@@ -456,17 +609,21 @@ end)
 test("the last room holds exactly one boss, which wakes only well inside its arena", function()
 	for id, dungeon in DungeonConfig.Dungeons do
 		local last = dungeon.Rooms[#dungeon.Rooms]
+		-- P5-M4: the boss room is fixed, so every run has the same boss.
+		equal(last.Groups, nil, id .. " the boss room has no enemy groups")
 		local bosses = 0
 		for index, room in dungeon.Rooms do
-			for _, placement in room.Enemies do
-				local detect = BOSS_DETECT_RANGE[placement.Type]
-				if detect then
-					bosses += 1
-					equal(room == last, true, `{id} boss in the last room (room {index})`)
-					-- From the way in (the middle of the back wall) to the boss.
-					local dx, dz = placement.X, room.Size.Z / 2 - placement.Z
-					local fromEntrance = math.sqrt(dx * dx + dz * dz)
-					equal(fromEntrance >= detect + 10, true, `{id} boss is {fromEntrance} studs from the way in`)
+			for _, group in DungeonRules.roomGroups(room :: any) do
+				for _, placement in group do
+					local detect = BOSS_DETECT_RANGE[placement.Type]
+					if detect then
+						bosses += 1
+						equal(room == last, true, `{id} boss in the last room (room {index})`)
+						-- From the way in (the middle of the back wall) to the boss.
+						local dx, dz = placement.X, room.Size.Z / 2 - placement.Z
+						local fromEntrance = math.sqrt(dx * dx + dz * dz)
+						equal(fromEntrance >= detect + 10, true, `{id} boss is {fromEntrance} studs from the way in`)
+					end
 				end
 			end
 		end
