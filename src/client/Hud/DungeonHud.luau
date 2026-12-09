@@ -1,0 +1,147 @@
+--!strict
+--[[
+	DungeonHud (client, used by DungeonController)
+	Roblox path: StarterPlayer.StarterPlayerScripts.Hud.DungeonHud (ModuleScript)
+	File:        src/client/Hud/DungeonHud.luau
+
+	Dungeon pieces of the HUD (GDD §13, §29; P3a-M1). It only draws what it is told;
+	DungeonController reads the server's messages.
+
+	  local hud = DungeonHud.create(screenGui)
+	  hud.setRun("D Rank · Graybox Gate", "Enemies left 2 · 14:32")   -- nil hides it
+	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120 })
+	  hud.setGate(nil)                                                -- hides the Gate card
+	  hud.setScale(0.8)
+]]
+
+local DungeonHud = {}
+
+export type GateCard = {
+	Title: string,
+	Name: string,
+	Required: number,
+	Power: number?, -- nil while the player's data is loading
+}
+
+export type Hud = {
+	setRun: (title: string?, info: string?) -> (),
+	setGate: (card: GateCard?) -> (),
+	setScale: (scale: number) -> (),
+}
+
+local PANEL_COLOR = Color3.fromRGB(10, 12, 18)
+local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
+local MUTED_COLOR = Color3.fromRGB(190, 195, 210)
+local GATE_COLOR = Color3.fromRGB(180, 130, 255)
+local OK_COLOR = Color3.fromRGB(110, 220, 120)
+local SHORT_COLOR = Color3.fromRGB(255, 110, 100)
+
+local function corner(parent: GuiObject, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function padding(parent: GuiObject, pixels: number)
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft = UDim.new(0, pixels)
+	p.PaddingRight = UDim.new(0, pixels)
+	p.PaddingTop = UDim.new(0, pixels // 2)
+	p.PaddingBottom = UDim.new(0, pixels // 2)
+	p.Parent = parent
+end
+
+local function panel(name: string): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.AutomaticSize = Enum.AutomaticSize.XY
+	frame.Size = UDim2.fromOffset(0, 0)
+	frame.BackgroundColor3 = PANEL_COLOR
+	frame.BackgroundTransparency = 0.25
+	frame.BorderSizePixel = 0
+	frame.Visible = false
+	corner(frame, 8)
+	padding(frame, 14)
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Vertical
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 2)
+	list.Parent = frame
+	return frame
+end
+
+local function line(parent: Frame, order: number, size: number, color: Color3, bold: boolean): TextLabel
+	local label = Instance.new("TextLabel")
+	label.LayoutOrder = order
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.Size = UDim2.fromOffset(0, 0)
+	label.BackgroundTransparency = 1
+	label.Font = if bold then Enum.Font.BuilderSansBold else Enum.Font.BuilderSans
+	label.TextSize = size
+	label.TextColor3 = color
+	label.Text = ""
+	label.Parent = parent
+	return label
+end
+
+function DungeonHud.create(parent: Instance): Hud
+	local scaleObject = Instance.new("UIScale")
+	scaleObject.Parent = parent
+
+	-- Top centre, under HudController's message line.
+	local run = panel("DungeonRun")
+	run.AnchorPoint = Vector2.new(0.5, 0)
+	run.Position = UDim2.new(0.5, 0, 0, 68)
+	run.Parent = parent
+	local runTitle = line(run, 1, 18, GATE_COLOR, true)
+	local runInfo = line(run, 2, 16, TEXT_COLOR, false)
+
+	-- Above the bottom HUD, while the Gate's prompt is on screen.
+	local gate = panel("GateCard")
+	gate.AnchorPoint = Vector2.new(0.5, 1)
+	gate.Position = UDim2.new(0.5, 0, 1, -190)
+	gate.Parent = parent
+	local gateTitle = line(gate, 1, 20, GATE_COLOR, true)
+	local gateName = line(gate, 2, 15, MUTED_COLOR, false)
+	local gateRequired = line(gate, 3, 16, TEXT_COLOR, false)
+	local gatePower = line(gate, 4, 16, TEXT_COLOR, true)
+
+	local hud: Hud = {
+		setRun = function(title: string?, info: string?)
+			run.Visible = title ~= nil
+			runTitle.Text = title or ""
+			runInfo.Text = info or ""
+			runInfo.Visible = info ~= nil and info ~= ""
+		end,
+
+		setGate = function(card: GateCard?)
+			if not card then
+				gate.Visible = false
+				return
+			end
+			gateTitle.Text = card.Title
+			gateName.Text = card.Name
+			gateRequired.Text = `Required Power: {card.Required}`
+			local power = card.Power
+			if power == nil then
+				gatePower.Text = "Your Power: loading..."
+				gatePower.TextColor3 = MUTED_COLOR
+			elseif power >= card.Required then
+				gatePower.Text = `Your Power: {power}  (enough)`
+				gatePower.TextColor3 = OK_COLOR
+			else
+				gatePower.Text = `Your Power: {power}  (need {card.Required - power} more)`
+				gatePower.TextColor3 = SHORT_COLOR
+			end
+			gate.Visible = true
+		end,
+
+		setScale = function(scale: number)
+			scaleObject.Scale = scale
+		end,
+	}
+	return hud
+end
+
+return DungeonHud

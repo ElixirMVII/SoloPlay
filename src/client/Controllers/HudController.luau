@@ -29,6 +29,8 @@
 	    The character screen itself is StatsController.
 	P2-M5:
 	  - Power (the server's "Power" player attribute) next to the level.
+	P3a-M1:
+	  - ShowMessage lets other controllers (DungeonController) use the message line.
 ]]
 
 local Players = game:GetService("Players")
@@ -130,12 +132,12 @@ local function addPadding(parent: GuiObject, pixels: number)
 	padding.Parent = parent
 end
 
-local function showMessage(text: string)
+local function showMessage(text: string, seconds: number?)
 	messageToken += 1
 	local token = messageToken
 	messageLabel.Text = text
 	messageLabel.Visible = true
-	task.delay(MESSAGE_SECONDS, function()
+	task.delay(seconds or MESSAGE_SECONDS, function()
 		if messageToken == token then
 			messageLabel.Visible = false
 		end
@@ -532,6 +534,14 @@ function HudController:Start()
 	local gui = localPlayer:WaitForChild("PlayerGui")
 	playerGui = gui
 	screenGui.Parent = gui
+end
+
+-- Shows a short line at the top of the screen for `seconds` (default MESSAGE_SECONDS).
+-- Replaces the line shown before. Safe to call from any controller listed below this one.
+function HudController:ShowMessage(text: string, seconds: number?)
+	if messageLabel then
+		showMessage(text, seconds)
+	end
 end
 
 return HudController

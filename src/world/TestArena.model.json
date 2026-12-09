@@ -1005,6 +1005,68 @@
           }
         }
       ]
+    },
+    {
+      "name": "Gates",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "GateD1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              8,
+              1,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  55,
+                  0.5,
+                  5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.59,
+              0.35,
+              1.0
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "DungeonId": "GrayboxD",
+            "FacingDegrees": 90
+          }
+        }
+      ]
     }
   ]
 }

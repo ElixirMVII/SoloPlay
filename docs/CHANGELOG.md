@@ -5,6 +5,20 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3a-M1 Gate and dungeon session
+- A D Rank Gate in the test arena (purple portal). Hold F (gamepad D-pad left) to enter; a
+  card shows the required Power and your own.
+- `DungeonService`: the server checks every entry (rate limit, data loaded, not already in a
+  run, alive, distance, a 3 s cooldown, Power, a free area), builds a separate graybox area
+  for the run, streams it to the player and moves them in with full HP and mana.
+- Each run has its own `ContextId`; its enemies (`EnemyService:SpawnEnemy`) never respawn and
+  are removed with the run. A run ends exactly once: exit portal, death, leaving the game or
+  the 15-minute limit. Living players return to the Gate.
+- Run banner at the top of the screen: dungeon name, enemies left, time left.
+- `RankConfig`, `DungeonConfig`, pure `DungeonRules`, `DungeonBuilder`.
+- 15 new unit tests (166 in total).
+- `docs/tests/P3a-M1.md`: test checklist (Thai).
+
 ### Added: P2-M6 Phase 2 review (draft)
 - `docs/PHASE2_REVIEW.md`: what Phase 2 built, what was verified without Studio, known
   limits, and a proposed Phase 3a plan (to confirm after the test results).

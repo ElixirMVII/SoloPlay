@@ -145,6 +145,7 @@ ServerScriptService
 ├─ Bootstrap
 └─ Services
    ├─ CombatService
+   ├─ DungeonService
    ├─ EnemyService
    ├─ InventoryService
    ├─ PlayerDataService
@@ -157,6 +158,7 @@ StarterPlayer
    │  ├─ AnimationController
    │  ├─ CameraController
    │  ├─ CombatController
+   │  ├─ DungeonController
    │  ├─ HudController
    │  ├─ InputController
    │  ├─ InventoryController
@@ -164,6 +166,7 @@ StarterPlayer
    │  ├─ TargetLockController
    │  └─ TouchControlsController
    └─ Hud
+      ├─ DungeonHud
       ├─ InventoryPanel
       ├─ StatsPanel
       ├─ StatusBars
@@ -184,38 +187,42 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/6 PlayerDataService
-[VOIDRA][Server] Init 2/6 EnemyService
-[VOIDRA][Server] Init 3/6 ProgressionService
-[VOIDRA][Server] Init 4/6 InventoryService
-[VOIDRA][Server] Init 5/6 PowerService
-[VOIDRA][Server] Init 6/6 CombatService
-[VOIDRA][Server] Start 1/6 PlayerDataService
-[VOIDRA][Server] Start 2/6 EnemyService
-[VOIDRA][Server] Start 3/6 ProgressionService
-[VOIDRA][Server] Start 4/6 InventoryService
-[VOIDRA][Server] Start 5/6 PowerService
-[VOIDRA][Server] Start 6/6 CombatService
-[VOIDRA][Server] Ready: 6 module(s) in 0.000 s
-[VOIDRA][Client] Init 1/9 InputController
-[VOIDRA][Client] Init 2/9 TouchControlsController
-[VOIDRA][Client] Init 3/9 CameraController
-[VOIDRA][Client] Init 4/9 TargetLockController
-[VOIDRA][Client] Init 5/9 AnimationController
-[VOIDRA][Client] Init 6/9 CombatController
-[VOIDRA][Client] Init 7/9 HudController
-[VOIDRA][Client] Init 8/9 StatsController
-[VOIDRA][Client] Init 9/9 InventoryController
-[VOIDRA][Client] Start 1/9 InputController
-[VOIDRA][Client] Start 2/9 TouchControlsController
-[VOIDRA][Client] Start 3/9 CameraController
-[VOIDRA][Client] Start 4/9 TargetLockController
-[VOIDRA][Client] Start 5/9 AnimationController
-[VOIDRA][Client] Start 6/9 CombatController
-[VOIDRA][Client] Start 7/9 HudController
-[VOIDRA][Client] Start 8/9 StatsController
-[VOIDRA][Client] Start 9/9 InventoryController
-[VOIDRA][Client] Ready: 9 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/7 PlayerDataService
+[VOIDRA][Server] Init 2/7 EnemyService
+[VOIDRA][Server] Init 3/7 ProgressionService
+[VOIDRA][Server] Init 4/7 InventoryService
+[VOIDRA][Server] Init 5/7 PowerService
+[VOIDRA][Server] Init 6/7 CombatService
+[VOIDRA][Server] Init 7/7 DungeonService
+[VOIDRA][Server] Start 1/7 PlayerDataService
+[VOIDRA][Server] Start 2/7 EnemyService
+[VOIDRA][Server] Start 3/7 ProgressionService
+[VOIDRA][Server] Start 4/7 InventoryService
+[VOIDRA][Server] Start 5/7 PowerService
+[VOIDRA][Server] Start 6/7 CombatService
+[VOIDRA][Server] Start 7/7 DungeonService
+[VOIDRA][Server] Ready: 7 module(s) in 0.000 s
+[VOIDRA][Client] Init 1/10 InputController
+[VOIDRA][Client] Init 2/10 TouchControlsController
+[VOIDRA][Client] Init 3/10 CameraController
+[VOIDRA][Client] Init 4/10 TargetLockController
+[VOIDRA][Client] Init 5/10 AnimationController
+[VOIDRA][Client] Init 6/10 CombatController
+[VOIDRA][Client] Init 7/10 HudController
+[VOIDRA][Client] Init 8/10 StatsController
+[VOIDRA][Client] Init 9/10 InventoryController
+[VOIDRA][Client] Init 10/10 DungeonController
+[VOIDRA][Client] Start 1/10 InputController
+[VOIDRA][Client] Start 2/10 TouchControlsController
+[VOIDRA][Client] Start 3/10 CameraController
+[VOIDRA][Client] Start 4/10 TargetLockController
+[VOIDRA][Client] Start 5/10 AnimationController
+[VOIDRA][Client] Start 6/10 CombatController
+[VOIDRA][Client] Start 7/10 HudController
+[VOIDRA][Client] Start 8/10 StatsController
+[VOIDRA][Client] Start 9/10 InventoryController
+[VOIDRA][Client] Start 10/10 DungeonController
+[VOIDRA][Client] Ready: 10 module(s) in 0.000 s
 ```
 
    ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้ม

@@ -251,7 +251,7 @@ local function spinSlash(player: Player, root: BasePart, targetId: string?)
 end
 
 local function setUpPlayer(player: Player)
-	player:SetAttribute("ContextId", CombatConfig.DefaultContextId)
+	PlayerCombatState.setContext(player, CombatConfig.DefaultContextId)
 	-- ProgressionService may already have set MaxMana from the player's level (P2-M2).
 	if player:GetAttribute("MaxMana") == nil then
 		player:SetAttribute("MaxMana", CombatConfig.Mana.Max)

@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.5.4
+**Document version:** 0.6.0
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -238,6 +238,26 @@ Dungeon flow:
 **Architecture decision:** Use a dungeon instance inside the same server
 for the MVP. Consider separate Places and `TeleportService` only when
 isolation, scale, or session management justifies the complexity.
+
+**Phase 3a implementation (v0.6.0, P3a-M1):**
+- The Gate and the dungeon exit are `ProximityPrompt`s (key F, gamepad
+  D-pad left, because E and gamepad X are combat buttons; hold 0.5 s to
+  enter, 1 s to leave). Roblox fires `Triggered` on the server with the
+  player, so solo runs need no `DungeonRequest` remote. The server checks
+  rate limit, loaded profile, not already in a run, alive, distance to
+  the Gate, a 3 s entry cooldown, the rank's minimum Power and a free
+  area (`DungeonRules.checkEntry`).
+- The graybox layout is built in code (`DungeonBuilder`) into
+  `Workspace.Runtime.DungeonSessions`, one area per run, 800 studs apart,
+  starting at X 3000 (off the baseplate). Templates in `ServerStorage`
+  replace it when real art exists.
+- A run's id is its `ContextId` (§14.5). Players enter with full HP and
+  mana. A run ends exactly once (`DungeonRules.nextState`): exit
+  ("Left"), death ("Failed", §9.1), leaving the game ("Disconnected") or
+  a 15-minute limit ("TimedOut"; the D target is 3–5 minutes). Living
+  players return in front of the Gate; a dead player respawns at the
+  spawn. The area and its enemies are removed.
+- Up to 12 runs at once per server (one per player in Phase 3a).
 
 ### 5.3 Future World Expansion
 
@@ -769,8 +789,8 @@ ReplicatedStorage
 │  │  ├─ EnemyConfig                     [P1] enemy definitions
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
-│  │  ├─ DungeonConfig                   [P3a] layouts, revive timers and cost, enemy scaling
-│  │  ├─ RankConfig                      [P3a] Hunter ranks, Gate ranks, minimum Power
+│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] revive, enemy scaling
+│  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4] Hunter ranks
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
 │  │  ├─ CoreConfig                      [P4] Core definitions and displayed value ranges
 │  │  ├─ WorldConfig                     [P4] regions, gates
@@ -782,6 +802,7 @@ ReplicatedStorage
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
 │  ├─ Progression/PowerRules             [P2] the Power formula
+│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -790,10 +811,10 @@ ReplicatedStorage
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
    ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
-   ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); later Power, rank
+   ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...})
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4] socket / unsocket Core
-   ├─ DungeonRequest    RemoteEvent C→S  [P3a] enter (gate, bot count) / leave
+   ├─ DungeonRequest    RemoteEvent C→S  [P3b] party Gate entry, bot count (solo Phase 3a uses ProximityPrompts only)
    ├─ PartyRequest      RemoteEvent C→S  [P3b] create / invite / accept / leave / kick
    └─ CraftingRequest   RemoteEvent C→S  [P5] craft Core / sell materials
 
@@ -829,11 +850,12 @@ ServerScriptService
    ├─ ProfileSession                     [P2] load / save one profile with retries (pure, store passed in)
    ├─ MemoryStore                        [P2] in-memory store: Studio without DataStore access, Lune tests
    ├─ TargetValidator                    [P1] exists, alive, same context, in range
-   └─ HitQuery                           [P1] wrapper around spatial queries
+   ├─ HitQuery                           [P1] wrapper around spatial queries
+   └─ DungeonBuilder                     [P3a] builds the graybox Gate and run areas in code
 
 ServerStorage
 ├─ EnemyTemplates/                       [P1] not used yet: Phase 1 enemies are built in code (EnemyFactory)
-├─ DungeonTemplates/                     [P3a] D Rank layout; [P4] tutorial and F Rank trial
+├─ DungeonTemplates/                     [P4+] when real art exists (Phase 3a areas are built in code); tutorial, F Rank trial
 └─ ItemAssets/                           [P2]
 
 StarterPlayer
@@ -848,12 +870,14 @@ StarterPlayer
 │  │  ├─ CombatController                [P1]
 │  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
-│  │  └─ InventoryController             [P2] bag screen: items, equip / unequip
+│  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip
+│  │  └─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
 │  └─ Hud/
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 │     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController)
-│     └─ Windows                         [P2] one full screen open at a time
+│     ├─ Windows                         [P2] one full screen open at a time
+│     └─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController)
 └─ StarterCharacterScripts/
    └─ Health (empty Script)              [P1] disables Roblox's default HP regeneration
 
@@ -861,14 +885,16 @@ PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 ├─ HUD (ScreenGui)                       [P1] HudController
 ├─ Stats (ScreenGui)                     [P2] StatsController
 ├─ Bag (ScreenGui)                       [P2] InventoryController
+├─ DungeonHud (ScreenGui)                [P3a] DungeonController
 └─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (geometry lives in the place file, not in Rojo)
-├─ TestArena/  (+ EnemySpawns/)          [P1] graybox, built by Rojo from src/world
+├─ TestArena/  (+ EnemySpawns/, Gates/)  [P1] graybox, built by Rojo from src/world; [P3a] Gate marker
 ├─ World/  (Regions, PointsOfInterest, SpawnLocations, Gates)   [P4]
 └─ Runtime/
-   ├─ Enemies/                           [P1] spawned by the server
-   └─ DungeonSessions/                   [P3a] cloned dungeon instances
+   ├─ Enemies/                           [P1] spawned by the server (dungeon enemies too)
+   ├─ Gates/                             [P3a] Gate portals built at the TestArena markers
+   └─ DungeonSessions/                   [P3a] one graybox area per run, built in code
 ```
 
 Notes:
@@ -878,8 +904,8 @@ Notes:
   always rolls the value. Drop rates stay in `ServerConfig/LootConfig`.
 - The revive interaction uses a `ProximityPrompt` on the downed player;
   the server re-validates distance, mana, and state (§14.9).
-- Tutorial and trial Gates use `DungeonRequest` with a different gate
-  id; no extra remote is needed.
+- Tutorial and trial Gates are Gates with a different dungeon id; no
+  extra remote is needed.
 - Kept from v0.3: one LocalScript bootstrap per side, specific remotes
   instead of a generic `UIUpdate`, no `TargetRequest`.
 
@@ -959,6 +985,11 @@ context, and target lock only offers enemies in the player's context
 (the server checks again). A client that changes its own copy changes
 nothing on the server. The M7 test moves a player to `OtherContext`
 from the server Command Bar.
+
+P3a-M1: `DungeonService` moves a player into a run's context (the run
+id, for example `Dungeon3`) when they enter and back to `TestArena` when
+the run ends. Dungeon enemies are spawned in that context and removed
+with it (`EnemyService:SpawnEnemy`, `DespawnContext`).
 
 ### 14.6 Networking and Security
 
@@ -1304,6 +1335,21 @@ are tuned in playtests.
 | P2-M5 | Server-side Power (`PowerService`) | Power from level, attributes and equipment; shown in the HUD; a new character meets the D Rank minimum (§29) |
 | P2-M6 | Phase 2 review | Data-loss and duplication tests pass in the development experience |
 
+### 17.4 Phase 3a — Detailed Milestones
+
+Phase 3a started (v0.6.0) at the developer's request while Phases 1–2
+wait for Studio tests; decisions follow the recommended options and are
+recorded in §5.2 and §20.1. Each milestone has a Thai test checklist in
+`docs/tests/`.
+
+| # | Milestone | Done when |
+|---|---|---|
+| P3a-M1 | Gate and dungeon session (`DungeonService`, `RankConfig`) | A player with enough Power enters a run in its own context and area; leaving, death, disconnect and the time limit end it exactly once and remove its area and enemies |
+| P3a-M2 | Fixed graybox layout | Rooms in a fixed order, an enemy group per room, doors that open when the room is cleared |
+| P3a-M3 | Boss | One D Rank boss with telegraphed attacks; defeating it clears the run; solo HP 0 = run failed |
+| P3a-M4 | Rewards (`RewardService`) | Per-player rolls from server-only `LootConfig`, granted exactly once with stored grant ids; materials saved |
+| P3a-M5 | Phase 3a review | Session isolation, cleanup and duplicate-reward checks |
+
 ### Phase gates
 - Do not build the dungeon until the combat sandbox is fun and stable.
 - Do not build the Open World until the graybox dungeon loop works.
@@ -1380,6 +1426,8 @@ Principles:
 | Death in overworld | Respawn at Hub, no penalty |
 | AGI effect (v0.5.2) | Dodge cooldown (§6.2) |
 | Power formula (v0.5.4) | Level, spent attribute points, Attack, Defense (§6.4) |
+| Dungeon runs (v0.6.0) | Same server; graybox areas built in code, one per run; Gate and exit are server-checked `ProximityPrompt`s (§5.2) |
+| D run length (v0.6.0) | Target 3–5 minutes; hard limit 15 minutes |
 | Terminology | Keep Hunter / Gate / letter ranks (§29); shadow summon removed |
 | Name (v0.4) | VOIDRA |
 | Signature system (v0.4) | Monster Cores |
@@ -1459,6 +1507,15 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.6.0
+- Phase 3a started (§17.4). P3a-M1: Gates and dungeon runs (§5.2):
+  `DungeonService`, `RankConfig` (D 100, C 250), `DungeonConfig`,
+  `Dungeon/DungeonRules`, `DungeonBuilder`, client `DungeonController`.
+  Gate and exit are `ProximityPrompt`s checked on the server, so
+  `DungeonRequest` moves to Phase 3b parties (§14.2). Graybox areas are
+  built in code instead of `ServerStorage` templates for now. Decisions
+  added to §20.1.
 
 ### v0.5.4
 - P2-M5: Power formula decided and implemented (§6.4, §20.1):

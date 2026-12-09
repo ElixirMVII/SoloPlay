@@ -1,0 +1,219 @@
+--!strict
+--[[
+	DungeonController (client)
+	Roblox path: StarterPlayer.StarterPlayerScripts.Controllers.DungeonController (ModuleScript)
+	File:        src/client/Controllers/DungeonController.luau
+
+	Shows Gates and dungeon runs (GDD §13, §29; P3a-M1). It decides nothing: entering and
+	leaving are ProximityPrompts that the server checks, and the server sends the results.
+
+	  - Gate card: while a Gate's prompt is on screen, shows the rank, the required Power and
+	    the player's own Power (from the server's "Power" attribute). Display only; the server
+	    checks again when the prompt is used.
+	  - Run banner: PlayerStateSync("Dungeon", { Active, Name, Rank, EnemiesLeft, EndsAt,
+	    Result }) shows the dungeon name, enemies left and the time left.
+	  - Messages: PlayerStateSync("DungeonNotice", { Reason, Power, Required }) when a Gate
+	    refuses the player, and a line when a run ends.
+]]
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local HudController = require(script.Parent.HudController)
+local DungeonHud = require(script.Parent.Parent.Hud.DungeonHud)
+
+local localPlayer = Players.LocalPlayer
+
+local NOTICE_SECONDS = 3
+local TIMER_INTERVAL = 0.25
+-- Same rule as the HUD: smaller on screens whose shorter side is at most this.
+local SMALL_SCREEN_MAX_AXIS = 500
+local SMALL_SCREEN_SCALE = 0.8
+local MAX_TEXT = 64
+
+-- Why a Gate refused the player (DungeonRules.EntryRefusal, plus "OpenFailed").
+local NOTICES: { [string]: string } = {
+	NotLoaded = "Your data is still loading",
+	InRun = "You are already in a dungeon",
+	Dead = "You cannot enter while defeated",
+	TooFar = "Move closer to the Gate",
+	Cooldown = "Wait a moment before entering again",
+	Full = "All dungeon areas are busy. Try again soon",
+	OpenFailed = "The Gate could not open. Try again",
+}
+
+-- How a run ended.
+local RESULTS: { [string]: string } = {
+	Left = "You left the dungeon",
+	Failed = "Run failed. You can try again at the Gate",
+	TimedOut = "Time is up. You were sent back",
+	Cancelled = "The run was cancelled",
+}
+
+type RunView = {
+	Active: boolean,
+	Name: string,
+	Rank: string,
+	EnemiesLeft: number,
+	EndsAt: number,
+	Result: string?,
+}
+
+local hud: DungeonHud.Hud
+local screenGui: ScreenGui
+local run: RunView? = nil
+local shownGate: BasePart? = nil
+
+local DungeonController = {}
+
+local function isText(value: unknown): boolean
+	return type(value) == "string" and #value > 0 and #value <= MAX_TEXT
+end
+
+-- Checks the shape of the server's message (our own server, but a wrong shape must not break
+-- the HUD).
+local function readRun(payload: unknown): RunView?
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local data = payload :: { [string]: unknown }
+	if type(data.Active) ~= "boolean" then
+		return nil
+	end
+	local result = data.Result
+	return {
+		Active = data.Active :: boolean,
+		Name = if isText(data.Name) then data.Name :: string else "Dungeon",
+		Rank = if isText(data.Rank) then data.Rank :: string else "",
+		EnemiesLeft = if type(data.EnemiesLeft) == "number" then data.EnemiesLeft :: number else 0,
+		EndsAt = if type(data.EndsAt) == "number" then data.EndsAt :: number else 0,
+		Result = if isText(result) then result :: string else nil,
+	}
+end
+
+local function refreshRun()
+	local view = run
+	if not view or not view.Active then
+		hud.setRun(nil, nil)
+		return
+	end
+	local left = DungeonRules.timeLeft(view.EndsAt, workspace:GetServerTimeNow())
+	local title = if view.Rank ~= "" then `{view.Rank} · {view.Name}` else view.Name
+	hud.setRun(title, `Enemies left {view.EnemiesLeft} · {DungeonRules.formatClock(left)}`)
+end
+
+local function refreshGate()
+	local panel = shownGate
+	if not panel then
+		hud.setGate(nil)
+		return
+	end
+	local rank = panel:GetAttribute("GateRank")
+	local name = panel:GetAttribute("GateName")
+	local required = panel:GetAttribute("GateMinPower")
+	local power = localPlayer:GetAttribute("Power")
+	hud.setGate({
+		Title = if isText(rank) then `{rank} Gate` else "Gate",
+		Name = if isText(name) then name :: string else "",
+		Required = if type(required) == "number" then required else 0,
+		Power = if type(power) == "number" then power else nil,
+	})
+end
+
+local function onStateSync(kind: unknown, payload: unknown)
+	if kind == "Dungeon" then
+		local view = readRun(payload)
+		if not view then
+			return
+		end
+		run = view
+		refreshRun()
+		if not view.Active and view.Result then
+			HudController:ShowMessage(RESULTS[view.Result] or "The run ended", NOTICE_SECONDS)
+		end
+	elseif kind == "DungeonNotice" then
+		if type(payload) ~= "table" then
+			return
+		end
+		local data = payload :: { [string]: unknown }
+		local reason = data.Reason
+		if reason == "LowPower" then
+			local power = if type(data.Power) == "number" then data.Power else 0
+			local required = if type(data.Required) == "number" then data.Required else 0
+			HudController:ShowMessage(`Not enough Power: {power} / {required}`, NOTICE_SECONDS)
+		elseif type(reason) == "string" and NOTICES[reason] then
+			HudController:ShowMessage(NOTICES[reason], NOTICE_SECONDS)
+		end
+	end
+end
+
+local function gatePanelOf(prompt: ProximityPrompt): BasePart?
+	local parent = prompt.Parent
+	if parent and parent:IsA("BasePart") and parent:GetAttribute("GateRank") ~= nil then
+		return parent
+	end
+	return nil
+end
+
+local function refreshScale(camera: Camera)
+	local viewport = camera.ViewportSize
+	local small = math.min(viewport.X, viewport.Y) <= SMALL_SCREEN_MAX_AXIS
+	hud.setScale(if small then SMALL_SCREEN_SCALE else 1)
+end
+
+-- Runs once at startup, before any Start(). Set up state here. Must not yield.
+function DungeonController:Init()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DungeonHud"
+	gui.ResetOnSpawn = false -- keep it after the character respawns
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 1
+	screenGui = gui
+	hud = DungeonHud.create(gui)
+end
+
+-- Runs once after every controller has finished Init(). Connect events and start loops here.
+function DungeonController:Start()
+	Remotes.get("PlayerStateSync").OnClientEvent:Connect(onStateSync)
+
+	ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
+		local panel = gatePanelOf(prompt)
+		if panel then
+			shownGate = panel
+			refreshGate()
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
+		if shownGate and prompt.Parent == shownGate then
+			shownGate = nil
+			refreshGate()
+		end
+	end)
+	localPlayer:GetAttributeChangedSignal("Power"):Connect(refreshGate)
+
+	-- The timer only needs a few updates per second.
+	task.spawn(function()
+		while true do
+			task.wait(TIMER_INTERVAL)
+			if run and run.Active then
+				refreshRun()
+			end
+		end
+	end)
+
+	if not workspace.CurrentCamera then
+		workspace:GetPropertyChangedSignal("CurrentCamera"):Wait()
+	end
+	local camera = workspace.CurrentCamera :: Camera
+	refreshScale(camera)
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		refreshScale(camera)
+	end)
+
+	screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+end
+
+return DungeonController

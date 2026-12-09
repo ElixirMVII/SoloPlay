@@ -6,14 +6,15 @@ local Harness = require("./Harness")
 local PowerRules = require("../src/shared/Progression/PowerRules")
 local ItemConfig = require("../src/shared/Config/ItemConfig")
 local ProgressionConfig = require("../src/shared/Config/ProgressionConfig")
+local RankConfig = require("../src/shared/Config/RankConfig")
 
 local test, equal = Harness.test, Harness.equal
 
 local config: PowerRules.Config = ProgressionConfig.Power :: any
 
--- Gate minimums from GDD §29 (RankConfig takes them over in Phase 3a).
-local D_RANK_MINIMUM = 100
-local C_RANK_MINIMUM = 250
+-- Gate minimums (GDD §29), from RankConfig since P3a-M1.
+local D_RANK_MINIMUM = RankConfig.Gates.D.MinPower
+local C_RANK_MINIMUM = RankConfig.Gates.C.MinPower
 
 local SIMPLE: PowerRules.Config = { Base = 10, PerLevel = 2, PerAttributePoint = 3, PerAttack = 4, PerDefense = 5 }
 

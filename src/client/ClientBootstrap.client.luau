@@ -35,4 +35,5 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"HudController",
 	"StatsController", -- character screen; uses InputController
 	"InventoryController", -- bag screen; uses InputController
+	"DungeonController", -- Gate card and dungeon run banner; uses HudController
 })

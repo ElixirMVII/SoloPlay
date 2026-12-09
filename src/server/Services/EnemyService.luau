@@ -20,6 +20,10 @@
 	P2-M2: every player who damages an enemy is remembered until it is defeated, healed or
 	respawned. On defeat (exactly once per life) EnemyDefeated fires with that list, and
 	ProgressionService gives each of them EXP once.
+
+	P3a-M1: DungeonService spawns enemies inside a run with SpawnEnemy (in the run's context,
+	never respawning) and removes them all with DespawnContext when the run ends. A defeated
+	enemy that does not respawn is removed after EnemyConfig.DefeatedDespawnSeconds.
 ]]
 
 local Players = game:GetService("Players")
@@ -56,6 +60,8 @@ type Enemy = {
 	telegraph: BasePart?, -- the red area on the ground during a telegraph
 	-- Players who damaged it in this life (P2-M2: they share the EXP on defeat).
 	contributors: { [Player]: boolean },
+	respawns: boolean, -- false for dungeon enemies (P3a-M1): removed after defeat instead
+	removed: boolean, -- true once despawned; nothing may touch it after that
 }
 
 local SPAWN_WAIT_SECONDS = 10
@@ -153,8 +159,10 @@ local function register(model: Model, enemyType: string, contextId: string, conf
 	return record
 end
 
-local function titleFor(record: Combatant, config: any): string
-	if record.ContextId ~= CombatConfig.DefaultContextId then
+-- The name shown above the enemy. The M7 test dummy (a marker with its own ContextId) is
+-- labelled "Other context" so testers can tell it apart.
+local function titleFor(record: Combatant, config: any, otherContextLabel: boolean): string
+	if otherContextLabel then
 		return "Other context  " .. record.Id
 	end
 	return config.DisplayName .. "  " .. record.Id
@@ -169,31 +177,39 @@ local function groundUnder(marker: BasePart): Vector3
 	return marker.Position - Vector3.new(0, marker.Size.Y / 2, 0)
 end
 
-local function spawnDummy(marker: BasePart)
+local function spawnDummy(groundPosition: Vector3, contextId: string, otherContextLabel: boolean): Combatant
 	local config = EnemyConfig.TrainingDummy
-	local model, body = EnemyFactory.buildDummy(groundUnder(marker), config.Color)
-	local record = register(model, "TrainingDummy", markerContext(marker), config)
-	local view = EnemyFactory.addHealthDisplay(model, body, titleFor(record, config), 4.5, false)
+	local model, body = EnemyFactory.buildDummy(groundPosition, config.Color)
+	local record = register(model, "TrainingDummy", contextId, config)
+	local view = EnemyFactory.addHealthDisplay(model, body, titleFor(record, config, otherContextLabel), 4.5, false)
 	local enemy: Enemy = {
 		record = record,
 		view = view,
 		config = config,
 		baseColor = config.Color,
 		contributors = {},
+		respawns = true, -- dummies always reset
+		removed = false,
 	}
 	enemies[record] = enemy
 	refreshDisplay(enemy)
 	model.Parent = enemiesFolder
+	return record
 end
 
-local function spawnGrunt(marker: BasePart)
+local function spawnGrunt(
+	groundPosition: Vector3,
+	facing: Vector3,
+	contextId: string,
+	respawns: boolean,
+	otherContextLabel: boolean
+): Combatant
 	local config = EnemyConfig.Grunt
-	-- Face the middle of the arena when it spawns.
-	local model, _, humanoid, root = EnemyFactory.buildGrunt(groundUnder(marker), Vector3.zero, config.Color)
+	local model, _, humanoid, root = EnemyFactory.buildGrunt(groundPosition, facing, config.Color)
 	humanoid.WalkSpeed = config.WalkSpeed
-	local record = register(model, "Grunt", markerContext(marker), config)
-	local view =
-		EnemyFactory.addHealthDisplay(model, root, titleFor(record, config), 5.5, EnemyConfig.ShowAIStateInStudio)
+	local record = register(model, "Grunt", contextId, config)
+	local title = titleFor(record, config, otherContextLabel)
+	local view = EnemyFactory.addHealthDisplay(model, root, title, 5.5, EnemyConfig.ShowAIStateInStudio)
 	view.Alert = EnemyFactory.addAlert(root, 8)
 
 	local enemy: Enemy = {
@@ -206,6 +222,8 @@ local function spawnGrunt(marker: BasePart)
 		root = root,
 		spawnCFrame = root.CFrame,
 		contributors = {},
+		respawns = respawns,
+		removed = false,
 	}
 	enemies[record] = enemy
 	table.insert(aiEnemies, enemy)
@@ -214,6 +232,33 @@ local function spawnGrunt(marker: BasePart)
 	model.Parent = enemiesFolder
 	-- The server simulates the grunt's physics; clients cannot move it (GDD §8, §21).
 	root:SetNetworkOwner(nil)
+	return record
+end
+
+local function clearTelegraph(enemy: Enemy)
+	if enemy.telegraph then
+		enemy.telegraph:Destroy()
+		enemy.telegraph = nil
+	end
+	enemy.attackCFrame = nil
+end
+
+-- Takes an enemy out of the game for good: no more AI, hits or targeting (P3a-M1).
+local function removeEnemy(enemy: Enemy)
+	if enemy.removed then
+		return
+	end
+	enemy.removed = true
+	local record = enemy.record
+	record.Alive = false
+	clearTelegraph(enemy)
+	enemies[record] = nil
+	local index = table.find(aiEnemies, enemy)
+	if index then
+		table.remove(aiEnemies, index)
+	end
+	CombatantRegistry.unregister(record)
+	record.Model:Destroy()
 end
 
 -- ===== Grunt behaviour (called by the AI loop) =====
@@ -281,14 +326,6 @@ local function faceTarget(enemy: Enemy)
 	if targetRoot then
 		face(enemy, targetRoot.Position)
 	end
-end
-
-local function clearTelegraph(enemy: Enemy)
-	if enemy.telegraph then
-		enemy.telegraph:Destroy()
-		enemy.telegraph = nil
-	end
-	enemy.attackCFrame = nil
 end
 
 -- Fixes where the attack will land and shows it as a red area on the ground.
@@ -413,6 +450,10 @@ local function onEvent(enemy: Enemy, event: string)
 		stopMoving(enemy)
 		setDefeatedLook(enemy, true)
 	elseif event == "Respawn" then
+		if not enemy.respawns then
+			-- A dungeon enemy stays defeated; it is removed after DefeatedDespawnSeconds.
+			return
+		end
 		respawn(enemy)
 		humanoid.AutoRotate = true
 	end
@@ -448,13 +489,19 @@ local function updateAI(deltaTime: number)
 	end
 	aiTimer = 0
 	local now = os.clock()
-	for _, enemy in aiEnemies do
+	-- A copy: an enemy may be removed while the loop runs (a run ending, P3a-M1).
+	for _, enemy in table.clone(aiEnemies) do
+		if enemy.removed then
+			continue
+		end
 		local nextState, event = EnemyBrain.step(enemy.brain :: EnemyBrain.State, perceive(enemy), now, enemy.config)
 		enemy.brain = nextState
 		if event then
 			onEvent(enemy, event)
 		end
-		move(enemy, now)
+		if not enemy.removed then
+			move(enemy, now)
+		end
 	end
 end
 
@@ -488,11 +535,14 @@ function EnemyService:Start()
 	for _, marker in spawns:GetChildren() do
 		if marker:IsA("BasePart") then
 			local enemyType = marker:GetAttribute("EnemyType")
+			local contextId = markerContext(marker)
+			local otherContext = contextId ~= CombatConfig.DefaultContextId
 			if enemyType == "TrainingDummy" then
-				spawnDummy(marker)
+				spawnDummy(groundUnder(marker), contextId, otherContext)
 				counts.TrainingDummy += 1
 			elseif enemyType == "Grunt" then
-				spawnGrunt(marker)
+				-- Face the middle of the arena when it spawns; arena grunts come back after defeat.
+				spawnGrunt(groundUnder(marker), Vector3.zero, contextId, true, otherContext)
 				counts.Grunt += 1
 			end
 		end
@@ -532,10 +582,13 @@ function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: P
 		table.clear(enemy.contributors)
 		enemyDefeated:Fire(record, players)
 
-		if not enemy.brain then
+		if not enemy.respawns then
+			-- A dungeon enemy: shown as defeated for a moment, then removed (P3a-M1).
+			task.delay(EnemyConfig.DefeatedDespawnSeconds, removeEnemy, enemy)
+		elseif not enemy.brain then
 			-- A training dummy resets by itself; grunts respawn through their AI (EnemyBrain).
 			task.delay(enemy.config.ResetSeconds, function()
-				if record.Model.Parent then
+				if not enemy.removed and record.Model.Parent then
 					record.Health = record.MaxHealth
 					record.Alive = true
 					table.clear(enemy.contributors)
@@ -546,6 +599,47 @@ function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: P
 	end
 	refreshDisplay(enemy)
 	return dealt
+end
+
+-- Spawns one enemy for a dungeon run (P3a-M1): `enemyType` is an EnemyConfig key, the enemy
+-- stands on `groundPosition`, looks towards `facing` and belongs to `contextId`. It never
+-- respawns. Returns its record, or nil for an unknown type.
+function EnemyService:SpawnEnemy(
+	enemyType: string,
+	groundPosition: Vector3,
+	facing: Vector3,
+	contextId: string
+): Combatant?
+	if enemyType == "Grunt" then
+		return spawnGrunt(groundPosition, facing, contextId, false, false)
+	end
+	warn(`[VOIDRA][Enemy] SpawnEnemy: unknown enemy type "{enemyType}"`)
+	return nil
+end
+
+-- Removes every enemy in `contextId` at once (a run ended). Returns how many were removed.
+function EnemyService:DespawnContext(contextId: string): number
+	local found = {}
+	for record, enemy in enemies do
+		if record.ContextId == contextId then
+			table.insert(found, enemy)
+		end
+	end
+	for _, enemy in found do
+		removeEnemy(enemy)
+	end
+	return #found
+end
+
+-- How many enemies in `contextId` are still alive.
+function EnemyService:CountAlive(contextId: string): number
+	local count = 0
+	for record in enemies do
+		if record.ContextId == contextId and record.Alive then
+			count += 1
+		end
+	end
+	return count
 end
 
 return EnemyService

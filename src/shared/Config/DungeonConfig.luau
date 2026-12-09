@@ -1,0 +1,100 @@
+--!strict
+--[[
+	DungeonConfig
+	Roblox path: ReplicatedStorage.Shared.Config.DungeonConfig (ModuleScript)
+	File:        src/shared/Config/DungeonConfig.luau
+
+	Gates and dungeon runs (GDD §5.2, §9, §29; Phase 3a). DungeonService reads it on the
+	server; the client reads names for the HUD. Nothing here is secret: drop tables live in
+	the server-only LootConfig (P3a-M4).
+
+	Positions in a layout are studs, relative to the room's centre on its floor:
+	  X = left (-) / right (+) when you walk in, Z = towards the entrance (+) / further in (-).
+	Rooms follow each other in a straight line, joined by short corridors.
+	Plain data (no Roblox types), so Lune tests can check the layout.
+	All numbers are starting values for playtesting.
+]]
+
+export type EnemyPlacement = {
+	Type: string, -- an EnemyConfig key
+	X: number,
+	Z: number,
+}
+
+export type Room = {
+	Name: string,
+	Size: { X: number, Z: number },
+	Enemies: { EnemyPlacement },
+}
+
+export type Dungeon = {
+	DisplayName: string,
+	Rank: string, -- a RankConfig.Gates key
+	Rooms: { Room },
+}
+
+local DungeonConfig = {}
+
+-- The Gate in the test arena and the exit portal inside a dungeon (ProximityPrompts).
+DungeonConfig.Gate = table.freeze({
+	-- E and gamepad X are combat buttons (InputConfig), so prompts use other keys.
+	KeyboardKey = "F",
+	GamepadKey = "DPadLeft",
+	EnterHoldSeconds = 0.5,
+	-- Leaving ends the run, so it needs a longer hold.
+	LeaveHoldSeconds = 1,
+	PromptDistance = 10,
+	-- The server allows this much more than PromptDistance (lag between client and server).
+	DistanceSlack = 6,
+	-- Players who leave appear this far in front of the Gate.
+	ReturnDistance = 8,
+})
+
+DungeonConfig.Session = table.freeze({
+	-- Runs that can exist at once in one server (each needs its own area).
+	MaxSessions = 12,
+	-- Where the first run's area is built: far from the test arena and off the baseplate.
+	AreaOrigin = table.freeze({ X = 3000, Y = 100, Z = 0 }),
+	-- Distance between two runs' areas along X.
+	SlotSpacing = 800,
+	-- A run that lasts longer than this ends and the players are sent back (D target: 3-5 min).
+	MaxRunSeconds = 15 * 60,
+	-- After the boss is defeated, the players have this long to leave before being sent out.
+	ClearedCloseSeconds = 60,
+	-- A player must wait this long between two Gate entries.
+	EnterCooldownSeconds = 3,
+	-- Longest wait for the dungeon to stream in around the player before moving them.
+	StreamTimeoutSeconds = 5,
+})
+
+-- Graybox building sizes (studs).
+DungeonConfig.Build = table.freeze({
+	WallHeight = 16,
+	WallThickness = 2,
+	FloorThickness = 1,
+	CorridorWidth = 12,
+	CorridorLength = 16,
+	-- Enemies must stand at least this far inside a room's walls.
+	SpawnMargin = 4,
+})
+
+local dungeons: { [string]: Dungeon } = {
+	GrayboxD = {
+		DisplayName = "Graybox Gate",
+		Rank = "D",
+		Rooms = {
+			{ Name = "Entry", Size = { X = 36, Z = 36 }, Enemies = {} },
+			{
+				Name = "Hall",
+				Size = { X = 48, Z = 56 },
+				Enemies = {
+					{ Type = "Grunt", X = -10, Z = -6 },
+					{ Type = "Grunt", X = 10, Z = -14 },
+				},
+			},
+		},
+	},
+}
+DungeonConfig.Dungeons = dungeons
+
+return table.freeze(DungeonConfig)

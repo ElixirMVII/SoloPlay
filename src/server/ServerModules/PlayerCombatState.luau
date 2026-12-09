@@ -18,6 +18,7 @@
 	  - context (GDD §14.5, M7): the player's "ContextId" attribute, set only by the server.
 	    Players act only on enemies in the same context. Phase 1 puts everyone in "TestArena";
 	    the M7 test moves a player to "OtherContext" with the server Command Bar.
+	    P3a-M1: DungeonService moves players into a run's context and back with setContext.
 ]]
 
 local PlayerCombatState = {}
@@ -74,6 +75,14 @@ end
 function PlayerCombatState.getContext(player: Player, default: string): string
 	local contextId = player:GetAttribute("ContextId")
 	return if type(contextId) == "string" and contextId ~= "" then contextId else default
+end
+
+-- Moves the player to another context. Only DungeonService (P3a-M1) and CombatService (on
+-- join) call this.
+function PlayerCombatState.setContext(player: Player, contextId: string)
+	if player:GetAttribute("ContextId") ~= contextId then
+		player:SetAttribute("ContextId", contextId)
+	end
 end
 
 function PlayerCombatState.forget(player: Player)

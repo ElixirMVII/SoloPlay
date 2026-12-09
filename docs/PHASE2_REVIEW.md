@@ -77,6 +77,10 @@ after HudController.
 
 ## 6. Proposed Phase 3a plan (to confirm after the Phase 2 results)
 
+> Update (GDD v0.6.0): the developer asked to keep building with the recommended options,
+> so Phase 3a has started with this plan. Status is in [TASKS.md](TASKS.md); decisions are in
+> GDD §5.2, §17.4 and §20.1.
+
 Phase 3a (GDD §17.1): D Rank Gate with a Power check, fixed-layout solo run, boss,
 exactly-once rewards, saved material drops. Proposed milestones, each with a Thai test
 checklist:

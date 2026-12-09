@@ -1,0 +1,263 @@
+--!strict
+-- Unit tests for src/shared/Dungeon/DungeonRules.luau and the real DungeonConfig / RankConfig.
+-- Run: lune run tests/DungeonRules.spec.luau
+
+local Harness = require("./Harness")
+local DungeonRules = require("../src/shared/Dungeon/DungeonRules")
+local DungeonConfig = require("../src/shared/Config/DungeonConfig")
+local RankConfig = require("../src/shared/Config/RankConfig")
+
+local test, equal = Harness.test, Harness.equal
+
+-- Enemy types DungeonService can spawn (EnemyService:SpawnEnemy).
+local SPAWNABLE = { Grunt = true }
+
+local function goodFacts(): DungeonRules.EntryFacts
+	return {
+		Loaded = true,
+		InRun = false,
+		Alive = true,
+		Distance = 5,
+		MaxDistance = 16,
+		CoolingDown = false,
+		Power = 120,
+		FreeSlot = true,
+	}
+end
+
+print("DungeonRules")
+
+test("a ready player may enter", function()
+	local ok, reason = DungeonRules.checkEntry(goodFacts(), 100)
+	equal(ok, true, "ok")
+	equal(reason, nil, "reason")
+end)
+
+test("Power exactly at the minimum is enough", function()
+	local facts = goodFacts()
+	facts.Power = 100
+	equal(DungeonRules.checkEntry(facts, 100), true)
+end)
+
+test("each problem gives its reason", function()
+	type Case = { Reason: string, Change: (facts: DungeonRules.EntryFacts) -> () }
+	local nan = 0 / 0
+	local cases: { Case } = {
+		{
+			Reason = "NotLoaded",
+			Change = function(f)
+				f.Loaded = false
+			end,
+		},
+		{
+			Reason = "NotLoaded",
+			Change = function(f)
+				f.Power = nil
+			end,
+		},
+		{
+			Reason = "InRun",
+			Change = function(f)
+				f.InRun = true
+			end,
+		},
+		{
+			Reason = "Dead",
+			Change = function(f)
+				f.Alive = false
+			end,
+		},
+		{
+			Reason = "TooFar",
+			Change = function(f)
+				f.Distance = 30
+			end,
+		},
+		{
+			Reason = "TooFar",
+			Change = function(f)
+				f.Distance = nan
+			end,
+		},
+		{
+			Reason = "TooFar",
+			Change = function(f)
+				f.Distance = math.huge
+			end,
+		},
+		{
+			Reason = "Cooldown",
+			Change = function(f)
+				f.CoolingDown = true
+			end,
+		},
+		{
+			Reason = "LowPower",
+			Change = function(f)
+				f.Power = 99
+			end,
+		},
+		{
+			Reason = "LowPower",
+			Change = function(f)
+				f.Power = nan
+			end,
+		},
+		{
+			Reason = "Full",
+			Change = function(f)
+				f.FreeSlot = false
+			end,
+		},
+	}
+	for _, case in cases do
+		local facts = goodFacts()
+		case.Change(facts)
+		local ok, reason = DungeonRules.checkEntry(facts, 100)
+		equal(ok, false, case.Reason .. " ok")
+		equal(reason, case.Reason, "reason")
+	end
+end)
+
+test("the first problem wins: loading before being in a run before low Power", function()
+	local facts = goodFacts()
+	facts.Loaded = false
+	facts.InRun = true
+	facts.Power = 1
+	local _, reason = DungeonRules.checkEntry(facts, 100)
+	equal(reason, "NotLoaded")
+	facts.Loaded = true
+	_, reason = DungeonRules.checkEntry(facts, 100)
+	equal(reason, "InRun")
+	facts.InRun = false
+	_, reason = DungeonRules.checkEntry(facts, 100)
+	equal(reason, "LowPower")
+end)
+
+test("a run starts, becomes active and ends", function()
+	equal(DungeonRules.nextState("Starting", "Ready"), "Active", "ready")
+	equal(DungeonRules.nextState("Active", "Cleared"), "Cleared", "cleared")
+	equal(DungeonRules.nextState("Cleared", "Left"), "Ended", "left after clearing")
+	for _, outcome in { "Failed", "Left", "TimedOut", "Disconnected", "Cancelled" } do
+		equal(DungeonRules.nextState("Starting", outcome :: any), "Ended", "starting " .. outcome)
+		equal(DungeonRules.nextState("Active", outcome :: any), "Ended", "active " .. outcome)
+		equal(DungeonRules.nextState("Cleared", outcome :: any), "Ended", "cleared " .. outcome)
+	end
+end)
+
+test("outcomes that do not apply are ignored", function()
+	equal(DungeonRules.nextState("Active", "Ready"), nil, "ready twice")
+	equal(DungeonRules.nextState("Starting", "Cleared"), nil, "cleared before entering")
+	equal(DungeonRules.nextState("Cleared", "Cleared"), nil, "cleared twice")
+	equal(DungeonRules.nextState("Cleared", "Ready"), nil, "ready after clearing")
+	for _, outcome in { "Ready", "Cleared", "Failed", "Left", "TimedOut", "Disconnected", "Cancelled" } do
+		equal(DungeonRules.nextState("Ended", outcome :: any), nil, "after end " .. outcome)
+	end
+end)
+
+test("a run ends exactly once when several endings arrive together", function()
+	local state: DungeonRules.SessionState = "Active"
+	local endings = 0
+	for _, outcome in { "Failed", "Disconnected", "Left", "TimedOut", "Failed" } do
+		local nextState = DungeonRules.nextState(state, outcome :: any)
+		if nextState then
+			state = nextState
+			if DungeonRules.isEnded(state) then
+				endings += 1
+			end
+		end
+	end
+	equal(endings, 1, "endings")
+	equal(DungeonRules.isEnded(state), true, "ended")
+end)
+
+test("free area numbers", function()
+	equal(DungeonRules.freeSlot({}, 3), 1, "empty")
+	equal(DungeonRules.freeSlot({ [1] = true, [2] = true }, 3), 3, "next")
+	equal(DungeonRules.freeSlot({ [1] = true, [3] = true }, 3), 2, "gap")
+	equal(DungeonRules.freeSlot({ [1] = true, [2] = true, [3] = true }, 3), nil, "full")
+	equal(DungeonRules.freeSlot({}, 0), nil, "no areas")
+	equal(DungeonRules.slotOffset(1, 800), 0, "first")
+	equal(DungeonRules.slotOffset(3, 800), 1600, "third")
+end)
+
+test("rooms follow each other with a corridor between them", function()
+	local centres = DungeonRules.roomCentres({ { X = 30, Z = 36 }, { X = 40, Z = 56 }, { X = 20, Z = 20 } }, 16)
+	equal(#centres, 3, "count")
+	equal(centres[1], 0, "first")
+	equal(centres[2], -(18 + 16 + 28), "second")
+	equal(centres[3], centres[2] - (28 + 16 + 10), "third")
+	equal(#DungeonRules.roomCentres({}, 16), 0, "no rooms")
+end)
+
+test("inside a room", function()
+	local size = { X = 20, Z = 30 }
+	equal(DungeonRules.isInsideRoom(size, 0, 0, 4), true, "centre")
+	equal(DungeonRules.isInsideRoom(size, 6, -11, 4), true, "corner inside the margin")
+	equal(DungeonRules.isInsideRoom(size, 7, 0, 4), false, "too close to a side wall")
+	equal(DungeonRules.isInsideRoom(size, 0, 12, 4), false, "too close to the back wall")
+end)
+
+test("timer text", function()
+	equal(DungeonRules.timeLeft(100, 40), 60, "left")
+	equal(DungeonRules.timeLeft(100, 140), 0, "never below 0")
+	equal(DungeonRules.formatClock(0), "0:00", "zero")
+	equal(DungeonRules.formatClock(59.2), "1:00", "rounds up")
+	equal(DungeonRules.formatClock(61), "1:01", "minute")
+	equal(DungeonRules.formatClock(900), "15:00", "fifteen")
+	equal(DungeonRules.formatClock(-5), "0:00", "negative")
+end)
+
+print("DungeonConfig")
+
+test("every dungeon has a known rank, rooms and spawnable enemies", function()
+	local count = 0
+	for id, dungeon in DungeonConfig.Dungeons do
+		count += 1
+		equal(RankConfig.Gates[dungeon.Rank] ~= nil, true, id .. " rank")
+		equal(#dungeon.Rooms >= 1, true, id .. " rooms")
+		equal(#dungeon.Rooms[1].Enemies, 0, id .. " the first room (exit portal) is safe")
+		for _, room in dungeon.Rooms do
+			for _, placement in room.Enemies do
+				equal(SPAWNABLE[placement.Type] == true, true, `{id} {room.Name} {placement.Type}`)
+			end
+		end
+	end
+	equal(count >= 1, true, "at least one dungeon")
+end)
+
+test("every enemy stands inside its room", function()
+	local margin = DungeonConfig.Build.SpawnMargin
+	for id, dungeon in DungeonConfig.Dungeons do
+		for _, room in dungeon.Rooms do
+			for index, placement in room.Enemies do
+				local inside = DungeonRules.isInsideRoom(room.Size, placement.X, placement.Z, margin)
+				equal(inside, true, `{id} {room.Name} enemy {index}`)
+			end
+		end
+	end
+end)
+
+test("rooms fit doorways, corridors fit walls, areas do not touch", function()
+	local build = DungeonConfig.Build
+	equal(build.CorridorLength > 2 * build.WallThickness, true, "corridor longer than two walls")
+	for id, dungeon in DungeonConfig.Dungeons do
+		for _, room in dungeon.Rooms do
+			equal(room.Size.X > build.CorridorWidth + 2 * build.SpawnMargin, true, `{id} {room.Name} width`)
+			equal(room.Size.Z > 2 * build.SpawnMargin, true, `{id} {room.Name} depth`)
+			local outside = room.Size.X + 2 * build.WallThickness
+			equal(outside < DungeonConfig.Session.SlotSpacing, true, `{id} {room.Name} fits its area`)
+		end
+	end
+end)
+
+test("session numbers are sensible", function()
+	local session = DungeonConfig.Session
+	equal(session.MaxSessions >= 1, true, "areas")
+	equal(session.MaxRunSeconds >= 5 * 60, true, "time limit above the D target")
+	equal(session.EnterCooldownSeconds > 0, true, "cooldown")
+	-- The first area must be off the 2048-stud baseplate (-1024..1024).
+	equal(math.abs(session.AreaOrigin.X) > 1024 + 100, true, "away from the baseplate")
+end)
+
+Harness.finish("DungeonRules")

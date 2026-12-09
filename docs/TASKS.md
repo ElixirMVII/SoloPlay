@@ -33,6 +33,43 @@ Test Phase 2 only after Phase 1 passes.
 | P2-M5 | Server-side Power | 🧪 | Test with [tests/P2-M5.md](tests/P2-M5.md) after P2-M4 |
 | P2-M6 | Phase 2 review | 🔨 | Draft in [PHASE2_REVIEW.md](PHASE2_REVIEW.md); data tests in [tests/P2-M6.md](tests/P2-M6.md) (published VOIDRA Dev) |
 
+## Phase 3a — Graybox dungeon loop (solo)
+
+Started while Phases 1–2 wait for Studio tests: the developer asked to keep building and to
+pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 passes.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P3a-M1 | Gate and dungeon session | 🧪 | Test with [tests/P3a-M1.md](tests/P3a-M1.md) after P2-M5 |
+| P3a-M2 | Fixed graybox layout (rooms, doors) | ⏳ | |
+| P3a-M3 | D Rank boss, run cleared / failed | ⏳ | |
+| P3a-M4 | Rewards exactly once, saved materials | ⏳ | |
+| P3a-M5 | Phase 3a review | ⏳ | |
+
+## P3a-M1 checklist
+
+- [x] Decisions (GDD §5.2, §20.1): same-server runs; graybox areas built in code, one per run;
+      Gate and exit are server-checked ProximityPrompts (F / D-pad left), so solo needs no
+      `DungeonRequest`; D target 3–5 min with a 15 min limit; full HP and mana on entry
+- [x] `RankConfig` (D 100, C 250), `DungeonConfig` (Gate prompts, run limits, first layout),
+      pure `Shared.Dungeon.DungeonRules` (entry checks, run states, layout maths, timer)
+- [x] `DungeonBuilder`: Gate portal at `TestArena.Gates` markers; run area with rooms,
+      corridors and an exit portal
+- [x] `DungeonService`: entry checks (rate limit, loaded, not in a run, alive, distance,
+      cooldown, Power, free area), run context, streaming before the move, exactly-once end
+      (Left, Failed, Disconnected, TimedOut, Cancelled), cleanup of area and enemies
+- [x] `EnemyService`: `SpawnEnemy` (no respawn), `DespawnContext`, `CountAlive`; defeated
+      dungeon enemies are removed after 2 s
+- [x] Client: `DungeonController` + `Hud/DungeonHud` (Gate card with required and own Power,
+      run banner with enemies left and time); `HudController:ShowMessage`
+- [x] Lune tests: DungeonRules and the real DungeonConfig / RankConfig (166 tests pass)
+- [x] Test checklist in Thai ([tests/P3a-M1.md](tests/P3a-M1.md))
+- [ ] Developer: Tests 1–8 in tests/P3a-M1.md (Test 9 optional)
+
+Known limits:
+- No boss, doors or rewards yet (P3a-M2 to M4); a run is left through the exit portal.
+- Solo only: one player per run (parties are Phase 3b).
+
 ## P2-M5 checklist
 
 - [x] Decision: Power = 100 + 20 × (level − 1) + 5 × spent points + 5 × Attack + 5 × Defense

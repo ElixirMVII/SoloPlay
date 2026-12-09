@@ -18,6 +18,10 @@ EnemyConfig.AIUpdateRate = 10
 -- Studio only: show each enemy's AI state (Idle, Chase, ...) under its name, for testing.
 EnemyConfig.ShowAIStateInStudio = true
 
+-- A dungeon enemy (it never respawns, P3a-M1) stays visible as defeated this long, then it
+-- is removed.
+EnemyConfig.DefeatedDespawnSeconds = 2
+
 EnemyConfig.TrainingDummy = table.freeze({
 	DisplayName = "Training Dummy",
 	MaxHealth = 300,
