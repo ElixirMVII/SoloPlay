@@ -19,11 +19,15 @@
 	    Players act only on enemies in the same context. Phase 1 puts everyone in "TestArena";
 	    the M7 test moves a player to "OtherContext" with the server Command Bar.
 	    P3a-M1: DungeonService moves players into a run's context and back with setContext.
+	  - downed (P3b-M3): set only by ReviveService. A downed player cannot act
+	    (CombatService refuses) and enemies ignore them (EnemyService). Mirrored in the
+	    player's "Downed" attribute so every client can show it.
 ]]
 
 local PlayerCombatState = {}
 
 local invulnerableUntil: { [Player]: number } = {}
+local downed: { [Player]: boolean } = {}
 
 function PlayerCombatState.setInvulnerableUntil(player: Player, time: number)
 	invulnerableUntil[player] = time
@@ -85,8 +89,22 @@ function PlayerCombatState.setContext(player: Player, contextId: string)
 	end
 end
 
+function PlayerCombatState.isDowned(player: Player): boolean
+	return downed[player] == true
+end
+
+-- Only ReviveService calls this (P3b-M3).
+function PlayerCombatState.setDowned(player: Player, isDowned: boolean)
+	downed[player] = if isDowned then true else nil
+	local value = if isDowned then true else nil
+	if player:GetAttribute("Downed") ~= value then
+		player:SetAttribute("Downed", value)
+	end
+end
+
 function PlayerCombatState.forget(player: Player)
 	invulnerableUntil[player] = nil
+	downed[player] = nil
 end
 
 return PlayerCombatState

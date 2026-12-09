@@ -59,6 +59,10 @@ local NOTICES: { [string]: string } = {
 	DoorOpened = "The door is open",
 	RunCleared = "Dungeon cleared! Leave through the portal",
 	BossAwake = "The boss awakens! The way back is sealed",
+	-- Revive (P3b-M3).
+	ReviveBusy = "Someone is already reviving them",
+	ReviveTooFar = "Move closer to revive",
+	ClearedRevived = "Dungeon cleared: you are back up",
 }
 
 -- How a run ended.
@@ -82,10 +86,14 @@ local LEFT_BEHIND: { [string]: string } = {
 	Cooldown = "you entered a moment ago",
 }
 
--- Party events in a run (P3b-M2). {Name} is the teammate's display name.
+-- Party events in a run (P3b-M2, P3b-M3). {Name} is the teammate's display name.
 local MEMBER_NOTICES: { [string]: string } = {
 	MemberDefeated = "{Name} was defeated",
 	MemberLeft = "{Name} left the dungeon",
+	MemberDown = "{Name} is down! Hold F near them to revive",
+	Revived = "{Name} revived you",
+	YouRevived = "You revived {Name}",
+	MemberRevived = "{Name} is back up",
 }
 
 type RunView = {
@@ -284,6 +292,8 @@ local function onStateSync(kind: unknown, payload: unknown)
 		local required = if type(data.Required) == "number" then data.Required else 0
 		if reason == "LowPower" then
 			HudController:ShowMessage(`Not enough Power: {power} / {required}`, NOTICE_SECONDS)
+		elseif reason == "ReviveLowMana" then
+			HudController:ShowMessage(`Not enough mana to revive: {power} / {required}`, NOTICE_SECONDS)
 		elseif reason == "LeftBehind" then
 			local detail = data.Detail
 			local why = if detail == "LowPower"

@@ -11,8 +11,8 @@ milestone นี้มีแค่ระบบปาร์ตี้ ยังไ
    - Output ของแต่ละหน้าต่างแยกกัน บรรทัด `[VOIDRA][Party]` อยู่ในหน้าต่าง **Server**
    - ใน Studio ผู้เล่นทดสอบมี UserId ติดลบ: Player1 = `-1`, Player2 = `-2`, Player3 = `-3`
 4. Output ของหน้าต่าง Server ตอนเริ่ม:
-   - [ ] มี `Init 7/9 PartyService` และ `Ready: 9 module(s)`
-   - [ ] หน้าต่าง Player มี `Init 11/11 PartyController` และ `Ready: 11 module(s)`
+   - [ ] มี `Init 7/... PartyService` ในรายการ (จำนวนล่าสุดดู SETUP.md ส่วนที่ 3)
+   - [ ] หน้าต่าง Player มี `Init 11/... PartyController` ในรายการ
    - [ ] ไม่มี error สีแดง
 
 **คำสั่งช่วยดู** (Command Bar โหมด **Server**): ใครอยู่ปาร์ตี้ไหน

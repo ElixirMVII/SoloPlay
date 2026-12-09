@@ -60,6 +60,12 @@
 	    nobody is shut out of the fight.
 	  - Rewards are unchanged: every player still in the run when it is cleared gets their own
 	    reward once (RewardService, one grant per profile).
+
+	P3b-M3 (downed and revive, ReviveService):
+	  - DungeonService.PlayerLeftRun fires (player, sessionId, outcome) for every player who
+	    leaves a run, also when the run ends. GetRunPlayers(sessionId) and FailRun(sessionId)
+	    let ReviveService fail a run whose players are all down.
+	  - A downed player cannot use an exit portal ("Downed").
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -125,12 +131,18 @@ local nextSessionNumber = 0
 local promptLimiter = RateLimiter.new(3, 1)
 -- (sessionId, runId, dungeonId, players) when a run is cleared (P3a-M4).
 local runCleared: Signal.Signal<string, string, string, { Player }> = Signal.new()
+-- (player, sessionId, outcome) when a player leaves a run or the run ends (P3b-M3).
+local playerLeftRun: Signal.Signal<Player, string, string> = Signal.new()
 local lastLogAt: { [string]: number } = {}
 
 local DungeonService = {}
 
 -- Fires once when a run is cleared: (sessionId, runId, dungeonId, players still in the run).
 DungeonService.RunCleared = runCleared
+
+-- Fires for every player who leaves a run, also when the whole run ends:
+-- (player, sessionId, outcome). Fired after the run's own cleanup.
+DungeonService.PlayerLeftRun = playerLeftRun
 
 -- Refusals are logged at most once per second per player and reason.
 local function logRefusal(player: Player, reason: string, detail: string?)
@@ -276,6 +288,9 @@ local function endRun(session: Session, outcome: DungeonRules.Outcome)
 	else
 		removeArea(session)
 	end
+	for _, player in table.clone(session.Players) do
+		playerLeftRun:Fire(player, session.Id, outcome)
+	end
 end
 
 local function unwatch(session: Session, player: Player)
@@ -326,6 +341,7 @@ local function leaveRun(session: Session, player: Player, outcome: DungeonRules.
 		notice(other, reason, { Name = player.DisplayName })
 	end
 	sendRun(session)
+	playerLeftRun:Fire(player, session.Id, outcome)
 end
 
 local function watchCharacter(session: Session, player: Player, humanoid: Humanoid)
@@ -400,6 +416,10 @@ local function onExitTriggered(session: Session, player: Player, panel: BasePart
 	end
 	if not (distanceTo(player, panel) <= maxPromptDistance()) then
 		logRefusal(player, "TooFar")
+		return
+	end
+	if PlayerCombatState.isDowned(player) then
+		logRefusal(player, "Downed")
 		return
 	end
 	leaveRun(session, player, "Left")
@@ -775,6 +795,26 @@ function DungeonService:GetRun(player: Player): RunInfo?
 		return nil
 	end
 	return { Id = session.Id, RunId = session.RunId, DungeonId = session.Gate.DungeonId, State = session.State }
+end
+
+-- The players still in run `sessionId` (a copy), or an empty list if it has ended.
+function DungeonService:GetRunPlayers(sessionId: string): { Player }
+	local session = sessions[sessionId]
+	if not session or DungeonRules.isEnded(session.State) then
+		return {}
+	end
+	return table.clone(session.Players)
+end
+
+-- Ends run `sessionId` as failed (P3b-M3: every player in it is down). Returns false if it
+-- has already ended.
+function DungeonService:FailRun(sessionId: string): boolean
+	local session = sessions[sessionId]
+	if not session or DungeonRules.isEnded(session.State) then
+		return false
+	end
+	endRun(session, "Failed")
+	return true
 end
 
 return DungeonService

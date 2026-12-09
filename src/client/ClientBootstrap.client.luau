@@ -37,4 +37,5 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"InventoryController", -- bag screen; uses InputController
 	"DungeonController", -- Gate card and dungeon run banner; uses HudController
 	"PartyController", -- party screen and teammate list; uses InputController and HudController
+	"ReviveController", -- downed panel and revive prompts (Phase 3b)
 })

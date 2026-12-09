@@ -317,6 +317,11 @@ local function onCombatAction(player: Player, ...: unknown)
 		reject(player, reason or "NoCharacter")
 		return
 	end
+	-- A downed player cannot act (P3b-M3).
+	if PlayerCombatState.isDowned(player) then
+		reject(player, "Downed")
+		return
+	end
 
 	-- 6. The action itself.
 	if actionName == "BasicAttack" then

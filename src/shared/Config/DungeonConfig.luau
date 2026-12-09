@@ -73,6 +73,22 @@ DungeonConfig.Session = table.freeze({
 	StreamTimeoutSeconds = 5,
 })
 
+-- Downed and revive in a party run (GDD §9.1, P3b-M3).
+DungeonConfig.Revive = table.freeze({
+	-- A downed player is out of the run after this long unless a teammate revives them.
+	BleedOutSeconds = 20,
+	-- The teammate holds the revive prompt this long, this close.
+	HoldSeconds = 3,
+	Distance = 6,
+	-- The server allows this much more distance, and a hold this much shorter (lag).
+	DistanceSlack = 3,
+	HoldSlackSeconds = 0.3,
+	-- The reviver pays this share of their max mana, only when the revive succeeds.
+	ManaCostFraction = 0.3,
+	-- The revived player gets this share of their max HP back.
+	HealthFraction = 0.3,
+})
+
 -- Graybox building sizes (studs).
 DungeonConfig.Build = table.freeze({
 	WallHeight = 16,

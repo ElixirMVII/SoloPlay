@@ -56,9 +56,26 @@ Test Phase 3b only after Phase 3a passes. Studio tests need Test → Clients and
 |---|---|---|---|
 | P3b-M1 | Parties: invite, accept, leave, kick, party UI | 🧪 | Test with [tests/P3b-M1.md](tests/P3b-M1.md) after P3a-M5 |
 | P3b-M2 | Party runs: the leader takes the party into one run | 🧪 | Test with [tests/P3b-M2.md](tests/P3b-M2.md) after P3b-M1 |
-| P3b-M3 | Downed and revive | ⏳ | |
+| P3b-M3 | Downed and revive | 🧪 | Test with [tests/P3b-M3.md](tests/P3b-M3.md) after P3b-M2 |
 | P3b-M4 | Enemy scaling by party size, disconnects | ⏳ | Leaving one player out of a run was built early, in P3b-M2 |
 | P3b-M5 | Phase 3b review | ⏳ | |
+
+## P3b-M3 checklist
+
+- [x] `DungeonConfig.Revive` (20 s bleed-out, 3 s hold, 6 studs, 30% mana, 30% HP back)
+- [x] `ReviveRules` (pure): who can be downed, revive start and finish checks, mana cost,
+      everyone down (9 unit tests)
+- [x] A lethal enemy hit in an active run with 2+ players downs the player at 1 HP
+      (`EnemyService:SetLethalHitHandler`); alone, HP 0 still fails the run
+- [x] Downed: cannot move or act (CombatService refuses), enemies ignore them, no exit portal
+- [x] Revive prompt on the downed character; the server measures the hold and checks at
+      start and end; mana paid only on success
+- [x] Bleed-out takes the player out of the run; everyone down fails the run
+- [x] A cleared run stands everyone back up
+- [x] Client: downed panel with timer, revive prompt shows the mana cost, "Downed" in the
+      teammate list
+- [x] Test checklist in Thai ([tests/P3b-M3.md](tests/P3b-M3.md))
+- [ ] Developer: Studio test with 2–3 players
 
 ## P3b-M2 checklist
 

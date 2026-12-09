@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.7.1
+**Document version:** 0.7.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -658,6 +658,20 @@ four rooms in a straight line joined by short corridors:
 | Player with bot companions reaches 0 HP | Downed; a bot may revive (same rules) |
 | Run failed | No dungeon completion rewards; players return to the gate area and can retry |
 
+**P3b-M3 implementation (v0.7.2):** `ReviveService` with
+`Shared/Dungeon/ReviveRules` and `DungeonConfig.Revive` (bleed-out 20 s,
+hold 3 s within 6 studs, 30% of the reviver's max mana, 30% of max HP
+back). Roblox cannot bring back a Humanoid that has died, so an enemy hit
+that would bring a player to 0 HP in an active run with two or more
+players downs them at 1 HP instead (`EnemyService:SetLethalHitHandler`).
+A downed player cannot move or act and enemies ignore them. The revive is
+a ProximityPrompt on the downed character; the server measures the hold
+itself and checks it when it starts and when it completes, and takes the
+mana only on success. Bleed-out takes the player out of the run like a
+defeat. When everyone still in a run is down, the run fails. A cleared run
+stands every downed player back up. Other ways to reach 0 HP (resetting,
+falling out) still defeat the player.
+
 All timers and values are in `DungeonConfig`. Downed/revive state is
 server-owned. Build order: Phase 3a solo run (HP 0 = run failed),
 Phase 3b downed/revive for parties, Phase 3c bot revive. Revive
@@ -913,6 +927,7 @@ ReplicatedStorage
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty)
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
+│  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -956,7 +971,7 @@ ServerScriptService
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
    ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
-   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services
+   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
    ├─ ProfileSession                     [P2] load / save one profile with retries (pure, store passed in)
@@ -984,7 +999,8 @@ StarterPlayer
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip
 │  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
-│  │  └─ PartyController                 [P3b] party screen, teammate list, party messages
+│  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
+│  │  └─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
 │  └─ Hud/
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
@@ -1640,6 +1656,13 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.7.2
+- P3b-M3: downed and revive (§9.1): `ReviveService`, `Dungeon/ReviveRules`,
+  `DungeonConfig.Revive`, client `ReviveController` (§14.2). A lethal enemy
+  hit in a party run downs the player at 1 HP; a teammate's 3 s held
+  revive costs 30% of their max mana, checked at start and end; bleed-out
+  after 20 s; everyone down fails the run.
 
 ### v0.7.1
 - P3b-M2: party runs (§12). The party leader opens the Gate for every

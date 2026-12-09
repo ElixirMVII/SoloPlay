@@ -239,7 +239,10 @@ local function refreshList()
 					Health = if humanoid then humanoid.Health else nil,
 					MaxHealth = if humanoid then humanoid.MaxHealth else nil,
 					IsLeader = member.UserId == current.LeaderUserId,
-					Status = if humanoid then nil else "Far away",
+					Status = if player and player:GetAttribute("Downed") == true
+						then "Downed"
+						elseif humanoid then nil
+						else "Far away",
 				})
 			end
 		end

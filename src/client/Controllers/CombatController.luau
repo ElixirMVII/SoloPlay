@@ -76,7 +76,11 @@ CombatController.Rejected = rejected
 CombatController.Blocked = blocked
 CombatController.Evaded = evaded
 
+-- Nil while downed too (P3b-M3): a downed player cannot act. The server checks again.
 local function getRoot(): BasePart?
+	if localPlayer:GetAttribute("Downed") == true then
+		return nil
+	end
 	local character = localPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then

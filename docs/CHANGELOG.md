@@ -5,6 +5,22 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3b-M3 Downed and revive
+- In a party run, a hit that would defeat a player downs them instead: they keep 1 HP, cannot
+  move or attack, and enemies ignore them. A panel shows the time left (20 seconds).
+- A teammate revives them by holding F (gamepad D-pad left) for 3 seconds within 6 studs. It
+  costs 30% of the teammate's max mana, checked when the hold starts and again when it ends,
+  and paid only if the revive succeeds. The revived player gets 30% of their max HP back.
+- A downed player who is not revived in time is defeated and leaves the run. When everyone
+  still in the run is down, the run fails. Clearing the run stands everyone back up.
+- Solo runs are unchanged: HP 0 fails the run.
+- The revive prompt shows its mana cost; teammates who are down show "Downed" in the
+  teammate list.
+- `ReviveService`, `ReviveRules`, `DungeonConfig.Revive`, `ReviveController`,
+  `DungeonService.PlayerLeftRun`, `DungeonService:GetRunPlayers` and `DungeonService:FailRun`.
+- 9 new unit tests (235 in total).
+- `docs/tests/P3b-M3.md`: test checklist (Thai).
+
 ### Added: P3b-M2 Party runs
 - The party leader opens the Gate for the whole party: every member within 40 studs of the
   Gate who passes the same checks (alive, loaded, Power, not in another run) enters the same

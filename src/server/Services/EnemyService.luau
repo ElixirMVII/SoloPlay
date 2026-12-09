@@ -90,6 +90,9 @@ local aiTimer = 0
 
 local enemyDefeated: Signal.Signal<Combatant, { Player }> = Signal.new()
 local enemyEngaged: Signal.Signal<Combatant, Player?> = Signal.new()
+-- P3b-M3: asked before a hit that would bring a player to 0 HP. Returns true if it handled
+-- the hit (ReviveService downs the player); the hit then does no damage.
+local lethalHitHandler: ((Player, Humanoid) -> boolean)? = nil
 
 local EnemyService = {}
 
@@ -105,9 +108,10 @@ local function playerContext(player: Player): string
 	return PlayerCombatState.getContext(player, CombatConfig.DefaultContextId)
 end
 
--- The player's character root, if they are still in the game and alive.
+-- The player's character root, if they are still in the game, alive and not downed
+-- (P3b-M3: enemies ignore downed players).
 local function livingRoot(player: Player?): BasePart?
-	if not player or player.Parent ~= Players then
+	if not player or player.Parent ~= Players or PlayerCombatState.isDowned(player) then
 		return nil
 	end
 	local character = player.Character
@@ -442,7 +446,12 @@ local function playersInBox(enemy: Enemy, cframe: CFrame, size: Vector3): { [Pla
 	for _, part in workspace:GetPartBoundsInBox(cframe, size, params) do
 		local character = part:FindFirstAncestorOfClass("Model")
 		local player = character and Players:GetPlayerFromCharacter(character)
-		if player and not found[player] and playerContext(player) == enemy.record.ContextId then
+		if
+			player
+			and not found[player]
+			and playerContext(player) == enemy.record.ContextId
+			and not PlayerCombatState.isDowned(player)
+		then
 			local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid.Health > 0 then
 				found[player] = humanoid
@@ -526,7 +535,12 @@ local function performAttack(enemy: Enemy)
 			combatFeedback:FireClient(player, "Evaded", { EnemyId = enemy.record.Id })
 		else
 			local defense = PlayerCombatState.getAttributePoints(player, "Defense")
-			humanoid:TakeDamage(InventoryRules.damageTaken(damage, defense))
+			local amount = InventoryRules.damageTaken(damage, defense)
+			-- P3b-M3: in a party run a hit that would defeat the player downs them instead.
+			local handler = lethalHitHandler
+			if not (amount >= humanoid.Health and handler and handler(player, humanoid)) then
+				humanoid:TakeDamage(amount)
+			end
 		end
 	end
 
@@ -707,6 +721,11 @@ function EnemyService:Start()
 	end
 
 	RunService.Heartbeat:Connect(updateAI)
+end
+
+-- P3b-M3: ReviveService sets the function asked before a hit would defeat a player.
+function EnemyService:SetLethalHitHandler(handler: (Player, Humanoid) -> boolean)
+	lethalHitHandler = handler
 end
 
 -- Lowers a combatant's health. Returns the damage actually dealt (0 if it was already
