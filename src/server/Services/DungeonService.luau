@@ -73,6 +73,17 @@
 	    leaves a run, also when the run ends. GetRunPlayers(sessionId) and FailRun(sessionId)
 	    let ReviveService fail a run whose players are all down.
 	  - A downed player cannot use an exit portal ("Downed").
+
+	P3c-M1 (bot companions, BotService):
+	  - The Gate's second prompt ("Bots", a tap) cycles the player's choice 0, 1, 2, 0 ...
+	    (DungeonRules.nextBotChoice). The server keeps the choice; it shows it to the player
+	    as their BotChoice attribute and a "BotChoice" notice. A player in a party is refused
+	    ("BotsSoloOnly").
+	  - Bots come only into a one-player run of a player with no party
+	    (DungeonRules.botsForRun); GetRun(player).Bots says how many. They do not change the
+	    Power check or the enemies' strength yet (scaling with bots comes in P3c-M3).
+	  - DungeonService.PlayerEnteredRun fires (player, sessionId) once the player is inside;
+	    BotService then brings the bots in next to them, and removes them on PlayerLeftRun.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -83,6 +94,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
+local BotConfig = require(ReplicatedStorage.Shared.Config.BotConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
@@ -118,6 +130,7 @@ type Session = {
 	EnemyRoom: { [CombatantRegistry.Combatant]: number }, -- which room each enemy belongs to
 	Boss: CombatantRegistry.Combatant?, -- the last room's boss (P3a-M3)
 	ArenaSealed: boolean, -- the boss has noticed a player and its arena is sealed
+	Bots: number, -- bot companions that come along (P3c-M1; only in a one-player run)
 }
 
 local GATE_WAIT_SECONDS = 10
@@ -136,10 +149,16 @@ local enterAllowedAt: { [Player]: number } = {}
 local nextSessionNumber = 0
 -- Prompts are held, not spammed: a few per second is plenty.
 local promptLimiter = RateLimiter.new(3, 1)
+-- The Bots prompt is a tap; its own limit, so choosing does not use up the Enter presses.
+local botsLimiter = RateLimiter.new(4, 1)
+-- Each player's bot choice (P3c-M1). Kept between runs; forgotten when they leave the game.
+local botChoice: { [Player]: number } = {}
 -- (sessionId, runId, dungeonId, players) when a run is cleared (P3a-M4).
 local runCleared: Signal.Signal<string, string, string, { Player }> = Signal.new()
 -- (player, sessionId, outcome) when a player leaves a run or the run ends (P3b-M3).
 local playerLeftRun: Signal.Signal<Player, string, string> = Signal.new()
+-- (player, sessionId) once a player is inside a run (P3c-M1).
+local playerEnteredRun: Signal.Signal<Player, string> = Signal.new()
 local lastLogAt: { [string]: number } = {}
 
 local DungeonService = {}
@@ -150,6 +169,9 @@ DungeonService.RunCleared = runCleared
 -- Fires for every player who leaves a run, also when the whole run ends:
 -- (player, sessionId, outcome). Fired after the run's own cleanup.
 DungeonService.PlayerLeftRun = playerLeftRun
+
+-- Fires once a player has been moved into a run: (player, sessionId) (P3c-M1).
+DungeonService.PlayerEnteredRun = playerEnteredRun
 
 -- Refusals are logged at most once per second per player and reason.
 local function logRefusal(player: Player, reason: string, detail: string?)
@@ -408,6 +430,7 @@ local function moveIn(session: Session, player: Player)
 	end
 	sendRun(session)
 	print(`[VOIDRA][Dungeon] {player.Name} entered {session.Id}`)
+	playerEnteredRun:Fire(player, session.Id)
 end
 
 -- `panel` is the exit portal the prompt belongs to (the first room's, or the last room's
@@ -534,8 +557,9 @@ local function onEnemyDefeated(record: CombatantRegistry.Combatant)
 	sendRun(session)
 end
 
--- Opens a run for `group` (the player who opened the Gate first, then their party members).
-local function startRun(gate: GateEntry, group: { Player }, slot: number)
+-- Opens a run for `group` (the player who opened the Gate first, then their party members),
+-- with `bots` bot companions (P3c-M1; 0 unless the group is one player with no party).
+local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: number)
 	nextSessionNumber += 1
 	local id = "Dungeon" .. nextSessionNumber
 	local session: Session = {
@@ -553,6 +577,7 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number)
 		EnemyRoom = {},
 		Boss = nil,
 		ArenaSealed = false,
+		Bots = bots,
 	}
 	sessions[id] = session
 	usedSlots[slot] = session
@@ -586,6 +611,7 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number)
 		end)
 	)
 	-- Every enemy belongs to its room, and is stronger with more players (P3b-M4).
+	-- Bots do not count yet; they will once they fight (P3c-M3).
 	local healthScale, damageScale = DungeonRules.enemyScale(#group, 0, DungeonConfig.Scaling)
 	local strength: EnemyService.EnemyScale = { Health = healthScale, Damage = damageScale }
 	local counts = {}
@@ -628,8 +654,9 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number)
 	for _, player in group do
 		table.insert(names, player.Name)
 	end
+	local botText = if bots > 0 then `{bots} bot(s), ` else ""
 	print(
-		`[VOIDRA][Dungeon] {table.concat(names, ", ")} opened {id} ({gate.DungeonId}, area {slot}, `
+		`[VOIDRA][Dungeon] {table.concat(names, ", ")} opened {id} ({gate.DungeonId}, area {slot}, {botText}`
 			.. string.format("enemy HP x%.2f, damage x%.2f)", healthScale, damageScale)
 	)
 	for _, player in group do
@@ -715,7 +742,30 @@ local function onGateTriggered(gate: GateEntry, player: Player)
 	for _, member in group do
 		enterAllowedAt[member] = now + DungeonConfig.Session.EnterCooldownSeconds
 	end
-	startRun(gate, group, slot)
+	local bots = DungeonRules.botsForRun(botChoice[player] or 0, #group, party ~= nil, BotConfig.MaxBots)
+	startRun(gate, group, slot, bots)
+end
+
+-- The Gate's Bots prompt (P3c-M1): the next choice, 0, 1, 2, 0 ... Only near the Gate, and
+-- only for a player with no party. The choice is the server's; the client only shows it.
+local function onBotsTriggered(gate: GateEntry, player: Player)
+	if not botsLimiter:allow(player) then
+		logRefusal(player, "RateLimited")
+		return
+	end
+	if not (distanceTo(player, gate.Built.Panel) <= maxPromptDistance()) then
+		logRefusal(player, "TooFar")
+		return
+	end
+	if PartyService:GetParty(player) then
+		logRefusal(player, "BotsSoloOnly")
+		notice(player, "BotsSoloOnly")
+		return
+	end
+	local choice = DungeonRules.nextBotChoice(botChoice[player] or 0, BotConfig.MaxBots)
+	botChoice[player] = choice
+	player:SetAttribute("BotChoice", choice)
+	notice(player, "BotChoice", { Count = choice })
 end
 
 local function setUpGates()
@@ -743,6 +793,9 @@ local function setUpGates()
 			built.Prompt.Triggered:Connect(function(player: Player)
 				onGateTriggered(gate, player)
 			end)
+			built.BotsPrompt.Triggered:Connect(function(player: Player)
+				onBotsTriggered(gate, player)
+			end)
 			count += 1
 		else
 			warn(`[VOIDRA][Dungeon] Gate marker {marker.Name}: unknown DungeonId or rank`)
@@ -757,7 +810,9 @@ local function onPlayerRemoving(player: Player)
 		leaveRun(session, player, "Disconnected")
 	end
 	enterAllowedAt[player] = nil
+	botChoice[player] = nil
 	promptLimiter:forget(player)
+	botsLimiter:forget(player)
 	local prefix = `{player.UserId}:`
 	for key in lastLogAt do
 		if string.sub(key, 1, #prefix) == prefix then
@@ -798,6 +853,7 @@ export type RunInfo = {
 	RunId: string, -- GUID, unique across servers
 	DungeonId: string,
 	State: string,
+	Bots: number, -- bot companions in the run (P3c-M1)
 }
 
 -- The run the player is in, or nil. A copy: changing it changes nothing.
@@ -806,7 +862,13 @@ function DungeonService:GetRun(player: Player): RunInfo?
 	if not session then
 		return nil
 	end
-	return { Id = session.Id, RunId = session.RunId, DungeonId = session.Gate.DungeonId, State = session.State }
+	return {
+		Id = session.Id,
+		RunId = session.RunId,
+		DungeonId = session.Gate.DungeonId,
+		State = session.State,
+		Bots = session.Bots,
+	}
 end
 
 -- The players still in run `sessionId` (a copy), or an empty list if it has ended.

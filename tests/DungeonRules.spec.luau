@@ -6,6 +6,7 @@ local Harness = require("./Harness")
 local DungeonRules = require("../src/shared/Dungeon/DungeonRules")
 local DungeonConfig = require("../src/shared/Config/DungeonConfig")
 local RankConfig = require("../src/shared/Config/RankConfig")
+local BotConfig = require("../src/shared/Config/BotConfig")
 
 local test, equal = Harness.test, Harness.equal
 
@@ -430,6 +431,53 @@ test("session numbers are sensible", function()
 	equal(gate.PartyGatherDistance >= gate.PromptDistance, true, "party members may stand further back than the leader")
 	-- The first area must be off the 2048-stud baseplate (-1024..1024).
 	equal(math.abs(session.AreaOrigin.X) > 1024 + 100, true, "away from the baseplate")
+end)
+
+-- ===== Bot companions (P3c-M1) =====
+
+test("the Bots prompt cycles 0, 1, 2 and back to 0", function()
+	equal(DungeonRules.nextBotChoice(0, 2), 1, "0 -> 1")
+	equal(DungeonRules.nextBotChoice(1, 2), 2, "1 -> 2")
+	equal(DungeonRules.nextBotChoice(2, 2), 0, "2 -> 0")
+	equal(DungeonRules.nextBotChoice(0, 0), 0, "no bots allowed")
+	-- Strange stored values start over cleanly.
+	equal(DungeonRules.nextBotChoice(0 / 0, 2), 1, "NaN counts as 0")
+	equal(DungeonRules.nextBotChoice(1.5, 2), 1, "a fraction counts as 0")
+	equal(DungeonRules.nextBotChoice(9, 2), 0, "too many counts as the most, then wraps")
+end)
+
+test("bots come only into a one-player run of a player with no party", function()
+	equal(DungeonRules.botsForRun(2, 1, false, 2), 2, "solo")
+	equal(DungeonRules.botsForRun(1, 1, false, 2), 1, "one bot")
+	equal(DungeonRules.botsForRun(2, 1, true, 2), 0, "in a party, even if the others stayed behind")
+	equal(DungeonRules.botsForRun(2, 2, false, 2), 0, "two players")
+	equal(DungeonRules.botsForRun(5, 1, false, 2), 2, "never more than the most")
+	equal(DungeonRules.botsForRun(-1, 1, false, 2), 0, "never negative")
+	equal(DungeonRules.botsForRun(0 / 0, 1, false, 2), 0, "NaN")
+	equal(DungeonRules.botsForRun(1.5, 1, false, 2), 0, "fractions")
+end)
+
+test("bot settings are sensible", function()
+	equal(BotConfig.MaxBots, 2, "GDD §25: up to 2 bots")
+	equal(#BotConfig.Names >= BotConfig.MaxBots, true, "a name for every bot")
+	equal(#BotConfig.Colors >= BotConfig.MaxBots, true, "a colour for every bot")
+	for index, color in BotConfig.Colors do
+		equal(#color, 3, `colour {index} has red, green and blue`)
+		for _, value in color do
+			equal(value >= 0 and value <= 255, true, `colour {index} values are 0-255`)
+		end
+	end
+	local follow = BotConfig.Follow
+	equal(follow.StopDistance < follow.StartDistance, true, "stops closer than it starts (no flicker)")
+	equal(follow.StartDistance < follow.CatchUpDistance, true, "walks before it runs")
+	equal(follow.CatchUpDistance < follow.TeleportDistance, true, "runs before it is moved")
+	equal(follow.RunSpeed > follow.WalkSpeed, true, "running is faster")
+	equal(follow.WalkSpeed >= 16, true, "keeps up with a walking player (16)")
+	equal(follow.JumpAfterSeconds < follow.StuckSeconds, true, "jumps before it is moved")
+	equal(BotConfig.UpdateRate >= 5, true, "updates often enough")
+	-- A bot's spot must be closer than the distance at which it is moved.
+	local slot = math.sqrt(follow.SlotBack ^ 2 + follow.SlotSide ^ 2)
+	equal(slot + follow.StartDistance < follow.TeleportDistance, true, "spot well inside teleport range")
 end)
 
 Harness.finish("DungeonRules")

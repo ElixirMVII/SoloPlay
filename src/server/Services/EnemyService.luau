@@ -100,6 +100,8 @@ local enemyEngaged: Signal.Signal<Combatant, Player?> = Signal.new()
 -- P3b-M3: asked before a hit that would bring a player to 0 HP. Returns true if it handled
 -- the hit (ReviveService downs the player); the hit then does no damage.
 local lethalHitHandler: ((Player, Humanoid) -> boolean)? = nil
+-- Folders that enemies see and charge through (P3c-M1: bot companions, BotService).
+local seeThrough: { Instance } = {}
 
 local EnemyService = {}
 
@@ -144,14 +146,22 @@ local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
 
+-- What enemy rays ignore: characters, enemies and the see-through folders.
+local function rayIgnoreList(): { Instance }
+	local exclude = allCharacters()
+	table.insert(exclude, enemiesFolder)
+	for _, folder in seeThrough do
+		table.insert(exclude, folder)
+	end
+	return exclude
+end
+
 -- True if no wall is between the enemy's eyes and the player.
 local function canSee(enemyRoot: BasePart, playerRoot: BasePart): boolean
 	local origin = enemyRoot.Position + EYE_OFFSET
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude = allCharacters()
-	table.insert(exclude, enemiesFolder)
-	params.FilterDescendantsInstances = exclude
+	params.FilterDescendantsInstances = rayIgnoreList()
 	return workspace:Raycast(origin, playerRoot.Position - origin, params) == nil
 end
 
@@ -504,9 +514,7 @@ local function dash(enemy: Enemy, attack: EnemyAttacks.Attack)
 	local start = root.Position
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude = allCharacters()
-	table.insert(exclude, enemiesFolder)
-	params.FilterDescendantsInstances = exclude
+	params.FilterDescendantsInstances = rayIgnoreList()
 	local result = workspace:Raycast(start, direction * (attack.Length or 0), params)
 	local length = EnemyAttacks.dashLength(
 		attack.Length or 0,
@@ -743,6 +751,14 @@ function EnemyService:Start()
 	end
 
 	RunService.Heartbeat:Connect(updateAI)
+end
+
+-- P3c-M1: enemies see and charge through everything in `folder` (BotService's bots), so a
+-- bot never hides the player from an enemy or stops a charge short. Call during Init.
+function EnemyService:SeeThrough(folder: Instance)
+	if not table.find(seeThrough, folder) then
+		table.insert(seeThrough, folder)
+	end
 end
 
 -- P3b-M3: ReviveService sets the function asked before a hit would defeat a player.

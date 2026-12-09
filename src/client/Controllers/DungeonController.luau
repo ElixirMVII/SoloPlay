@@ -23,6 +23,10 @@
 	  - Rewards (P3a-M4): PlayerStateSync("Rewards", { Materials, Item, BagFull }) shows what
 	    the server gave for a cleared run, for REWARD_SECONDS. The server already added them
 	    to the profile; this is only the message.
+	  - Bots (P3c-M1): the Gate's second prompt ("BotsPrompt") changes how many bot
+	    companions come along. The server keeps the choice and copies it to the player's
+	    BotChoice attribute; this shows it on the prompt (a local text change only) and on
+	    the Gate card. In a party (PartyId attribute) the card says bots are for solo runs.
 ]]
 
 local Players = game:GetService("Players")
@@ -44,6 +48,7 @@ local REWARD_SECONDS = 12
 local SMALL_SCREEN_MAX_AXIS = 500
 local SMALL_SCREEN_SCALE = 0.8
 local MAX_TEXT = 64
+local BOTS_PROMPT_NAME = "BotsPrompt"
 
 -- Why a Gate refused the player (DungeonRules.EntryRefusal, plus "OpenFailed").
 local NOTICES: { [string]: string } = {
@@ -54,6 +59,7 @@ local NOTICES: { [string]: string } = {
 	Cooldown = "Wait a moment before entering again",
 	Full = "All dungeon areas are busy. Try again soon",
 	NotLeader = "Only your party leader can open the Gate",
+	BotsSoloOnly = "Bots come only into solo runs. Leave your party first",
 	OpenFailed = "The Gate could not open. Try again",
 	-- Events in a run (P3a-M2).
 	DoorOpened = "The door is open",
@@ -115,6 +121,9 @@ local hud: DungeonHud.Hud
 local screenGui: ScreenGui
 local run: RunView? = nil
 local shownGate: BasePart? = nil
+-- Gate prompts on screen now (a Gate has two: Enter and Bots), and every Bots prompt seen.
+local shownPrompts: { [ProximityPrompt]: BasePart } = {}
+local botsPrompts: { [ProximityPrompt]: boolean } = {}
 local bossModel: Model? = nil -- the boss's model, found by its CombatantId
 local rewardShownAt = 0 -- os.clock() of the latest rewards message
 
@@ -210,6 +219,19 @@ local function refreshRun()
 	end
 end
 
+-- The player's bot choice, as the server copied it to their BotChoice attribute (P3c-M1).
+local function botChoice(): number
+	local value = localPlayer:GetAttribute("BotChoice")
+	return if type(value) == "number" and value >= 0 and value % 1 == 0 then value else 0
+end
+
+local function botsText(count: number): string
+	if count <= 0 then
+		return "none"
+	end
+	return if count == 1 then "1 bot" else `{count} bots`
+end
+
 local function refreshGate()
 	local panel = shownGate
 	if not panel then
@@ -220,12 +242,26 @@ local function refreshGate()
 	local name = panel:GetAttribute("GateName")
 	local required = panel:GetAttribute("GateMinPower")
 	local power = localPlayer:GetAttribute("Power")
+	local inParty = localPlayer:GetAttribute("PartyId") ~= nil
 	hud.setGate({
 		Title = if isText(rank) then `{rank} Gate` else "Gate",
 		Name = if isText(name) then name :: string else "",
 		Required = if type(required) == "number" then required else 0,
 		Power = if type(power) == "number" then power else nil,
+		Bots = if inParty then "Bots: solo runs only" else `Bots: {botsText(botChoice())}`,
 	})
+end
+
+-- The Bots prompt shows this player's own choice (a local change; the server's text stays).
+local function refreshBotsPrompts()
+	local text = `Bots: {botsText(botChoice())}`
+	for prompt in botsPrompts do
+		if prompt.Parent then
+			prompt.ActionText = text
+		else
+			botsPrompts[prompt] = nil
+		end
+	end
 end
 
 -- The lines of the rewards card, from the server's message (checked: a wrong shape shows
@@ -301,6 +337,10 @@ local function onStateSync(kind: unknown, payload: unknown)
 				elseif type(detail) == "string" and LEFT_BEHIND[detail] then LEFT_BEHIND[detail]
 				else "you could not come along"
 			HudController:ShowMessage(`Your party entered without you: {why}`, NOTICE_SECONDS * 2)
+		elseif reason == "BotChoice" then
+			local count = if type(data.Count) == "number" then math.floor(data.Count) else 0
+			local text = if count > 0 then `You will enter with {botsText(count)}` else "You will enter alone"
+			HudController:ShowMessage(text, NOTICE_SECONDS)
 		elseif reason == "PartyLeftBehind" then
 			local count = if type(data.Count) == "number" then math.floor(data.Count) else 0
 			if count > 0 then
@@ -350,17 +390,35 @@ function DungeonController:Start()
 	ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
 		local panel = gatePanelOf(prompt)
 		if panel then
+			if prompt.Name == BOTS_PROMPT_NAME then
+				botsPrompts[prompt] = true
+				refreshBotsPrompts()
+			end
+			shownPrompts[prompt] = panel
 			shownGate = panel
 			refreshGate()
 		end
 	end)
 	ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
-		if shownGate and prompt.Parent == shownGate then
-			shownGate = nil
-			refreshGate()
+		if not shownPrompts[prompt] then
+			return
 		end
+		shownPrompts[prompt] = nil
+		-- The card stays while any prompt of a Gate is still on screen.
+		local still: BasePart? = nil
+		for _, panel in shownPrompts do
+			still = panel
+			break
+		end
+		shownGate = still
+		refreshGate()
 	end)
 	localPlayer:GetAttributeChangedSignal("Power"):Connect(refreshGate)
+	localPlayer:GetAttributeChangedSignal("PartyId"):Connect(refreshGate)
+	localPlayer:GetAttributeChangedSignal("BotChoice"):Connect(function()
+		refreshBotsPrompts()
+		refreshGate()
+	end)
 
 	-- The timer only needs a few updates per second.
 	task.spawn(function()

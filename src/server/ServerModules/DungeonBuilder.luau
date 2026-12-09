@@ -5,7 +5,8 @@
 	File:        src/server/ServerModules/DungeonBuilder.luau
 
 	Builds the graybox pieces of Phase 3a in code (GDD §5.2, §9):
-	  buildGate(marker, ...)       the Gate portal in the test arena, with its ProximityPrompt
+	  buildGate(marker, ...)       the Gate portal in the test arena, with its ProximityPrompts
+	                               (Enter, and Bots since P3c-M1)
 	  buildArea(dungeon, origin)   one run's rooms and corridors, the exit portal in the first
 	                               room, and where each enemy stands
 	                               P3a-M2: a sealed door on the far side of every room with
@@ -50,6 +51,7 @@ export type Area = {
 export type Gate = {
 	Model: Model,
 	Prompt: ProximityPrompt,
+	BotsPrompt: ProximityPrompt, -- chooses 0-2 bot companions (P3c-M1)
 	Panel: BasePart, -- the portal's panel (for the server's distance check)
 	ReturnCFrame: CFrame, -- where players appear when they come back (a character's root)
 }
@@ -97,7 +99,14 @@ local function keyCode(name: string): Enum.KeyCode
 	return value :: Enum.KeyCode
 end
 
-local function makePrompt(parent: BasePart, actionText: string, objectText: string, holdSeconds: number)
+-- `keys` picks the prompt's buttons: "Main" (enter, leave) or "Bots" (P3c-M1).
+local function makePrompt(
+	parent: BasePart,
+	actionText: string,
+	objectText: string,
+	holdSeconds: number,
+	keys: ("Main" | "Bots")?
+)
 	local config = DungeonConfig.Gate
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = actionText
@@ -105,8 +114,13 @@ local function makePrompt(parent: BasePart, actionText: string, objectText: stri
 	prompt.HoldDuration = holdSeconds
 	prompt.MaxActivationDistance = config.PromptDistance
 	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode = keyCode(config.KeyboardKey)
-	prompt.GamepadKeyCode = keyCode(config.GamepadKey)
+	if keys == "Bots" then
+		prompt.KeyboardKeyCode = keyCode(config.BotsKeyboardKey)
+		prompt.GamepadKeyCode = keyCode(config.BotsGamepadKey)
+	else
+		prompt.KeyboardKeyCode = keyCode(config.KeyboardKey)
+		prompt.GamepadKeyCode = keyCode(config.GamepadKey)
+	end
 	prompt.Parent = parent
 	return prompt
 end
@@ -169,12 +183,17 @@ function DungeonBuilder.buildGate(
 	panel:SetAttribute("GateMinPower", minPower)
 	addSign(panel, `{rankName} Gate · Power {minPower}+`, GATE_COLOR)
 	local prompt = makePrompt(panel, "Enter", `{rankName} Gate`, DungeonConfig.Gate.EnterHoldSeconds)
+	prompt.Name = "EnterPrompt"
+	-- The client shows each player's own choice on this prompt (DungeonController).
+	local botsPrompt = makePrompt(panel, "Bots", "Companions", 0, "Bots")
+	botsPrompt.Name = "BotsPrompt"
 	model.Parent = parent
 
 	local returnPosition = (base * CFrame.new(0, ROOT_HEIGHT, -DungeonConfig.Gate.ReturnDistance)).Position
 	return {
 		Model = model,
 		Prompt = prompt,
+		BotsPrompt = botsPrompt,
 		Panel = panel,
 		ReturnCFrame = CFrame.lookAt(returnPosition, returnPosition + base.LookVector),
 	}

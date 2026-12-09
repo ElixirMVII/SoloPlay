@@ -60,6 +60,34 @@ Test Phase 3b only after Phase 3a passes. Studio tests need Test → Clients and
 | P3b-M4 | Enemy scaling by party size, disconnects | 🧪 | Test with [tests/P3b-M4.md](tests/P3b-M4.md) after P3b-M3. Leaving one player out of a run was built early, in P3b-M2 |
 | P3b-M5 | Phase 3b review | 🔨 | Draft in [PHASE3B_REVIEW.md](PHASE3B_REVIEW.md); cross-cutting tests in [tests/P3b-M5.md](tests/P3b-M5.md) |
 
+## Phase 3c — Bot companions
+
+Started at the developer's request while Phase 3b waits for Studio tests (GDD §17.6), with the
+recommended options. Test Phase 3c only after Phase 3b passes.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P3c-M1 | Bots: chosen at the Gate, spawn and follow | 🧪 | Test with [tests/P3c-M1.md](tests/P3c-M1.md) after P3b-M5 |
+| P3c-M2 | Bot combat | ⏳ | Targets, ~50% of a player's damage, step out of clear telegraphs; enemies target bots |
+| P3c-M3 | Bot revive, downed bots, scaling with bots | ⏳ | Same mana rule; player and all bots down = failed; a bot counts as 0.5 player |
+| P3c-M4 | Phase 3c review | ⏳ | Solo with 0, 1 and 2 bots: difficulty, cleanup, no rewards for bots |
+
+## P3c-M1 checklist
+
+- [x] `Config/BotConfig`: up to 2 bots, names, colours, follow distances and speeds
+- [x] Gate: a second ProximityPrompt **Bots** (G / right trigger, a tap) cycles 0 → 1 → 2 → 0;
+      the server keeps the choice (`BotChoice` attribute for display); refused in a party
+- [x] `DungeonRules.nextBotChoice` / `botsForRun`: bots only in a one-player run with no party
+- [x] `DungeonService.PlayerEnteredRun`, `GetRun(player).Bots`; the run log shows the bots
+- [x] `BotService`: server-owned graybox bots next to the player, one loop for all bots,
+      removed when the player leaves the run; bots do not collide with players; enemies see
+      through them (`EnemyService:SeeThrough`)
+- [x] `ServerModules/BotBrain`: stand, walk, run, jump when stuck, move next to the player
+      when far or stuck (9 unit tests; 3 new DungeonRules tests; 248 in total)
+- [x] Client: Bots prompt and Gate card show the choice; notices for the choice and refusals
+- [x] Thai test checklist [tests/P3c-M1.md](tests/P3c-M1.md); SETUP lists 11 server modules
+- [ ] Developer: Studio test after Phase 3b
+
 ## P3b-M5 checklist
 
 - [x] Code review: isolation between parties and runs, cleanup, rewards for each member

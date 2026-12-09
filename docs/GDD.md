@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.7.4
+**Document version:** 0.8.0
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -79,8 +79,9 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 0 (pre-production): complete.** Decisions are recorded in §3
   and §20.
 - **Phases 1 to 3b are written and wait for Studio tests** (the developer
-  asked to keep building with the recommended options). Phase 3c (bots)
-  waits for the Phase 3b tests (phase gates, §17). Live milestone status is in `docs/TASKS.md`;
+  asked to keep building with the recommended options). M0 Tests 1 and 3
+  passed in Studio. Phase 3c (bots) started at the developer's request
+  before the Phase 3b tests (§17.6). Live milestone status is in `docs/TASKS.md`;
   setup steps are in `docs/SETUP.md`; test checklists are in
   `docs/tests/`.
 
@@ -929,7 +930,7 @@ ReplicatedStorage
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
 │  ├─ Progression/PowerRules             [P2] the Power formula
-│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty)
+│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
 │  └─ Util/
@@ -943,7 +944,7 @@ ReplicatedStorage
    ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...}), ("Rewards", {...})
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4] socket / unsocket Core
-   ├─ DungeonRequest    RemoteEvent C→S  [P3b] party Gate entry, bot count (solo Phase 3a uses ProximityPrompts only)
+   ├─ DungeonRequest    RemoteEvent C→S  not needed so far: Gate entry, party entry and the bot choice (P3c) are ProximityPrompts
    ├─ PartyRequest      RemoteEvent C→S  [P3b] invite / accept / decline / leave / kick / sync
    └─ CraftingRequest   RemoteEvent C→S  [P5] craft Core / sell materials
 
@@ -962,7 +963,7 @@ ServerScriptService
 │  ├─ RewardService                      [P3a] exactly-once grants, one-time grants (tutorial Core)
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out
-│  ├─ BotService                         [P3c] bot companions (runs in the central AI loop)
+│  ├─ BotService                         [P3c] bot companions: spawn, follow (one loop for all bots); fight and revive later
 │  ├─ RankService                        [P4] Hunter rank, trial results, promotion
 │  ├─ WorldService                       [P4]
 │  ├─ QuestService                       [P4] main quests; [P5+] daily / weekly
@@ -974,6 +975,7 @@ ServerScriptService
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
    ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure)
+   ├─ BotBrain                           [P3c] bot decisions: stand, walk, run, jump, move next to the player (pure)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
@@ -1503,10 +1505,13 @@ Same-server parties only (§12); downed and revive follow §9.1.
 | P3b-M4 | Scaling and disconnects | Enemy health and damage scale with party size (`DungeonConfig`); a member who leaves is removed and the run continues; an empty run is cleaned up at once |
 | P3b-M5 | Phase 3b review | Two- to four-player tests: isolation between parties, cleanup, rewards for each member exactly once |
 
-### 17.6 Phase 3c — Proposed Milestones
+### 17.6 Phase 3c — Detailed Milestones
 
 Proposed in the Phase 3b review (v0.7.4, `docs/PHASE3B_REVIEW.md` §9).
-Starts only after Phase 3b passes its tests (phase gates below).
+The phase gate asks for the Phase 3b tests first; Phase 3c started (v0.8.0)
+at the developer's request while those tests wait, as Phases 2 to 3b did.
+Decisions follow the recommended options; each milestone has a Thai test
+checklist in `docs/tests/`.
 
 | # | Milestone | Done when |
 |---|---|---|
@@ -1672,6 +1677,18 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.8.0
+- Phase 3c started at the developer's request before the Phase 3b tests
+  (§17.6). P3c-M1: bot companions spawn and follow (§25): the Gate's
+  **Bots** prompt chooses 0-2 bots for a solo run with no party;
+  `BotService`, `ServerModules/BotBrain`, `Config/BotConfig`,
+  `DungeonRules.nextBotChoice` / `botsForRun`,
+  `DungeonService.PlayerEnteredRun` (§14.2). Bots do not fight yet.
+- `DungeonRequest` is not planned any more: the Gate uses ProximityPrompts
+  for entry, party entry and the bot choice (§14.2).
+- Docs: setup guide fixes from the first Studio session (Test 2 steps,
+  Output lines from Studio itself, a table for the new Studio layout).
 
 ### v0.7.4
 - P3b-M5: Phase 3b review drafted (`docs/PHASE3B_REVIEW.md`). An enemy
@@ -1912,6 +1929,23 @@ Core, §29); crafting and selling arrive in Phase 5.
 - A run fails when the player and all bots are downed or out.
 - Server-controlled, same ContextId, run by the central AI loop.
 - Enemy scaling counts bots as partial players (config value).
+
+**P3c-M1 implementation (v0.8.0):** the Gate has a second ProximityPrompt,
+**Bots** (G / right trigger, a tap), that cycles the player's choice
+0 → 1 → 2 → 0. The server keeps the choice and copies it to the player's
+`BotChoice` attribute for display; a player in a party is refused. Bots
+come only into a one-player run of a player with no party
+(`DungeonRules.botsForRun`). `BotService` builds them next to the player
+once they are inside (`DungeonService.PlayerEnteredRun`) as server-owned
+graybox bodies (`EnemyFactory`) in `Workspace.Runtime.Bots`, with the run's
+`ContextId`, and removes them when the player leaves the run. One loop
+updates every bot 10 times per second (the enemies' rate);
+`ServerModules/BotBrain` decides: stand, walk or run to the bot's spot
+behind the player (left and right), jump once when stuck, and appear next
+to the player when more than 60 studs away or stuck for 2.5 s
+(`BotConfig.Follow`). Bot bodies do not collide with player characters
+(collision groups), and enemies see and charge through them. In M1 bots
+do not fight, cannot be hurt and do not change enemy scaling.
 
 ## 26. Combat Feel (starting proposals)
 - Combo continues if the next attack is pressed within ~0.6 s after the

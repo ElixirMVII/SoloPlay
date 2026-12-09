@@ -5,6 +5,21 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3c-M1 Bot companions (spawn and follow)
+- Phase 3c started at the developer's request while Phase 3b waits for Studio tests.
+- The Gate has a second button, **Bots** (G, right trigger, or tap): each press changes how
+  many bot companions come along, 0 → 1 → 2 → 0. The button and the Gate card show the choice.
+  The server keeps it; a player in a party is told bots are for solo runs.
+- Bots come only into a one-player run of a player with no party. Rook (blue, left) and Wren
+  (green, right) appear next to the player, follow to their spots behind them, run to catch
+  up, jump when stuck, and appear next to the player when far away or stuck for long. They
+  are removed as soon as the player leaves the run.
+- Bots do not bump into players, and enemies see through them. They do not fight yet
+  (P3c-M2) and do not make enemies stronger yet (P3c-M3).
+- New server module `BotService` (11 server modules now); `BotBrain` decisions with 9 unit
+  tests, 3 new DungeonRules tests (248 in total).
+- `docs/tests/P3c-M1.md`: test checklist (Thai).
+
 ### Docs: setup guide fixes from the first Studio session
 - `docs/SETUP.md` Test 2 pointed at a line (`function CombatService:Start() end`) that no
   longer exists; it now adds the `print` inside the current `Start` function.

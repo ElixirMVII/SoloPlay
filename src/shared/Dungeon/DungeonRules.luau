@@ -167,6 +167,31 @@ function DungeonRules.enemyScale(players: number, bots: number, scaling: Scaling
 	return 1 + extra * scaling.HealthPerExtraPlayer, 1 + extra * scaling.DamagePerExtraPlayer
 end
 
+-- A whole number from 0 to `maxBots`; anything else (NaN, fractions, strange values) is 0.
+local function botCount(value: number, maxBots: number): number
+	if type(value) ~= "number" or value ~= value or value % 1 ~= 0 then
+		return 0
+	end
+	return math.clamp(value, 0, math.max(0, maxBots))
+end
+
+-- The bot choice after one press of the Gate's Bots prompt (P3c-M1): 0, 1, ... maxBots,
+-- then back to 0.
+function DungeonRules.nextBotChoice(current: number, maxBots: number): number
+	local limit = botCount(maxBots, maxBots)
+	local now = botCount(current, limit)
+	return if now >= limit then 0 else now + 1
+end
+
+-- How many bots come into a run (GDD §25, P3c-M1): the opener's choice, but only in a
+-- one-player run of a player who is not in a party.
+function DungeonRules.botsForRun(choice: number, groupSize: number, inParty: boolean, maxBots: number): number
+	if inParty or groupSize ~= 1 then
+		return 0
+	end
+	return botCount(choice, maxBots)
+end
+
 -- The run's next state after `outcome`, or nil if that outcome does not apply now
 -- (for example a second "Left" after the run already ended).
 function DungeonRules.nextState(state: SessionState, outcome: Outcome): SessionState?

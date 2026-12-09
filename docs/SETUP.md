@@ -146,6 +146,7 @@ ServerScriptService
 ├─ ServerConfig
 │  └─ LootConfig
 └─ Services
+   ├─ BotService
    ├─ CombatService
    ├─ DungeonService
    ├─ EnemyService
@@ -196,27 +197,29 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/10 PlayerDataService
-[VOIDRA][Server] Init 2/10 EnemyService
-[VOIDRA][Server] Init 3/10 ProgressionService
-[VOIDRA][Server] Init 4/10 InventoryService
-[VOIDRA][Server] Init 5/10 PowerService
-[VOIDRA][Server] Init 6/10 CombatService
-[VOIDRA][Server] Init 7/10 PartyService
-[VOIDRA][Server] Init 8/10 DungeonService
-[VOIDRA][Server] Init 9/10 ReviveService
-[VOIDRA][Server] Init 10/10 RewardService
-[VOIDRA][Server] Start 1/10 PlayerDataService
-[VOIDRA][Server] Start 2/10 EnemyService
-[VOIDRA][Server] Start 3/10 ProgressionService
-[VOIDRA][Server] Start 4/10 InventoryService
-[VOIDRA][Server] Start 5/10 PowerService
-[VOIDRA][Server] Start 6/10 CombatService
-[VOIDRA][Server] Start 7/10 PartyService
-[VOIDRA][Server] Start 8/10 DungeonService
-[VOIDRA][Server] Start 9/10 ReviveService
-[VOIDRA][Server] Start 10/10 RewardService
-[VOIDRA][Server] Ready: 10 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/11 PlayerDataService
+[VOIDRA][Server] Init 2/11 EnemyService
+[VOIDRA][Server] Init 3/11 ProgressionService
+[VOIDRA][Server] Init 4/11 InventoryService
+[VOIDRA][Server] Init 5/11 PowerService
+[VOIDRA][Server] Init 6/11 CombatService
+[VOIDRA][Server] Init 7/11 PartyService
+[VOIDRA][Server] Init 8/11 DungeonService
+[VOIDRA][Server] Init 9/11 BotService
+[VOIDRA][Server] Init 10/11 ReviveService
+[VOIDRA][Server] Init 11/11 RewardService
+[VOIDRA][Server] Start 1/11 PlayerDataService
+[VOIDRA][Server] Start 2/11 EnemyService
+[VOIDRA][Server] Start 3/11 ProgressionService
+[VOIDRA][Server] Start 4/11 InventoryService
+[VOIDRA][Server] Start 5/11 PowerService
+[VOIDRA][Server] Start 6/11 CombatService
+[VOIDRA][Server] Start 7/11 PartyService
+[VOIDRA][Server] Start 8/11 DungeonService
+[VOIDRA][Server] Start 9/11 BotService
+[VOIDRA][Server] Start 10/11 ReviveService
+[VOIDRA][Server] Start 11/11 RewardService
+[VOIDRA][Server] Ready: 11 module(s) in 0.000 s
 [VOIDRA][Client] Init 1/12 InputController
 [VOIDRA][Client] Init 2/12 TouchControlsController
 [VOIDRA][Client] Init 3/12 CameraController

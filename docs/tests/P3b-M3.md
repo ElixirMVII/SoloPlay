@@ -23,7 +23,7 @@
 
 1. Pull และ `rojo serve` + **Connect** เหมือนทุกครั้ง
 2. **Test → Clients and Servers → Local Server**, ผู้เล่น **2** → **Start**
-   - Output Server: `Init 9/10 ReviveService` และ `Ready: 10 module(s)`
+   - Output Server: `Init 9/10 ReviveService` และ `Ready: 10 module(s)` (โค้ดล่าสุดตั้งแต่ P3c-M1 เป็น `Init 10/11 ReviveService` และ `Ready: 11 module(s)` เพราะเพิ่ม `BotService`)
    - Output Player: `Init 12/12 ReviveController` และ `Ready: 12 module(s)`
 3. ตั้งปาร์ตี้ Player1 + Player2 แล้วเข้าดันเจียนด้วยกัน ([P3b-M2.md](P3b-M2.md) Test 2)
 4. เดินไปห้อง Hall (มี Grunt) ทั้งสองคน

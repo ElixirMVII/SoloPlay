@@ -9,7 +9,8 @@
 
 	  local hud = DungeonHud.create(screenGui)
 	  hud.setRun("D Rank · Graybox Gate", "Enemies left 2 · 14:32")   -- nil hides it
-	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120 })
+	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120,
+	                Bots = "Bots: 2 bots" })                          -- Bots: P3c-M1, optional
 	  hud.setGate(nil)                                                -- hides the Gate card
 	  hud.setBoss("Hollow Warden", 520, 700)                          -- P3a-M3; nil name hides it
 	  hud.setRewards({ "Magic Stone x3", "Hunter Blade" })            -- P3a-M4; nil hides it
@@ -23,6 +24,7 @@ export type GateCard = {
 	Name: string,
 	Required: number,
 	Power: number?, -- nil while the player's data is loading
+	Bots: string?, -- the bot choice line (P3c-M1); nil hides it
 }
 
 export type Hud = {
@@ -116,6 +118,7 @@ function DungeonHud.create(parent: Instance): Hud
 	local gateName = line(gate, 2, 15, MUTED_COLOR, false)
 	local gateRequired = line(gate, 3, 16, TEXT_COLOR, false)
 	local gatePower = line(gate, 4, 16, TEXT_COLOR, true)
+	local gateBots = line(gate, 5, 15, MUTED_COLOR, false)
 
 	-- Under the run banner, while the boss fights (P3a-M3).
 	local boss = panel("BossBar")
@@ -177,6 +180,8 @@ function DungeonHud.create(parent: Instance): Hud
 				gatePower.Text = `Your Power: {power}  (need {card.Required - power} more)`
 				gatePower.TextColor3 = SHORT_COLOR
 			end
+			gateBots.Text = card.Bots or ""
+			gateBots.Visible = card.Bots ~= nil
 			gate.Visible = true
 		end,
 

@@ -43,6 +43,10 @@ DungeonConfig.Gate = table.freeze({
 	-- E and gamepad X are combat buttons (InputConfig), so prompts use other keys.
 	KeyboardKey = "F",
 	GamepadKey = "DPadLeft",
+	-- The Gate's second prompt chooses 0-2 bot companions (P3c-M1). A tap, no hold.
+	-- G and the right trigger are not used by combat (InputConfig).
+	BotsKeyboardKey = "G",
+	BotsGamepadKey = "ButtonR2",
 	EnterHoldSeconds = 0.5,
 	-- Leaving ends the run, so it needs a longer hold.
 	LeaveHoldSeconds = 1,

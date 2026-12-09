@@ -5,7 +5,8 @@
 	File:        src/server/ServerModules/EnemyFactory.luau
 
 	Builds graybox enemy models in code (no Studio models or animations needed in Phase 1),
-	and the health display above them. Only EnemyService uses this.
+	and the health display above them. EnemyService uses this; BotService (P3c-M1) builds bot
+	companions with buildGrunt and addHealthDisplay too.
 
 	  buildDummy(groundPosition)          -> Model, body part   (anchored, never moves)
 	  buildGrunt(groundPosition, facing)  -> Model, body part, Humanoid, root part
