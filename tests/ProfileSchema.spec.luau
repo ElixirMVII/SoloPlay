@@ -340,7 +340,7 @@ test("a version 4 save is migrated: every Core gets the base quality", function(
 	}, NOW)
 	assert(profile)
 	equal(#problems, 0, "problems")
-	equal(profile.Version, 5, "Version")
+	equal(profile.Version, ProfileSchema.CURRENT_VERSION, "Version")
 	equal(profile.Cores[1].Quality, 100, "first")
 	equal(profile.Cores[2].Quality, 100, "second")
 	equal(profile.SocketedCore, "core-2", "socketed kept")
@@ -362,6 +362,68 @@ test("Core quality is kept; a bad one is repaired to the base, keeping the Core"
 		equal(profile.Cores[1].Quality, ProfileSchema.BASE_CORE_QUALITY, "repaired " .. tostring(bad))
 		equal(problems[1], "bad core quality", "reported " .. tostring(bad))
 	end
+end)
+
+test("a version 5 save is migrated: a Hunter with no other class", function()
+	local profile, problems = ProfileSchema.normalize({ Version = 5, Level = 4, Gold = 30 }, NOW)
+	assert(profile)
+	equal(profile.Version, ProfileSchema.CURRENT_VERSION, "Version")
+	equal(profile.Class, ProfileSchema.STARTING_CLASS, "Class")
+	equal(profile.UnlockedClasses[ProfileSchema.STARTING_CLASS], true, "starting class unlocked")
+	equal(profile.Level, 4, "Level kept")
+	equal(profile.Gold, 30, "Gold kept")
+	equal(#problems, 0, "no problems")
+end)
+
+test("a new profile is a Hunter; class and unlocked classes are kept", function()
+	local fresh = ProfileSchema.new(NOW)
+	equal(fresh.Class, ProfileSchema.STARTING_CLASS, "new Class")
+	equal(fresh.UnlockedClasses[ProfileSchema.STARTING_CLASS], true, "new unlocked")
+	local saved = {
+		Version = ProfileSchema.CURRENT_VERSION,
+		Class = "Duelist",
+		UnlockedClasses = { Hunter = true, Duelist = true, Ranger = true },
+	}
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(profile.Class, "Duelist", "Class kept")
+	equal(profile.UnlockedClasses.Ranger, true, "unknown ids kept")
+	equal(#problems, 0, "no problems")
+	saved.UnlockedClasses.Hunter = nil
+	equal(ProfileSchema.normalize(saved, NOW).UnlockedClasses.Hunter, true, "starting class always unlocked")
+end)
+
+test("bad classes are repaired: the chosen class must be unlocked", function()
+	local profile, problems = ProfileSchema.normalize({
+		Version = ProfileSchema.CURRENT_VERSION,
+		Class = "Duelist",
+		UnlockedClasses = { Hunter = true, [""] = true, Mage = "yes", [7] = true },
+	}, NOW)
+	assert(profile)
+	equal(profile.Class, ProfileSchema.STARTING_CLASS, "locked class becomes the starting class")
+	equal(profile.UnlockedClasses.Mage, nil, "non-true value dropped")
+	equal(#problems, 4, "three bad unlocks and the class")
+	local other =
+		ProfileSchema.normalize({ Version = ProfileSchema.CURRENT_VERSION, Class = 5, UnlockedClasses = "x" }, NOW)
+	assert(other)
+	equal(other.Class, ProfileSchema.STARTING_CLASS, "bad Class")
+	equal(other.UnlockedClasses[ProfileSchema.STARTING_CLASS], true, "bad UnlockedClasses")
+end)
+
+test("a save keeps at most MAX_CLASSES unlocked classes", function()
+	local unlocked: { [string]: boolean } = {}
+	for index = 1, ProfileSchema.MAX_CLASSES + 10 do
+		unlocked["Class" .. index] = true
+	end
+	local profile, problems =
+		ProfileSchema.normalize({ Version = ProfileSchema.CURRENT_VERSION, UnlockedClasses = unlocked }, NOW)
+	assert(profile)
+	local count = 0
+	for _ in profile.UnlockedClasses do
+		count += 1
+	end
+	equal(count, ProfileSchema.MAX_CLASSES, "limit")
+	equal(table.find(problems, "too many unlocked classes") ~= nil, true, "reported")
 end)
 
 Harness.finish("ProfileSchema")

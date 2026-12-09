@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.0
+**Document version:** 0.11.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -112,6 +112,10 @@ original worldbuilding, enemies, quests, and visual identity.
   at a Trainer in the Hub; levels to 20; the C Rank dungeon. Phase 7 is
   outlined (§17.10). The developer asked to start Phase 6 while the
   Phase 1–5 tests wait.
+- **Phase 6 is in progress.** P6-M1 (class framework and the Trainer:
+  `ClassService`, profile version 6, everyone starts as Hunter) is
+  written; the Duelist can be unlocked only with a Studio test command
+  until P6-M5, and plays like the Hunter until P6-M3 and P6-M4.
 
 ------------------------------------------------------------------------
 
@@ -1139,7 +1143,7 @@ ReplicatedStorage
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
 │  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards
 │  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range; [P5-M3] re-roll cost
-│  │  └─ ClassConfig                     [P6]
+│  │  └─ ClassConfig                     [P6-M1] classes (name, description, unlock hint), Base class, Trainer order and range
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
 │  ├─ Combat/TargetSelection             [P1] soft lock rules: best target, next target, release
@@ -1150,6 +1154,7 @@ ReplicatedStorage
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
+│  ├─ Progression/ClassRules             [P6-M1] class repair, change check, unlock, Trainer rows, config check (pure)
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
 │  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks; [P5-M3] paying for a re-roll (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check; [P5-M5] special rule roll, walk speed, rule text, rule check
@@ -1169,7 +1174,8 @@ ReplicatedStorage
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4-M4] ("SocketCore", coreId) / ("UnsocketCore")
    ├─ DungeonRequest    RemoteEvent C→S  not needed so far: Gate entry, party entry and the bot choice (P3c) are ProximityPrompts
    ├─ PartyRequest      RemoteEvent C→S  [P3b] invite / accept / decline / leave / kick / sync
-   └─ CraftingRequest   RemoteEvent C→S  [P5-M1] ("Sell", materialType, amount); [P5-M2] ("Craft", coreType); [P5-M3] ("Reroll")
+   ├─ CraftingRequest   RemoteEvent C→S  [P5-M1] ("Sell", materialType, amount); [P5-M2] ("Craft", coreType); [P5-M3] ("Reroll")
+   └─ ClassRequest      RemoteEvent C→S  [P6-M1] ("SetClass", classId) / ("ResetAttributes") at the Trainer
 
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
@@ -1194,7 +1200,7 @@ ServerScriptService
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
 │  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, stats [P5-M7], call a service method); listed last
 │  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic); [P5-M3] rolled quality, re-roll of the socketed Core
-│  └─ ClassService                       [P6]
+│  └─ ClassService                       [P6-M1] class in the profile, Class attribute, unlocks (server only), the Trainer prompt: class change and free attribute respec (Hub only, CheckNow, rate-limited)
 └─ ServerModules/
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
    ├─ RateLimiter                        [P1] token bucket per player per remote
@@ -1239,14 +1245,16 @@ StarterPlayer
 │  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
 │  │  ├─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
 │  │  ├─ QuestController                 [P4-M7] main quest tracker, "New goal" and "Quest complete" 
-│  │  └─ ShopController                  [P5-M1] Market screen: sell materials, sale results; closes when walking away; [P5-M2] Forge screen
+│  │  ├─ ShopController                  [P5-M1] Market screen: sell materials, sale results; closes when walking away; [P5-M2] Forge screen
+│  │  └─ ClassController                 [P6-M1] Trainer screen: change class, reset attribute points, "unlocked" message; closes when walking away
 │  └─ Hud/
-│     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
+│     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController); [P6-M1] class label
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 │     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController); [P4-M4] "Cores" button
 │     ├─ CorePanel                       [P4-M4] Monster Core screen: socket, owned Cores (drawn for InventoryController); [P5-M3] quality and scaled numbers
 │     ├─ MarketPanel                     [P5-M1] Market screen: Gold, prices, Sell 1 / Sell all (drawn for ShopController)
 │     ├─ ForgePanel                      [P5-M2] Forge screen: Gold, materials, Core count, recipes and Craft buttons (drawn for ShopController); [P5-M3] re-roll row
+│     ├─ TrainerPanel                    [P6-M1] Trainer screen: class rows (Choose / Current / Locked), reset row (drawn for ClassController)
 │     ├─ Windows                         [P2] one full screen open at a time
 │     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController); [P5-M5] rule line
 │     ├─ PartyPanel                      [P3b] party screen and "Party" button (drawn for PartyController)
@@ -1263,12 +1271,13 @@ PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 ├─ World (ScreenGui)                     [P4-M1] WorldController
 ├─ Quests (ScreenGui)                    [P4-M7] QuestController
 ├─ Shops (ScreenGui)                     [P5-M1] ShopController: Market screen; [P5-M2] Forge screen
+├─ Trainer (ScreenGui)                   [P6-M1] ClassController
 └─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (graybox from Rojo models in src/world; real art will live in the place file)
 ├─ TestArena/  (+ EnemySpawns/, Gates/)  [P1] graybox, built by Rojo from src/world; [P3a] Gate marker
-├─ Overworld/  (Ground, Walls, Buildings, Obstacles, Areas, EnemySpawns, Gates, Shops, HubSpawn)
-│                                        [P4-M1] graybox Hub and Outskirts, built by Rojo from src/world; [P4-M6] Spitter and Hound spawns; [P5-M1] Shops/MarketCounter; [P5-M2] Shops/ForgeAnvil
+├─ Overworld/  (Ground, Walls, Buildings, Obstacles, Areas, EnemySpawns, Gates, Shops, Npcs, HubSpawn)
+│                                        [P4-M1] graybox Hub and Outskirts, built by Rojo from src/world; [P4-M6] Spitter and Hound spawns; [P5-M1] Shops/MarketCounter; [P5-M2] Shops/ForgeAnvil; [P6-M1] Npcs/Trainer
 └─ Runtime/
    ├─ Enemies/                           [P1] spawned by the server (dungeon enemies too)
    ├─ Gates/                             [P3a] Gate portals built at the TestArena markers; [P4-M1] and the Overworld markers
@@ -1344,7 +1353,9 @@ SoloPlay/                    (Git repository; game name: VOIDRA)
 - `RankService`: Hunter rank, trial results, promotion.
 - `CraftingService`: Core crafting and material selling as atomic,
   non-replayable transactions.
-- `ClassService`: class unlock conditions, selection, class config.
+- `ClassService`: the class in the profile, unlocks (only server code
+  unlocks a class), class change and the free attribute respec at the
+  Trainer (P6-M1).
 
 Services expose `Init()` and `Start()`. `Bootstrap` requires them in a
 fixed order, calls `Init()` on all, then `Start()` on all. No circular
@@ -1450,6 +1461,12 @@ because inventory and rewards depend on it.
     (`{ Id, Type, Quality }`, a whole percent). Version 4 saves are
     migrated with every Core at the base quality (100). A bad value is
     repaired to 100 and the Core is kept.
+  - Schema version 6 (P6-M1) adds `Class` (a class id, `Hunter` at the
+    start) and `UnlockedClasses` (class id → true; always holds
+    `Hunter`). Version 5 saves are migrated as Hunter. A class that is
+    not unlocked, or that the game no longer knows, is repaired to
+    Hunter; unlocked ids the game no longer knows are kept, so a later
+    update can bring them back.
 - Autosave cadence, save on leave, save on shutdown (`game:BindToClose`).
   P4-M5: `PlayerDataService:SaveSoon(player)` saves early after a
   promotion or a once-ever Core (at most once per player every 15 s), so
@@ -2065,6 +2082,19 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.1
+- P6-M1: class framework and the Trainer (§17.9). Profile version 6
+  (`Class`, `UnlockedClasses`; migration from v5, repairs, tests).
+  `ClassConfig` (Hunter, Duelist), pure `Progression/ClassRules` (with
+  tests), `ClassService` (Class attribute, `UnlockClass` from server
+  code only, `ClassRequest("SetClass", classId)` and
+  `ClassRequest("ResetAttributes")` at the Trainer: rate limit, value
+  checks, `MovementService:CheckNow`, range, Hub safe zone, one step),
+  the Trainer post in the Hub (`Overworld/Npcs/Trainer`),
+  `ClassController` and `TrainerPanel`, the class on the HUD and the
+  character screen, the class in DevCommands `status`. §1.3, §14.2,
+  §14.4, §14.7.
 
 ### v0.11.0
 - Phase 6 plan (§17.9), with the developer: one class first, the

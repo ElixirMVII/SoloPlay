@@ -37,6 +37,8 @@
 	P4-M4:
 	  - Monster Cores: "Dodged! +15 mana (Echo Core)"; damage numbers for the Ember Core's
 	    burn (small) and the Quake Core's shockwave (big).
+	P6-M1:
+	  - The class (the server's "Class" player attribute) above the panel's right end.
 ]]
 
 local Players = game:GetService("Players")
@@ -51,8 +53,10 @@ local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
+local ClassConfig = require(ReplicatedStorage.Shared.Config.ClassConfig)
 local LevelRules = require(ReplicatedStorage.Shared.Progression.LevelRules)
 local RankRules = require(ReplicatedStorage.Shared.Progression.RankRules)
+local ClassRules = require(ReplicatedStorage.Shared.Progression.ClassRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
@@ -541,14 +545,21 @@ function HudController:Start()
 	refreshPower()
 	localPlayer:GetAttributeChangedSignal("Power"):Connect(refreshPower)
 
-	-- Hunter rank (P4-M2) is the server's; shown above the panel.
+	-- Hunter rank (P4-M2) and class (P6-M1) are the server's; shown above the panel.
 	local hunterRanks: { RankRules.Rank } = RankConfig.Hunter :: any
+	local classes: ClassRules.Classes = ClassConfig.Classes :: any
 	local function refreshRank()
 		local rank = localPlayer:GetAttribute("HunterRank")
 		bars.setRank(if type(rank) == "string" then RankRules.displayName(hunterRanks, rank) else nil)
 	end
+	local function refreshClass()
+		local class = localPlayer:GetAttribute("Class")
+		bars.setClass(if type(class) == "string" then ClassRules.displayName(classes, class) else nil)
+	end
 	refreshRank()
+	refreshClass()
 	localPlayer:GetAttributeChangedSignal("HunterRank"):Connect(refreshRank)
+	localPlayer:GetAttributeChangedSignal("Class"):Connect(refreshClass)
 	Remotes.get("PlayerStateSync").OnClientEvent:Connect(function(kind: unknown, payload: unknown)
 		if kind ~= "RankUp" or type(payload) ~= "table" then
 			return

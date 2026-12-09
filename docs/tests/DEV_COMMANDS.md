@@ -27,7 +27,7 @@
 | คำสั่ง | ทำอะไร |
 |---|---|
 | `game.ServerStorage.DevCommands:Invoke("help")` | แสดงรายการคำสั่ง |
-| `game.ServerStorage.DevCommands:Invoke("status")` | ดูเลเวล, EXP, แต้ม, ยศ, Power, Gold, เควส, Core (พร้อมคุณภาพ), วัสดุ, flag และบอกว่าบันทึกจริงหรือไม่ |
+| `game.ServerStorage.DevCommands:Invoke("status")` | ดูเลเวล, EXP, แต้ม, ยศ, อาชีพ (P6-M1), Power, Gold, เควส, Core (พร้อมคุณภาพ), วัสดุ, flag และบอกว่าบันทึกจริงหรือไม่ |
 | `game.ServerStorage.DevCommands:Invoke("fresh")` | ล้างข้อมูลเป็น **ผู้เล่นใหม่ทั้งหมด** แล้วเตะออก จากนั้นกด **Stop** แล้ว **Play** ใหม่ |
 | `game.ServerStorage.DevCommands:Invoke("stats")` | (P5-M7) ภาระของ server: ผู้เล่น, ดันเจียน, ศัตรู, บอท, FPS, หน่วยความจำ, เน็ต ใส่ `10` ต่อท้าย = พิมพ์ซ้ำทุก 10 วินาที (5–120), `0` = หยุด ดู [P5-M7.md](P5-M7.md) |
 
@@ -61,6 +61,9 @@
 | วาร์ปผู้เล่น (P5-M6; ห้ามใช้ `PivotTo` ตรง ๆ ระบบจะดึงตัวกลับ) | `"MovementService", "Teleport", p, CFrame.new(0, 5, 0)` |
 | ดูว่าโดนดึงตัวกลับกี่ครั้ง (P5-M6; ไม่ใส่ `p` = ทุกคนรวมกัน) | `"MovementService", "GetPullBacks", p` |
 | เปิดดันเจียน D Rank ให้ผู้เล่นทันที พร้อมบอท 2 ตัว (P5-M7; ไม่เช็ค Power/ระยะ) | `"DungeonService", "DevOpenRun", p, "GrayboxD", 2` |
+| ปลดล็อกอาชีพ Duelist (P6-M1) | `"ClassService", "UnlockClass", p, "Duelist", "test"` |
+| ดูอาชีพปัจจุบัน (P6-M1) | `"ClassService", "GetClass", p` |
+| กลับเป็น Hunter และล็อกอาชีพอื่นทั้งหมด (P6-M1) | `"ClassService", "ResetClasses", p` |
 
 ตัวอย่างเต็ม:
 

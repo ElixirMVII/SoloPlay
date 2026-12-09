@@ -25,6 +25,8 @@ Folders read by the server:
     Shops       P5-M1: MarketCounter, the stall in front of the Market; CraftingService puts the
                 "Sell materials" prompt on it. P5-M2: ForgeAnvil, in front of the Forge, with the
                 "Craft Cores" prompt.
+    Npcs        P6-M1: Trainer, a post on the west side of the Hub (between the Forge and the
+                Hunter Association); ClassService puts the "Change class" prompt on it.
 """
 import json
 import sys
@@ -48,6 +50,7 @@ MARKER_ENEMY = [0.85, 0.25, 0.25]
 MARKER_GATE = [0.59, 0.35, 1.0]
 COUNTER = [0.55, 0.40, 0.25]
 ANVIL = [0.30, 0.30, 0.33]
+TRAINER = [0.25, 0.45, 0.75]
 
 FLOOR_T = 0.2  # floor tiles lie on the baseplate; their top is y = 0.2
 GROUND = FLOOR_T
@@ -219,6 +222,13 @@ shops = [
          attributes={"Shop": "Forge"}),
 ]
 
+# P6-M1: the Trainer, a post on the west side of the Hub facing the spawn: change class and
+# reset attribute points there (in the safe zone).
+npcs = [
+    part("Trainer", [3, 7, 3], [-50, GROUND + 3.5, 160], TRAINER, material="SmoothPlastic",
+         attributes={"Npc": "Trainer"}),
+]
+
 areas = [
     zone("HubArea", -60, 60, 100, 220, "Hunter Hub", True),
     zone("OutskirtsArea", 100, 340, 40, 280, "Outskirts", False),
@@ -239,6 +249,7 @@ world = {
         folder("EnemySpawns", spawns),
         folder("Gates", gates),
         folder("Shops", shops),
+        folder("Npcs", npcs),
         hub_spawn,
     ],
 }

@@ -41,4 +41,5 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"ReviveController", -- downed panel and revive prompts (Phase 3b)
 	"QuestController", -- main quest tracker (Phase 4); uses HudController
 	"ShopController", -- the Market screen: sell materials for Gold (Phase 5)
+	"ClassController", -- the Trainer screen: change class, reset points (Phase 6); uses HudController
 })

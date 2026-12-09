@@ -15,6 +15,7 @@
 	  bars.setLevel(3, 40, 220)            -- level 3, 40 of 220 EXP; need = nil at max level
 	  bars.setPower(160)                   -- nil hides it (P2-M5)
 	  bars.setRank("Rank Zero")            -- Hunter rank above the panel's left end; nil hides it (P4-M2)
+	  bars.setClass("Hunter")              -- class above the panel's right end; nil hides it (P6-M1)
 	  bars.showGain("+40 EXP")             -- short text above the panel that fades out
 	  bars.setScale(0.8)                   -- smaller on small screens
 ]]
@@ -30,6 +31,7 @@ export type Bars = {
 	setLevel: (level: number?, exp: number, need: number?) -> (),
 	setPower: (power: number?) -> (),
 	setRank: (rankName: string?) -> (),
+	setClass: (className: string?) -> (),
 	showGain: (text: string) -> (),
 	setScale: (scale: number) -> (),
 }
@@ -200,6 +202,17 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	rankText.TextColor3 = RANK_COLOR
 	rankText.Text = ""
 
+	-- Class (P6-M1): above the panel's right end, so the rank, "+40 EXP" and the class never
+	-- overlap.
+	local classText = label(panel, "Class", 15)
+	classText.AnchorPoint = Vector2.new(1, 1)
+	classText.Position = UDim2.new(1, -2, 0, -6)
+	classText.Size = UDim2.fromOffset(90, 20)
+	classText.TextXAlignment = Enum.TextXAlignment.Right
+	classText.TextTruncate = Enum.TextTruncate.AtEnd
+	classText.TextColor3 = RANK_COLOR
+	classText.Text = ""
+
 	-- "+40 EXP" / "Level up!" above the panel.
 	local gainText = label(panel, "Gain", 20)
 	gainText.AnchorPoint = Vector2.new(0.5, 1)
@@ -266,6 +279,10 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 
 		setRank = function(rankName: string?)
 			rankText.Text = rankName or ""
+		end,
+
+		setClass = function(className: string?)
+			classText.Text = className or ""
 		end,
 
 		showGain = function(text: string)

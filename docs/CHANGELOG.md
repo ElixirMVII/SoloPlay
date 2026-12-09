@@ -5,6 +5,19 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M1 classes and the Trainer
+- Every player has a class. Everyone starts as **Hunter**; the first unlockable class is the
+  **Duelist** (unlocked by the Class Trial in P6-M5; for now only a Studio test command
+  unlocks it). The Duelist plays like the Hunter until P6-M3 and P6-M4.
+- The **Trainer**, a post on the west side of the Hunter Hub: change class and get back every
+  spent attribute point, both free, only in the Hub. The server checks every request (rate
+  limit, values, an instant movement check, distance, safe zone) and changes it in one step.
+- The class shows on the HUD (above the health bar, right side), in the character screen and
+  in DevCommands `status`.
+- Profile version 6 (`Class`, `UnlockedClasses`); older saves become Hunter.
+- New: `ClassService`, `ClassController`, `TrainerPanel`, `ClassConfig`, `ClassRules`, the
+  `ClassRequest` remote. 11 new unit tests (383 in total).
+
 ### Added: P5-M9 Phase 5 review
 - Review draft `docs/PHASE5_REVIEW.md`: every Phase 5 transaction checked for exactly-once and
   all-or-nothing changes, the economy numbers (about 5 D runs per crafted Core), known limits.

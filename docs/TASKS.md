@@ -121,7 +121,7 @@ the Phase 1–5 tests come first.
 
 | # | Milestone | Status | Notes |
 |---|---|---|---|
-| P6-M1 | Class framework and the Trainer | ⏳ | Profile version 6 |
+| P6-M1 | Class framework and the Trainer | 🧪 | Profile version 6. Test with [tests/P6-M1.md](tests/P6-M1.md) (any time) |
 | P6-M2 | Levels 11–20 | ⏳ | |
 | P6-M3 | Duelist: Riposte | ⏳ | |
 | P6-M4 | Skill 2 and Lunge | ⏳ | |
@@ -139,6 +139,28 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M1 checklist
+
+- [x] Profile version 6: `Class` (Hunter at the start) and `UnlockedClasses`; migration from
+      v5, repairs (a class that is not unlocked becomes Hunter), tests
+- [x] `ClassConfig` (Hunter, Duelist) and pure `Progression/ClassRules` (repair, change check,
+      unlock, Trainer rows, config check), with tests
+- [x] `ClassService` (after `CraftingService`): Class attribute, `UnlockClass` from server code
+      only (saves soon), `ClassRequest("SetClass", classId)` and `ClassRequest("ResetAttributes")`
+      at the Trainer: rate limit, value checks, `MovementService:CheckNow`, range, Hub safe zone,
+      one step that does not yield; Studio tools `GetClass`, `ResetClasses`
+- [x] The Trainer post in the Hub (`Overworld/Npcs/Trainer`, from `tools/gen_overworld.py`) with a
+      "Change class" prompt
+- [x] `ClassController` and `TrainerPanel` (class rows, reset row, closes when walking away,
+      phone scale); class on the HUD and in the character screen; class in DevCommands `status`
+- [x] SETUP (Output list, Explorer tree), DEV_COMMANDS rows, GDD v0.11.1, test checklist in Thai
+      ([tests/P6-M1.md](tests/P6-M1.md))
+- [ ] Developer: Studio test with tests/P6-M1.md
+
+Known limits:
+- The Duelist can only be unlocked with a Studio test command until P6-M5 (Class Trial).
+- The Duelist plays like the Hunter until P6-M3 (Riposte) and P6-M4 (Lunge).
 
 ## P5-M9 checklist
 

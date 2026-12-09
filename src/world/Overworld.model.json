@@ -3357,6 +3357,62 @@
       ]
     },
     {
+      "name": "Npcs",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Trainer",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              3,
+              7,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -50,
+                  3.7,
+                  160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.25,
+              0.45,
+              0.75
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "attributes": {
+            "Npc": "Trainer"
+          }
+        }
+      ]
+    },
+    {
       "name": "HubSpawn",
       "className": "SpawnLocation",
       "properties": {

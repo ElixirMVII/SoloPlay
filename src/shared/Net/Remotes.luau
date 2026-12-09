@@ -39,6 +39,9 @@ Remotes.Directions = table.freeze({
 	-- ("Craft", coreType)             craft one Monster Core at the Forge (P5-M2)
 	-- ("Reroll")                      re-roll the socketed Core's quality at the Forge (P5-M3)
 	CraftingRequest = "ClientToServer",
+	-- ("SetClass", classId)  change class at the Trainer, GDD §17.9 (P6-M1)
+	-- ("ResetAttributes")    give back every spent attribute point at the Trainer (P6-M1)
+	ClassRequest = "ClientToServer",
 })
 
 -- Server only. Creates ReplicatedStorage.Remotes and one RemoteEvent per entry above.

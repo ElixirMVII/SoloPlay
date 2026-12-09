@@ -37,5 +37,6 @@ Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"RewardService", -- dungeon rewards (Phase 3a); uses DungeonService and InventoryService
 	"QuestService", -- main quests (Phase 4); after RewardService, so a clear's rewards come first
 	"CraftingService", -- the Market: sell materials for Gold (Phase 5); uses InventoryService
+	"ClassService", -- classes and the Trainer (Phase 6); uses ProgressionService and WorldService
 	"DevService", -- Studio-only test commands (ServerStorage.DevCommands); last, it may use any service
 })

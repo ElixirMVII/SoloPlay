@@ -107,6 +107,7 @@ local function status(player: Player): string?
 		Exp = profile.Exp,
 		StatPoints = profile.StatPoints,
 		HunterRank = profile.HunterRank,
+		Class = profile.Class,
 		Power = PowerService:GetPower(player),
 		Gold = profile.Gold,
 		Quest = quest,

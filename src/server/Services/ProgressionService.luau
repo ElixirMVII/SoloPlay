@@ -235,6 +235,8 @@ end
 
 -- Server only, a test tool (no remote reaches it): gives back every spent stat point.
 -- Returns false if the player's data has not loaded.
+-- Gives back every spent attribute point. Server only: ClassService calls it for the
+-- Trainer's free respec (P6-M1, Hub only); also a test tool. Does not yield.
 function ProgressionService:ResetAttributes(player: Player): boolean
 	local profile = PlayerDataService:GetProfile(player)
 	if not profile then

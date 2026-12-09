@@ -27,6 +27,7 @@ local function status(overrides: { [string]: any }?): DevRules.StatusInput
 		Exp = 0,
 		StatPoints = 0,
 		HunterRank = "Zero",
+		Class = "Hunter",
 		Power = 100,
 		Gold = 0,
 		Quest = "FirstSteps",
@@ -101,7 +102,7 @@ end)
 test("describeStatus for a new player", function()
 	local lines = DevRules.describeStatus(status())
 	equal(#lines, 6, "line count")
-	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, Power 100, Gold 0", "line 1")
+	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, class Hunter, Power 100, Gold 0", "line 1")
 	equal(lines[2], "Quest: FirstSteps, step 1", "quest")
 	equal(lines[3], "Cores: none", "cores")
 	equal(lines[4], "Materials: none", "materials")
@@ -120,6 +121,7 @@ test("describeStatus sorts materials and flags, marks the socketed Core, and ski
 	-- A nil in the overrides table would be skipped, so clear these here.
 	input.Power = nil
 	input.Quest = nil
+	input.Class = nil
 	local lines = DevRules.describeStatus(input :: any)
 	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, Power ?, Gold 0", "unknown power")
 	equal(lines[2], "Quest: every main quest is done", "all done")

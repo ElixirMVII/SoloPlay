@@ -23,11 +23,16 @@ local ProfileSchema = {}
 -- Version 3 (P4-M2): HunterRank, Cores and SocketedCore.
 -- Version 4 (P5-M1): Gold.
 -- Version 5 (P5-M3): every Core has a Quality.
-ProfileSchema.CURRENT_VERSION = 5
+-- Version 6 (P6-M1): Class and UnlockedClasses.
+ProfileSchema.CURRENT_VERSION = 6
 
 -- The Hunter rank of a new player. Must be the first rank in RankConfig.Hunter (a unit test
 -- checks it; this module loads no config so it stays pure).
 ProfileSchema.STARTING_HUNTER_RANK = "Zero"
+
+-- The class every player starts as and can always go back to (P6-M1). Must be
+-- ClassConfig.Base (a unit test checks it).
+ProfileSchema.STARTING_CLASS = "Hunter"
 
 ProfileSchema.ATTRIBUTE_NAMES = table.freeze({ "STR", "AGI", "VIT", "INT" })
 
@@ -52,6 +57,9 @@ ProfileSchema.BASE_CORE_QUALITY = 100
 ProfileSchema.MAX_CORE_QUALITY = 1000
 -- Longest rank id kept.
 local MAX_RANK_TEXT = 32
+-- Longest class id kept, and most unlocked classes a save keeps (P6-M1).
+local MAX_CLASS_TEXT = 32
+ProfileSchema.MAX_CLASSES = 50
 
 -- An owned item (P2-M4). Id is a server-made GUID; Type is a key of ItemConfig.Items.
 -- Types that are no longer in the config are kept, so changing the config never deletes items.
@@ -84,6 +92,11 @@ export type Profile = {
 	SocketedCore: string?,
 	-- Gold (P5-M1, GDD §17.8): earned by selling materials at the Market.
 	Gold: number,
+	-- Class (P6-M1, GDD §6.3, §17.9): the chosen class id (from ClassConfig), always one of
+	-- UnlockedClasses. UnlockedClasses: class id → true; STARTING_CLASS is always there.
+	-- ClassService repairs ids the config does not know.
+	Class: string,
+	UnlockedClasses: { [string]: boolean },
 	Stats: {
 		Joins: number,
 		FirstJoinAt: number, -- os.time() of the first join
@@ -112,6 +125,8 @@ function ProfileSchema.new(now: number): Profile
 		Cores = {},
 		SocketedCore = nil,
 		Gold = 0,
+		Class = ProfileSchema.STARTING_CLASS,
+		UnlockedClasses = { [ProfileSchema.STARTING_CLASS] = true },
 		Stats = { Joins = 0, FirstJoinAt = now, LastJoinAt = now },
 	}
 end
@@ -150,6 +165,15 @@ local MIGRATIONS: { [number]: (data: { [string]: any }) -> () } = {
 					entry.Quality = ProfileSchema.BASE_CORE_QUALITY
 				end
 			end
+		end
+	end,
+	-- 5 → 6 (P6-M1): every player so far is a Hunter with no other class.
+	[5] = function(data: { [string]: any })
+		if data.Class == nil then
+			data.Class = ProfileSchema.STARTING_CLASS
+		end
+		if data.UnlockedClasses == nil then
+			data.UnlockedClasses = { [ProfileSchema.STARTING_CLASS] = true }
 		end
 	end,
 }
@@ -222,6 +246,8 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		Cores = fresh.Cores,
 		SocketedCore = nil,
 		Gold = math.min(whole("Gold", 0, fresh.Gold), ProfileSchema.MAX_GOLD),
+		Class = fresh.Class,
+		UnlockedClasses = fresh.UnlockedClasses,
 		Stats = fresh.Stats,
 	}
 
@@ -370,6 +396,33 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		profile.SocketedCore = socketed
 	elseif socketed ~= nil then
 		table.insert(problems, "bad SocketedCore")
+	end
+
+	-- Classes (P6-M1): short text ids → true, at most MAX_CLASSES; the starting class is always
+	-- unlocked. Unknown ids are kept (ClassService's check). The chosen class must be unlocked.
+	local unlocked = data.UnlockedClasses
+	if type(unlocked) == "table" then
+		local count = 1
+		for classId, value in unlocked do
+			if type(classId) ~= "string" or #classId == 0 or #classId > MAX_CLASS_TEXT or value ~= true then
+				table.insert(problems, "bad unlocked class")
+			elseif not profile.UnlockedClasses[classId] then
+				if count >= ProfileSchema.MAX_CLASSES then
+					table.insert(problems, "too many unlocked classes")
+					break
+				end
+				count += 1
+				profile.UnlockedClasses[classId] = true
+			end
+		end
+	elseif unlocked ~= nil then
+		table.insert(problems, "bad UnlockedClasses")
+	end
+	local class = data.Class
+	if type(class) == "string" and profile.UnlockedClasses[class] then
+		profile.Class = class
+	elseif class ~= nil then
+		table.insert(problems, "bad Class")
 	end
 
 	local stats = data.Stats
