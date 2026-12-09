@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.8
+**Document version:** 0.9.9
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -1721,6 +1721,42 @@ test checklist in `docs/tests/`.
 | P4-M7 | Main quests 1–3 (`QuestService`) | Three main quests that explain the loop (tutorial, socket the Core, F Rank trial, a D Gate); progress checked on the server; each reward once; quest tracker on the HUD |
 | P4-M8 | Phase 4 review | Vertical slice acceptance criteria (§16) |
 
+### 17.8 Phase 5 — Detailed Milestones (proposed)
+
+Planned in v0.9.9 with the recommended options, while the Phase 1–4
+Studio tests wait (the developer asked to keep building). The phase gates
+still apply: if the tests find exploit, replication or data-loss bugs,
+those are fixed before more Phase 5 content. Every name and number is a
+placeholder to tune in playtests.
+
+**Decisions (recommended options):**
+
+| Question | Decision | Why |
+|---|---|---|
+| What do materials sell for? | A new currency, **Gold** (placeholder name), saved in the profile (version 4, starts at 0) | Selling needs something to receive; one currency keeps it simple |
+| Where? | The graybox **Market** sells materials; the graybox **Forge** crafts Cores (both already stand in the Hub). Each opens its screen with a `ProximityPrompt` | Uses buildings that exist; prompts work on PC and mobile |
+| Sell prices | Magic Stone 5 Gold, Monster Remains 8 Gold (a D run's materials: about 30 Gold) | First guesses |
+| Craft cost | Any of the three Cores: 9 Magic Stone + 6 Monster Remains + 60 Gold (about 3–4 D runs) | A new Core every 15–20 minutes of play |
+| Gold sinks | Crafting, and re-rolling a Core's value (P5-M3) | Gold must have a use; respec for Gold stays a separate suggestion (§20.2) |
+| Random Core values | Each crafted Core rolls a **quality** of 90–110% that scales its effect and Power; the tutorial Echo Core is fixed at 100% | Gives a reason to craft again without new effect code |
+| Random rooms | Handmade rooms in a random order, random enemy groups per room, the boss room always last; rolled on the server per run | Matches §27; fair for parties because everyone shares the run |
+| Special dungeons | A rare (10%) D run with one rule (first rule: "Frenzy": enemies move 20% faster and drop 50% more materials) | One rule first; more after playtests |
+| Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
+| Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
+| Load tests | A Studio-only server stats readout and a 12-player test checklist (Studio Local Server with players) | Server size question (§20.2) |
+
+| # | Milestone | Done when |
+|---|---|---|
+| P5-M1 | Gold and selling (`CraftingService`, `CraftingRequest`) | Profile v4 with Gold (migrated from v3); the Market prompt opens a sell screen; selling is atomic on the server (materials down, Gold up, in one step) and rate-limited; Gold on the HUD |
+| P5-M2 | Core crafting at the Forge | Recipes in config; crafting checks materials, Gold and the Core limit, then takes them and grants the Core in one step; a Forge screen |
+| P5-M3 | Random Core values | Crafted Cores roll a quality; effects and Power scale with it; the Core screen shows it; re-roll for Gold |
+| P5-M4 | Random room order and enemy groups | D runs pick the order of handmade rooms and the enemy groups on the server; always connected, the boss last; unit tests for the rules |
+| P5-M5 | Special dungeon | A rare D run with the Frenzy rule, shown at the Gate and in the run |
+| P5-M6 | Movement sanity checks | Impossible moves are pulled back and logged; normal play (dodge, knockback, teleports by the server) is never flagged |
+| P5-M7 | Load test tools | Server stats in Studio; a 12-player test checklist with bots and runs |
+| P5-M8 | Daily quests (only if the loop is fun) | Simple daily quests that reuse `QuestRules`; reset by date on the server |
+| P5-M9 | Phase 5 review | Exactly-once and atomic checks for every transaction; economy numbers from playtests |
+
 ### Phase gates
 - Do not build the dungeon until the combat sandbox is fun and stable.
 - Do not build the Open World until the graybox dungeon loop works.
@@ -1878,6 +1914,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.9.9
+- Phase 5 plan (§17.8), with the recommended options: Gold from selling
+  materials at the Market (profile version 4), Core crafting at the
+  Forge, random Core quality (90–110%) with a Gold re-roll, random room
+  order and enemy groups, a rare Frenzy dungeon, movement sanity checks,
+  load test tools, daily quests only if the loop is fun, and a review.
+  Started at the developer's request while the Phase 1–4 tests wait.
 
 ### v0.9.8
 - Test tools: `DevService` (Studio only) makes

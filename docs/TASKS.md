@@ -95,6 +95,23 @@ only after Phase 3c passes.
 | P4-M7 | Main quests 1–3 | 🧪 | Test with [tests/P4-M7.md](tests/P4-M7.md) after P4-M6 |
 | P4-M8 | Phase 4 review | 🔨 | Draft in [PHASE4_REVIEW.md](PHASE4_REVIEW.md); first-session test in [tests/P4-M8.md](tests/P4-M8.md) |
 
+## Phase 5 — Depth and Multiplayer Polish
+
+Planned in GDD §17.8 with the recommended options while the Phase 1–4 tests wait. Names and
+numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P5-M1 | Gold and selling at the Market | ⏳ | Profile version 4 |
+| P5-M2 | Core crafting at the Forge | ⏳ | |
+| P5-M3 | Random Core values | ⏳ | |
+| P5-M4 | Random room order and enemy groups | ⏳ | |
+| P5-M5 | Special dungeon (Frenzy) | ⏳ | |
+| P5-M6 | Movement sanity checks | ⏳ | |
+| P5-M7 | Load test tools | ⏳ | |
+| P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
+| P5-M9 | Phase 5 review | ⏳ | |
+
 ## P4-M8 checklist
 
 - [x] Vertical slice acceptance (GDD §16) mapped to milestones and tests

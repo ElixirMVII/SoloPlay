@@ -183,5 +183,5 @@ QuestController.
 Phase 5 (GDD §17.1: Core crafting and selling, random Core values, random rooms and special
 dungeons, daily / weekly quests if the core loop is fun, movement sanity checks, load tests)
 starts after the Phase 4 tests pass (GDD §17 "Phase gates"), unless the developer asks to
-keep building. The order of the Studio tests stays: Phase 1 → 2 → 3a → 3b → 3c → 4; bugs
+keep building. The milestones are planned in GDD §17.8. The order of the Studio tests stays: Phase 1 → 2 → 3a → 3b → 3c → 4; bugs
 found are fixed in that order.
