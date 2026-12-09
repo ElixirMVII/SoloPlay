@@ -1,0 +1,367 @@
+# เครื่องมือที่ Claude อยากให้เตรียม และวิธีติดตั้งแบบละเอียด
+
+> เขียนเมื่อธันวาคม 2026 สำหรับ **Windows** เมนูของแต่ละโปรแกรมอาจเปลี่ยนชื่อได้
+> ถ้าหน้าจอไม่ตรงกับที่เขียน ให้ดูลิงก์ทางการท้ายแต่ละส่วน อย่าทำตามคำสั่งจากเว็บอื่นที่ไม่รู้ที่มา
+> แล้วส่งภาพหน้าจอมาให้ Claude ดูได้
+
+## สรุป: ต้องเตรียมอะไรบ้าง
+
+| # | เครื่องมือ | ได้อะไร | ความสำคัญ | เวลาโดยประมาณ |
+|---|---|---|---|---|
+| 1 | **Claude Code บน PC ของคุณ** | Claude ทำงานในโฟลเดอร์โปรเจกต์บนเครื่องคุณได้ (จำเป็นสำหรับข้อ 2) | สูงสุด | 15–20 นาที |
+| 2 | **Roblox Studio MCP** (มีในตัว Studio) | Claude กด Play, รันคำสั่งทดสอบ, อ่าน Output ใน Studio เองได้ | สูงสุด | 10 นาที |
+| 3 | **เปิดเว็บเอกสาร Roblox ให้ cloud session** | Claude ตรวจ API จากเอกสารทางการได้เอง | สูง | 3 นาที |
+| 4 | **luau-lsp ใน VS Code** | เห็นจุดที่โค้ดผิด type เป็นเส้นแดง แล้วส่งให้ Claude แก้ | กลาง | 10 นาที |
+| 5 | **Blender MCP** | Claude ช่วยทำโมเดล 3D แบบง่าย (low-poly) | ต่ำ: ทำตอนเริ่มทำงานภาพจริง | 20 นาที |
+| 6 | Figma | ออกแบบหน้าจอ UI | เชื่อมไว้แล้ว ไม่ต้องทำอะไร | – |
+| 7 | Roblox Open Cloud API key | อัปโหลดหรือ publish อัตโนมัติ | **ยังไม่ต้องทำ** | – |
+
+**ลำดับที่แนะนำ:** ข้อ 3 (ง่ายสุด) → ข้อ 1 → ข้อ 2 → ข้อ 4 ส่วนข้อ 5 รอไว้ก่อน
+
+Skill หรือปลั๊กอินที่ต้องซื้อเพิ่ม: **ไม่มี** กฎการทำงานทั้งหมดอยู่ใน [CLAUDE.md](../CLAUDE.md) แล้ว
+Claude Code บนเครื่องคุณจะอ่านไฟล์นี้เองทุกครั้ง
+
+---
+
+## ก่อนเริ่ม: กฎความปลอดภัย (ใช้กับทุกข้อ)
+
+1. **ใช้เครื่องส่วนตัว ไม่ใช้เครื่องหรือบัญชีของบริษัท** โปรเจกต์นี้เป็นงานส่วนตัว ควรแยกจากงานบริษัทให้ขาด
+2. **ดาวน์โหลดจากเว็บทางการเท่านั้น** (ลิงก์อยู่ในแต่ละส่วน)
+3. **เปิด 2-Step Verification** ในบัญชี Roblox, Claude และ GitHub
+4. **ห้ามวางสิ่งเหล่านี้ในแชทกับ Claude หรือในไฟล์โปรเจกต์:** รหัสผ่าน, cookie ของ Roblox
+   (`.ROBLOSECURITY`), API key, token, อีเมล, ชื่อ Roblox และ UserId (repo นี้เป็น **public**)
+   เครื่องมือทุกตัวในไฟล์นี้ไม่ต้องใช้ข้อมูลพวกนี้เลย ถ้ามีอะไรขอ ให้หยุดแล้วถาม Claude ก่อน
+5. **ใช้ place ทดสอบ (VOIDRA Dev) เท่านั้น** ห้ามเปิด place ที่เปิดให้คนเล่นจริงตอนเชื่อม AI
+6. **อ่านก่อนกดอนุมัติทุกครั้ง** Claude Code จะถามก่อนรันคำสั่ง ถ้าไม่เข้าใจให้กด No แล้วถาม
+   ห้ามเปิดโหมดข้ามการขออนุญาต (`--dangerously-skip-permissions` หรือ "bypass permissions")
+7. **ปิดการเชื่อมต่อเมื่อเลิกใช้** (Studio MCP และ Blender MCP)
+
+---
+
+## ส่วนที่ 1: Claude Code บน PC ของคุณ
+
+**ได้อะไร:** ตอนนี้ Claude ทำงานใน cloud ซึ่งเข้าเครื่องคุณไม่ได้ ถ้าติดตั้ง Claude Code บนเครื่อง
+Claude จะทำงานในโฟลเดอร์โปรเจกต์บนเครื่องคุณได้ และต่อกับ Roblox Studio ได้ (ส่วนที่ 2)
+
+**ต้องมี:**
+
+- Windows 10 เวอร์ชัน 1809 ขึ้นไป (หรือ Windows 11) RAM 4 GB ขึ้นไป
+- บัญชี Claude แบบเสียเงิน (Pro, Max หรือสูงกว่า) **แพ็กเกจฟรีใช้ Claude Code ไม่ได้**
+- โฟลเดอร์โปรเจกต์ที่ clone ด้วย GitHub Desktop ไว้แล้ว (ทำไปแล้วใน [SETUP.md](SETUP.md))
+
+### 1.1 ติดตั้ง Git for Windows (แนะนำ)
+
+ให้ Claude Code มี Git Bash ไว้รันคำสั่ง (ไม่มีก็ใช้ได้ แต่จะใช้ PowerShell แทน ซึ่งสคริปต์บางตัวของโปรเจกต์
+เช่น `tools/check.sh` ต้องใช้ Bash)
+
+1. เปิด <https://git-scm.com/download/win> แล้วดาวน์โหลดตัวติดตั้งสำหรับ Windows
+2. เปิดไฟล์ที่โหลดมา กด **Next** ไปเรื่อยๆ ตามค่าเริ่มต้น แล้วกด **Install**
+3. เสร็จแล้วกด **Finish**
+
+### 1.2 ติดตั้ง Claude Code
+
+1. กดปุ่ม Start พิมพ์ `PowerShell` แล้วเปิด **Windows PowerShell** (**ไม่ต้อง** Run as Administrator)
+2. วางคำสั่งนี้แล้วกด Enter:
+
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+
+3. รอจนเสร็จ แล้ว **ปิด PowerShell แล้วเปิดใหม่** (ให้ Windows รู้จักคำสั่ง `claude`)
+
+### 1.3 ตรวจว่าติดตั้งสำเร็จ
+
+ใน PowerShell หน้าต่างใหม่ รัน:
+
+```powershell
+claude --version
+claude doctor
+```
+
+- [ ] `claude --version` แสดงเลขเวอร์ชัน เช่น `2.x.x (Claude Code)`
+- [ ] `claude doctor` ไม่มีข้อความสีแดง (มีสีเหลืองให้ถ่ายรูปส่งมาดูได้)
+
+### 1.4 เปิดในโฟลเดอร์โปรเจกต์และล็อกอิน
+
+1. เปิด **GitHub Desktop** ดูว่าช่อง **Current branch** ด้านบนเป็น `claude/new-session-vbv0uq`
+   (ถ้าไม่ใช่ ให้คลิกแล้วเลือก branch นี้) แล้วกด **Fetch origin** → **Pull origin**
+2. เมนู **Repository → Open in Command Prompt** (หรือ *Open in PowerShell*) หน้าต่างที่เปิดขึ้นจะอยู่ในโฟลเดอร์โปรเจกต์
+3. พิมพ์ `claude` แล้วกด Enter
+4. ครั้งแรกจะเปิดเบราว์เซอร์ให้ล็อกอินบัญชี Claude ทำตามขั้นตอนในเบราว์เซอร์จนเสร็จ แล้วกลับมาที่หน้าต่างคำสั่ง
+5. ถ้าถามว่าเชื่อถือโฟลเดอร์นี้ไหม ให้ตอบ Yes **เฉพาะโฟลเดอร์โปรเจกต์นี้เท่านั้น**
+
+### 1.5 ข้อความแรกที่ควรพิมพ์
+
+Claude Code บนเครื่องคุณ **จำแชทใน cloud นี้ไม่ได้** แต่จะอ่าน `CLAUDE.md` เองอัตโนมัติ
+ให้พิมพ์ประโยคนี้เพื่อให้รู้สถานะงาน:
+
+```text
+อ่าน CLAUDE.md, docs/TASKS.md และ docs/CLAUDE_TOOLS_SETUP.md แล้วสรุปสถานะโปรเจกต์เป็นภาษาไทย
+```
+
+### 1.6 เรื่องการอนุมัติคำสั่ง
+
+- ทุกครั้งที่ Claude จะรันคำสั่งหรือแก้ไฟล์ จะมีคำถามให้เลือก Yes / No อ่านก่อนทุกครั้ง
+- ตัวเลือกแบบ "อนุญาตตลอด" ใช้ได้กับคำสั่งที่อ่านอย่างเดียว เช่นดู Output ไม่ควรใช้กับคำสั่งที่รันโค้ดหรือลบไฟล์
+- ออกจาก Claude Code: พิมพ์ `/exit`
+
+### 1.7 ทำงานสองที่พร้อมกัน (cloud กับเครื่องคุณ)
+
+- **อย่าให้สองที่แก้โค้ดพร้อมกัน** ทำทีละที่
+- ก่อนเริ่มงานที่ไหน ให้ **Pull** ก่อนเสมอ เลิกงานแล้วให้ commit และ push (Claude ทำให้ได้ ต้องอนุมัติก่อน)
+- ทั้งสองที่ใช้ branch `claude/new-session-vbv0uq` เหมือนกัน
+
+### ถ้ามีปัญหา
+
+| อาการ | วิธีแก้ |
+|---|---|
+| `'claude' is not recognized` | ปิด PowerShell แล้วเปิดใหม่ ถ้ายังไม่หายให้รีสตาร์ตเครื่อง |
+| Claude Code บอกว่าหา Git Bash ไม่เจอ | ตรวจว่าติดตั้ง Git for Windows แล้ว (ข้อ 1.1) ถ้ายังไม่หาย ส่งข้อความ error มาให้ Claude ดู |
+| ล็อกอินแล้วบอกว่าใช้ไม่ได้ | ตรวจว่าบัญชีเป็นแบบเสียเงิน แพ็กเกจฟรีใช้ Claude Code ไม่ได้ |
+
+ลิงก์ทางการ: <https://code.claude.com/docs/en/setup>
+
+---
+
+## ส่วนที่ 2: Roblox Studio MCP
+
+**ได้อะไร:** MCP คือช่องทางที่ให้ AI ใช้งานโปรแกรมได้ Roblox Studio รุ่นปี 2026 มีตัวนี้ **ในตัวแล้ว
+ไม่ต้องดาวน์โหลดเพิ่ม** พอเชื่อมกับ Claude Code (ส่วนที่ 1) Claude จะทำสิ่งเหล่านี้ได้:
+
+- กด Play / Stop เอง
+- รันโค้ด Luau ใน Studio เช่นคำสั่ง `game.ServerStorage.DevCommands:Invoke("status")` จาก
+  [tests/DEV_COMMANDS.md](tests/DEV_COMMANDS.md)
+- อ่าน Output เอง แล้วเทียบกับเช็กลิสต์ใน `docs/tests/`
+
+**ที่ยังต้องให้คุณทำ:** ความรู้สึกตอนเล่น (คุมง่ายไหม สนุกไหม), เล่นบนมือถือจริง, ทดสอบหลายคนพร้อมกัน
+และตัดสินว่าภาพดูดีไหม
+
+**ต้องมี:** ทำส่วนที่ 1 เสร็จแล้ว และ Roblox Studio รุ่นล่าสุด
+
+### 2.1 เตรียม place
+
+1. เปิด Roblox Studio (Studio อัปเดตตัวเองตอนเปิด ถ้าขึ้นหน้าอัปเดตให้รอจนเสร็จ)
+2. เปิด place **VOIDRA Dev** เท่านั้น ถ้ามี place อื่นเปิดอยู่ให้ปิดก่อน
+3. **File → Publish to Roblox** หนึ่งครั้ง เพื่อให้มีจุดย้อนกลับ ถ้ามีอะไรเสีย
+   ย้อนเวอร์ชันได้จากหน้า Creator Dashboard ของ place (Version History)
+4. เปิด `rojo serve` แล้วกด **Connect** ใน Rojo เหมือนทุกครั้ง
+
+### 2.2 เปิด Studio เป็น MCP server
+
+1. เปิดหน้าต่าง **Assistant** ใน Studio (ถ้าหาปุ่มไม่เจอ ดูหน้าทางการท้ายส่วนนี้ หรือส่งภาพหน้าจอมาให้ Claude ดู)
+2. ในหน้าต่าง Assistant กดปุ่ม **⋯** (สามจุด) → **Manage MCP Servers**
+   (บางรุ่นอาจชื่อ **Settings → MCP Servers**)
+3. เปิดสวิตช์ **Enable Studio as MCP server**
+
+### 2.3 เชื่อม Claude Code
+
+1. ในหน้าเดียวกัน กดขยายหัวข้อ **Quick connect**
+2. เปิดสวิตช์ **Claude Code**
+3. ถ้า Claude Code เปิดอยู่ ให้ปิด (`/exit`) แล้วพิมพ์ `claude` เปิดใหม่ในโฟลเดอร์โปรเจกต์
+
+**ถ้าไม่มีปุ่ม Quick connect:** ให้ทำตามหน้าทางการ <https://create.roblox.com/docs/studio/mcp>
+ซึ่งจะมีคำสั่ง `claude mcp add ...` สำหรับ Windows ให้ ห้ามใช้คำสั่งจากเว็บอื่น
+
+### 2.4 ตรวจว่าเชื่อมแล้ว
+
+ในหน้าต่างคำสั่ง (นอก Claude Code) รัน:
+
+```powershell
+claude mcp list
+```
+
+- [ ] มีรายการของ Roblox Studio และสถานะ `✔ Connected`
+
+หรือใน Claude Code พิมพ์ `/mcp` จะเห็นรายการ server และสถานะ
+
+### 2.5 ลองใช้ครั้งแรก
+
+ใน Claude Code พิมพ์:
+
+```text
+ใช้ Roblox Studio MCP: กด Play แล้วรัน game.ServerStorage.DevCommands:Invoke("status") ใน server
+จากนั้นอ่าน Output แล้วสรุปเป็นภาษาไทย แล้วกด Stop
+```
+
+- [ ] Claude ขออนุญาตก่อนใช้เครื่องมือของ Studio (อ่านแล้วกด Yes)
+- [ ] Claude สรุปผลได้ เช่นเลเวล ยศ และเควสปัจจุบัน
+
+ถ้าทำได้ ขั้นต่อไปคือให้ Claude เดินตาม `docs/tests/DEV_COMMANDS.md` แล้วไล่เช็กลิสต์อื่นต่อ
+
+### 2.6 ความปลอดภัยของ Studio MCP
+
+- AI **แก้ place ที่เปิดอยู่ได้จริง** จึงต้องใช้แค่ VOIDRA Dev และ publish เก็บไว้ก่อนเริ่ม (ข้อ 2.1)
+- ระหว่างที่เปิด MCP อยู่ **อย่าเปิด place ของคนอื่น** หรือ place ที่เปิดให้คนเล่นจริง
+- เลิกใช้แล้วให้ **ปิดสวิตช์ Enable Studio as MCP server**
+- ถ้าเปิด DataStore (Enable Studio Access to API Services) ไว้ การเทสจะบันทึกข้อมูลลง DataStore ของ VOIDRA Dev
+  ซึ่งไม่เป็นไร เพราะเป็น place ทดสอบ
+- ไม่ต้องให้รหัสผ่านหรือ cookie ใดๆ เลย ถ้ามีอะไรขอ แปลว่าผิดปกติ ให้หยุดทันที
+
+ลิงก์ทางการ: <https://create.roblox.com/docs/studio/mcp>
+
+---
+
+## ส่วนที่ 3: เปิดเว็บเอกสาร Roblox ให้ cloud session (session นี้)
+
+**ได้อะไร:** ตอนนี้ cloud session ถูกบล็อกจากเว็บเอกสาร Roblox ทำให้ Claude ตรวจ API จากหน้าทางการไม่ได้
+(ตัวอย่างล่าสุด: ยืนยันเรื่อง Command Bar โหลดโมดูลแยกไม่ได้) ขอแค่ **อ่านเอกสาร** ไม่ได้ส่งข้อมูลอะไรออกไป
+
+**โดเมนที่ขอ (2 ตัว):**
+
+```text
+create.roblox.com
+devforum.roblox.com
+```
+
+### วิธี A: ง่ายสุด (แนะนำ)
+
+ตอบในแชทว่า **"อนุญาตเพิ่มโดเมนเอกสาร Roblox"** แล้ว Claude จะส่งคำขอขึ้นมาเป็นการ์ดให้กดอนุมัติ
+การ์ดจะแสดงโดเมนที่จะเพิ่มทั้งหมดให้ตรวจก่อนกด
+
+### วิธี B: ตั้งค่าเอง
+
+1. เปิด <https://claude.ai/code>
+2. ในหน้าเริ่ม session ใหม่ คลิกปุ่มแรกในแถวใต้ช่องพิมพ์ข้อความ (ตัวเลือก environment)
+3. หา environment ที่ใช้อยู่ในหัวข้อ **Cloud** (ถ้าไม่เห็นให้กด **More**) เอาเมาส์ไปวางที่แถวนั้น
+   แล้วกดไอคอนตั้งค่าทางขวา
+4. กดแถว **Network access**
+5. ตรวจว่าเลือก **Limited** อยู่ (**อย่าเลือก Full** เพราะจะเปิดทุกเว็บ)
+6. ในช่อง **Allowed domains** พิมพ์โดเมนข้างบนบรรทัดละตัว
+7. **ติ๊ก Allow package managers ไว้เหมือนเดิม** (ห้ามเอาออก ไม่งั้นเครื่องมือของโปรเจกต์จะดาวน์โหลดไม่ได้)
+8. กด **Save changes**
+
+มีผลภายในประมาณ 1 นาที ถ้ายังถูกบล็อก ให้เริ่ม session ใหม่
+
+ลิงก์ทางการ: <https://code.claude.com/docs/en/cloud-environments>
+
+---
+
+## ส่วนที่ 4: luau-lsp ใน VS Code (ตัวตรวจ type ของ Luau)
+
+**ได้อะไร:** ใน cloud ผมรันตัวตรวจ type ไม่ได้ (ดาวน์โหลดไม่ได้) ถ้าคุณเปิดโปรเจกต์ใน VS Code
+ที่มี luau-lsp จะเห็นเส้นแดงตรงโค้ดที่ผิด แล้วส่งรายการ error มาให้ผมแก้ได้
+
+1. ติดตั้ง VS Code จาก <https://code.visualstudio.com> (ถ้ายังไม่มี)
+2. เปิด VS Code → กด `Ctrl+Shift+X` (Extensions) → ค้นหา **Luau Language Server**
+   ผู้สร้างต้องเป็น **JohnnyMorganz** → กด **Install**
+3. **File → Open Folder…** แล้วเลือกโฟลเดอร์โปรเจกต์
+4. extension จะสร้างไฟล์ `sourcemap.json` จาก Rojo เอง (ใช้ `rojo` ที่ติดตั้งด้วย Rokit ไว้แล้ว)
+   ไฟล์นี้อยู่ใน `.gitignore` แล้ว จะไม่ถูก commit
+5. เปิดไฟล์ใน `src/` สักไฟล์ แล้วดูแท็บ **Problems** (`Ctrl+Shift+M`)
+   - [ ] มีรายการปัญหาขึ้น (หรือไม่มีเลยก็ได้) และไม่มีข้อความว่า extension เริ่มทำงานไม่ได้
+6. ถ้ามีปัญหาขึ้น: คลิกขวาในแท็บ Problems → **Copy** แล้ววางให้ Claude
+
+ไม่ต้องติดตั้งปลั๊กอิน Studio ตัวเสริม (Luau Language Server Companion) ตอนนี้ยังไม่จำเป็น
+
+ลิงก์ทางการ: <https://github.com/JohnnyMorganz/luau-lsp>
+
+---
+
+## ส่วนที่ 5: Blender MCP (ยังไม่ต้องทำ รอตอนทำโมเดลจริง)
+
+**ได้อะไร:** Claude สั่ง Blender สร้างโมเดลได้ **บอกตรงๆ ว่า** ผมทำโมเดลง่ายๆ แบบ low-poly ได้ดี
+เช่นตึก graybox, ลังไม้, อาวุธทรงง่าย แต่ตัวละครหรืองานอาร์ตละเอียดยังทำได้ไม่ดีเท่าคนทำ
+
+**ระวัง:** เป็นโปรแกรมของบุคคลที่สาม (ไม่ใช่ของ Blender หรือ Anthropic) และ **รันโค้ด Python ใน Blender ได้ทุกอย่าง**
+
+**ต้องมี:** Blender 3.0 ขึ้นไป, Python 3.10 ขึ้นไป, โปรแกรม uv และ Claude Code (ส่วนที่ 1)
+
+### 5.1 ติดตั้ง
+
+1. ติดตั้ง Blender จาก <https://www.blender.org/download/> เท่านั้น
+2. ติดตั้ง uv: เปิด PowerShell แล้วรัน (ห้ามใช้ `pip install uv`)
+
+   ```powershell
+   winget install --id=astral-sh.uv -e
+   ```
+
+   แล้วปิด PowerShell แล้วเปิดใหม่
+3. เพิ่ม Blender MCP ให้ Claude Code พร้อมเปิดโหมดปลอดภัยและปิดการส่งข้อมูลการใช้งาน:
+
+   ```powershell
+   claude mcp add --env BLENDER_MCP_SAFE_MODE=1 --env DISABLE_TELEMETRY=true blender -- uvx mcp-for-blender
+   ```
+
+4. ติดตั้ง add-on เข้า Blender:
+
+   ```powershell
+   uvx mcp-for-blender install-addon
+   ```
+
+5. เปิด Blender → **Edit → Preferences → Add-ons** → ติ๊กเปิด **Interface: MCP for Blender**
+   (ถ้าไม่เห็น ให้รีสตาร์ต Blender)
+
+### 5.2 เชื่อมต่อ
+
+1. ใน Blender กด `N` ในช่องมุมมอง 3D เพื่อเปิดแถบด้านข้าง → แท็บ **MCP for Blender**
+2. กด **Connect to Claude** (ถ้ามีปุ่ม **Start MCP Server** ให้กดก่อน)
+3. ใน Claude Code พิมพ์ `/mcp` ต้องเห็น `blender` และสถานะเชื่อมต่อแล้ว
+
+### 5.3 ความปลอดภัยของ Blender MCP
+
+- **Save งานก่อนทุกครั้ง** และใช้ไฟล์สำเนา เพราะ AI รันโค้ดที่แก้หรือลบของในไฟล์ได้
+- ช่องเชื่อมต่อของ add-on **ไม่มีรหัสผ่านและไม่เข้ารหัส** ถ้า Windows Firewall ถาม ให้อนุญาตแค่
+  **Private network** หรือไม่อนุญาตเลย (ใช้ในเครื่องเดียวกันได้อยู่แล้ว)
+- อย่าเปิดไฟล์ `.blend` จากคนที่ไม่รู้จักระหว่างที่เปิด add-on
+- ถ้า Windows ขึ้น error 4551 (Smart App Control บล็อก) ให้ส่งข้อความ error มาให้ Claude ดู อย่าปิด Smart App Control เอง
+- เลิกใช้แล้วให้ปิด Blender หรือกดหยุด server ในแท็บ MCP for Blender
+
+### 5.4 เอาโมเดลเข้า Roblox
+
+Export จาก Blender เป็น `.fbx` → ใน Studio ใช้ **3D Importer** (ปุ่ม **Import 3D**)
+โมเดลที่อัปโหลดจะผ่านการตรวจของ Roblox ก่อนใช้ได้
+
+ลิงก์: <https://github.com/ahujasid/mcp-for-blender>
+
+---
+
+## ส่วนที่ 6: Figma
+
+เชื่อมไว้กับ session นี้แล้ว ไม่ต้องทำอะไร ใช้ตอนออกแบบหน้าจอ เช่น HUD, กระเป๋า, หน้า Core
+
+---
+
+## ส่วนที่ 7: Roblox Open Cloud API key (ยังไม่ต้องทำ)
+
+**ตอนนี้ไม่ต้องสร้าง** เพราะยังไม่มีงานที่ต้องใช้ ในอนาคตอาจใช้อัปโหลด asset หรือ publish อัตโนมัติ
+ถ้าถึงตอนนั้น Claude จะบอกก่อน และต้องทำตามกฎนี้:
+
+- สร้างให้ใช้ได้ **เฉพาะเกมทดสอบ** และให้สิทธิ์ **น้อยที่สุด** เท่าที่งานนั้นต้องใช้
+- ตั้ง **วันหมดอายุ** และจำกัด IP ถ้าทำได้
+- **ห้ามวางในแชทหรือใส่ในไฟล์โปรเจกต์** Claude จะขอผ่านฟอร์มลับของระบบ (คีย์ไปเก็บใน environment
+  และ Claude มองไม่เห็นค่าของคีย์)
+- ถ้าสงสัยว่าหลุด ให้ **ลบ (revoke) คีย์ทันที** ในหน้า Creator Dashboard แล้วสร้างใหม่
+
+---
+
+## สิ่งที่ไม่ต้องทำ และห้ามทำ
+
+- ไม่ต้องซื้อปลั๊กอิน, skill หรือบริการเสริมใดๆ
+- ห้ามติดตั้งปลั๊กอิน "Roblox AI" จาก Toolbox หรือเว็บที่ไม่รู้ที่มา ใช้ MCP ที่มากับ Studio เท่านั้น
+- ห้ามให้ AI เชื่อมกับ place ที่เปิดให้คนเล่นจริง หรือบัญชีที่มีเกมจริง
+- ห้ามส่ง cookie, รหัสผ่าน หรือรหัส 2FA ให้ใคร รวมถึง Claude
+
+---
+
+## เช็กลิสต์รายงานกลับ
+
+คัดลอกส่วนนี้ ใส่ผล แล้วส่งมาในแชท (ห้ามใส่ชื่อ Roblox, อีเมล หรือข้อมูลส่วนตัว):
+
+```text
+ส่วนที่ 3 เปิดโดเมนเอกสาร: ทำแล้ว (วิธี A / B) / ยังไม่ทำ
+ส่วนที่ 1 Claude Code: claude --version = ______  claude doctor: ผ่าน / มีปัญหา (ข้อความ: ______)
+ส่วนที่ 2 Studio MCP: claude mcp list ขึ้น Connected: ใช่ / ไม่ใช่
+          ลองให้ Claude รัน status แล้ว: ได้ / ไม่ได้ (ข้อความ: ______)
+ส่วนที่ 4 luau-lsp: ติดตั้งแล้ว / ยังไม่ทำ  จำนวน Problems: ______
+ส่วนที่ 5 Blender MCP: ยังไม่ทำ (ตามแผน)
+```
+
+## แหล่งอ้างอิง
+
+- Claude Code ติดตั้ง: <https://code.claude.com/docs/en/setup>
+- Claude Code กับ MCP: <https://code.claude.com/docs/en/mcp>
+- ตั้งค่า network ของ cloud environment: <https://code.claude.com/docs/en/cloud-environments>
+- Roblox Studio MCP (ทางการ): <https://create.roblox.com/docs/studio/mcp>
+- ประกาศ Studio MCP ในตัว: <https://devforum.roblox.com/t/assistant-updates-studio-built-in-mcp-server-and-playtest-automation/4474643>
+- luau-lsp: <https://github.com/JohnnyMorganz/luau-lsp>
+- Blender MCP: <https://github.com/ahujasid/mcp-for-blender>

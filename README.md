@@ -13,6 +13,7 @@ Monster Cores. Hobby project, work in progress.
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | What changed |
 | [docs/PHASE1_REVIEW.md](docs/PHASE1_REVIEW.md) | Phase 1 review (M8) and proposed Phase 2 plan (draft) |
 | [docs/ANIMATIONS.md](docs/ANIMATIONS.md) | How to make and add combat animations (Thai) |
+| [docs/CLAUDE_TOOLS_SETUP.md](docs/CLAUDE_TOOLS_SETUP.md) | Tools to connect to Claude (Claude Code, Studio MCP, ...) and how to set them up (Thai) |
 
 ## Code layout (Rojo)
 
