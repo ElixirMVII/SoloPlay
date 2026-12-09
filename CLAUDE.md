@@ -139,6 +139,9 @@ repository. Cloud sessions use the environment's network secrets.
 
 - Work only in the development test place. Never in a published live place,
   and never publish.
+- To change or inspect the running game, use `game.ServerStorage.DevCommands`
+  (`docs/tests/DEV_COMMANDS.md`), not `require(...)` from the Command Bar: the
+  Command Bar may get its own copy of a module.
 - Prefer play tests and reading the Output. Ask before running code that
   changes the place, saved data or DataStores.
   - In Studio, `PlayerDataService` saves to the place's real DataStore when
