@@ -108,9 +108,26 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M4 | Random room order and enemy groups | 🧪 | Test with [tests/P5-M4.md](tests/P5-M4.md) after P4-M6 |
 | P5-M5 | Special dungeon (Frenzy) | 🧪 | Test with [tests/P5-M5.md](tests/P5-M5.md) after P5-M4 |
 | P5-M6 | Movement sanity checks | 🧪 | Test with [tests/P5-M6.md](tests/P5-M6.md) (any time) |
-| P5-M7 | Load test tools | ⏳ | |
+| P5-M7 | Load test tools | 🧪 | Test with [tests/P5-M7.md](tests/P5-M7.md) after P5-M6 |
 | P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
 | P5-M9 | Phase 5 review | ⏳ | |
+
+## P5-M7 checklist
+
+- [x] DevCommands `stats`: players, runs, enemies, bots, server heartbeat FPS and worst frame
+      (10 s windows), physics FPS, memory, instances, network, movement pull backs; warnings
+      below 50 FPS or over 100 ms; repeat every 5–120 s or stop (`DevRules`, with tests)
+- [x] Studio-only `DungeonService:DevOpenRun(player, dungeonId, bots)`: opens a run for one
+      player with 0–2 bots, so many runs can be opened at once
+- [x] 12-player load test checklist in Thai ([tests/P5-M7.md](tests/P5-M7.md)), DEV_COMMANDS rows,
+      GDD v0.10.6
+- [ ] Developer: Studio load test with tests/P5-M7.md (fill in the results table)
+
+Known limits:
+- Studio runs every player window on one computer, so the numbers are worse than on a real
+  server; they show trends and leaks, not the final server size.
+- Players in the test stand still, so their runs end when they fall; the checklist says how
+  to open them again.
 
 ## P5-M6 checklist
 

@@ -114,6 +114,9 @@
 	  - Studio test switch: DungeonService:SetGateRule(dungeonId, ruleId) keeps that rule on the
 	    dungeon's Gates; SetGateRule(dungeonId, nil) goes back to rolling. Refused outside
 	    Studio.
+
+	P5-M7 (load tests): DungeonService:DevOpenRun(player, dungeonId, bots) opens a run for one
+	player with 0-2 bots without the Gate checks (docs/tests/P5-M7.md). Refused outside Studio.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -1073,6 +1076,50 @@ function DungeonService:SetGateRule(dungeonId: string, ruleId: string?): boolean
 	end
 	print(`[VOIDRA][Dungeon] Special rule for {dungeonId} (Studio test): {ruleId or "rolled again"}`)
 	rollGateRules()
+	return true
+end
+
+-- P5-M7, Studio only (load tests, docs/tests/P5-M7.md): opens a run of `dungeonId` for
+-- `player` alone, with `bots` bots (0 to BotConfig.MaxBots), as if they had used the Gate
+-- from beside it. Skips the Power, distance and cooldown checks; a free slot is still needed.
+function DungeonService:DevOpenRun(player: Player, dungeonId: string, bots: number?): boolean
+	if not RunService:IsStudio() then
+		warn("[VOIDRA][Dungeon] DevOpenRun is for Studio tests only")
+		return false
+	end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent == nil then
+		warn(`[VOIDRA][Dungeon] DevOpenRun: not a player in the game: {tostring(player)}`)
+		return false
+	end
+	if sessionOf[player] then
+		warn(`[VOIDRA][Dungeon] DevOpenRun: {player.Name} is already in a run`)
+		return false
+	end
+	if not player.Character then
+		warn(`[VOIDRA][Dungeon] DevOpenRun: {player.Name} has no character yet`)
+		return false
+	end
+	local gate: GateEntry? = nil
+	for _, entry in gateEntries do
+		if entry.DungeonId == dungeonId then
+			gate = entry
+			break
+		end
+	end
+	if not gate then
+		warn(`[VOIDRA][Dungeon] DevOpenRun: no Gate for {tostring(dungeonId)}`)
+		return false
+	end
+	local slot = DungeonRules.freeSlot(usedSlots, DungeonConfig.Session.MaxSessions)
+	if not slot then
+		warn(`[VOIDRA][Dungeon] DevOpenRun: every slot is in use ({DungeonConfig.Session.MaxSessions} runs)`)
+		return false
+	end
+	local count = if type(bots) == "number" and bots == bots then bots else 0
+	count = math.clamp(math.floor(count), 0, BotConfig.MaxBots)
+	print(`[VOIDRA][Dungeon] DevOpenRun (Studio test): {player.Name} opens {gate.DungeonId} with {count} bot(s)`)
+	enterAllowedAt[player] = os.clock() + DungeonConfig.Session.EnterCooldownSeconds
+	startRun(gate, { player }, slot, count)
 	return true
 end
 

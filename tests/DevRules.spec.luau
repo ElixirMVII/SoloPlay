@@ -157,4 +157,69 @@ test("isPassable refuses functions, threads, loops and odd keys", function()
 	equal(DevRules.isPassable(deep), false, "too deep")
 end)
 
+local function serverStats(overrides: { [string]: any }?): DevRules.ServerStats
+	local input: { [string]: any } = {
+		WindowSeconds = 10.02,
+		Players = 12,
+		Runs = 4,
+		Enemies = 23,
+		Bots = 8,
+		HeartbeatFps = 59.94,
+		WorstFrameMs = 33.4,
+		PhysicsFps = 60,
+		MemoryMb = 812.6,
+		Instances = 48210,
+		SendKbps = 95.25,
+		ReceiveKbps = 12.04,
+		PullBacks = 2,
+	}
+	for key, value in overrides or {} do
+		input[key] = value
+	end
+	return input :: any
+end
+
+test("describeServerStats prints four lines in a fixed order", function()
+	local lines = DevRules.describeServerStats(serverStats())
+	equal(#lines, 4, "line count")
+	equal(lines[1], "Server stats (last 10 s): 12 player(s), 4 run(s), 23 enemies, 8 bot(s)", "counts")
+	equal(lines[2], "Heartbeat 59.9 FPS (worst frame 33 ms), physics 60.0 FPS", "frames")
+	equal(lines[3], "Memory 813 MB, 48210 instances, DataSendKbps 95.2, DataReceiveKbps 12.0", "memory and network")
+	equal(lines[4], "Movement pull backs since start: 2", "pull backs")
+end)
+
+test("statsWarnings is empty when the server keeps up", function()
+	equal(#DevRules.statsWarnings(serverStats()), 0, "no warnings")
+	local limits = DevRules.STATS_LIMITS
+	local edge = serverStats({
+		HeartbeatFps = limits.MinHeartbeatFps,
+		WorstFrameMs = limits.MaxWorstFrameMs,
+		PhysicsFps = limits.MinPhysicsFps,
+	})
+	equal(#DevRules.statsWarnings(edge), 0, "exactly at the limits is fine")
+end)
+
+test("statsWarnings names each number that is out of range", function()
+	local warnings =
+		DevRules.statsWarnings(serverStats({ HeartbeatFps = 41.26, WorstFrameMs = 250.4, PhysicsFps = 30 }))
+	equal(#warnings, 3, "three warnings")
+	equal(warnings[1], "heartbeat 41.3 FPS is below 50", "heartbeat")
+	equal(warnings[2], "a frame took 250 ms (over 100)", "worst frame")
+	equal(warnings[3], "physics 30.0 FPS is below 50", "physics")
+	local first = DevRules.statsWarnings(serverStats({ WindowSeconds = 0, HeartbeatFps = 0, WorstFrameMs = 0 }))
+	equal(#first, 0, "no heartbeat numbers yet: no heartbeat warning")
+end)
+
+test("statsInterval: once, stop, or a repeat kept within the limits", function()
+	equal(DevRules.statsInterval(nil), nil, "nothing: print once")
+	equal(DevRules.statsInterval("10"), nil, "a string is not a number")
+	equal(DevRules.statsInterval(0 / 0), nil, "NaN")
+	equal(DevRules.statsInterval(0), 0, "0 stops")
+	equal(DevRules.statsInterval(-1), 0, "below 0 stops")
+	equal(DevRules.statsInterval(3), DevRules.STATS_MIN_INTERVAL, "too often")
+	equal(DevRules.statsInterval(500), DevRules.STATS_MAX_INTERVAL, "too rare")
+	equal(DevRules.statsInterval(math.huge), DevRules.STATS_MAX_INTERVAL, "infinity")
+	equal(DevRules.statsInterval(10.7), 10, "whole seconds")
+end)
+
 Harness.finish("DevRules")

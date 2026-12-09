@@ -17,6 +17,7 @@
 	  D:Invoke("help")
 	  D:Invoke("status")         -- the first player (or pass a Player or a player name)
 	  D:Invoke("fresh")          -- turn the first player into a new player, then kick them
+	  D:Invoke("stats")          -- P5-M7: server load numbers; ("stats", 10) every 10 s, ("stats", 0) stops
 	  D:Invoke("RankService", "ResetRank", game.Players:GetPlayers()[1])
 
 	The last form runs any public method of a started service, as the game's own copy of the
@@ -33,9 +34,11 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
+local Stats = game:GetService("Stats")
 
 local DevRules = require(ServerScriptService.ServerModules.DevRules)
 local ProfileSchema = require(ServerScriptService.ServerModules.ProfileSchema)
+local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local PowerService = require(script.Parent.PowerService)
 local QuestService = require(script.Parent.QuestService)
@@ -48,6 +51,8 @@ local HELP = {
 	`Studio test commands (Command Bar, Server mode). local D = game.ServerStorage.{BINDABLE_NAME}`,
 	`  D:Invoke("status" [, player])   level, rank, Power, Gold, quest, Cores, materials, flags`,
 	`  D:Invoke("fresh" [, player])    reset to a brand-new player's profile, then kick (press Stop, then Play)`,
+	`  D:Invoke("stats" [, seconds])   server load: players, runs, enemies, bots, FPS, memory, network`,
+	"      with seconds: repeat that often (5-120); 0 stops",
 	`  D:Invoke("<Service>", "<Method>", args...)   run a service method in the live game`,
 	`      e.g. D:Invoke("ProgressionService", "GrantExp", game.Players:GetPlayers()[1], 500, "test")`,
 	"  player: a Player, a player's name, or nothing for the first player",
@@ -55,6 +60,13 @@ local HELP = {
 
 -- Service name -> the game's own module table (filled in Start, in Studio only).
 local services: { [string]: any } = {}
+
+-- P5-M7: server frame times, in windows of STATS_WINDOW_SECONDS (Studio only).
+type FrameWindow = { Time: number, Frames: number, Worst: number }
+local STATS_WINDOW_SECONDS = 10
+local frameWindow: FrameWindow = { Time = 0, Frames = 0, Worst = 0 }
+local lastWindow: FrameWindow? = nil
+local statsThread: thread? = nil
 
 local DevService = {}
 
@@ -125,6 +137,71 @@ local function fresh(player: Player): boolean
 	return true
 end
 
+-- P5-M7: children of Workspace.Runtime.<name> (0 if the folder is missing).
+local function runtimeCount(name: string): number
+	local runtime = workspace:FindFirstChild("Runtime")
+	local folder = runtime and runtime:FindFirstChild(name)
+	return if folder then #folder:GetChildren() else 0
+end
+
+-- P5-M7: prints the server's load numbers (and warnings), and returns them as text.
+local function printStats(): string
+	local window = lastWindow or frameWindow
+	local input: DevRules.ServerStats = {
+		WindowSeconds = window.Time,
+		Players = #Players:GetPlayers(),
+		Runs = runtimeCount("DungeonSessions"),
+		Enemies = runtimeCount("Enemies"),
+		Bots = runtimeCount("Bots"),
+		HeartbeatFps = if window.Time > 0 then window.Frames / window.Time else 0,
+		WorstFrameMs = window.Worst * 1000,
+		PhysicsFps = workspace:GetRealPhysicsFPS(),
+		MemoryMb = Stats:GetTotalMemoryUsageMb(),
+		Instances = Stats.InstanceCount,
+		SendKbps = Stats.DataSendKbps,
+		ReceiveKbps = Stats.DataReceiveKbps,
+		PullBacks = MovementService:GetPullBacks(),
+	}
+	local lines = DevRules.describeServerStats(input)
+	for _, line in lines do
+		say(line)
+	end
+	for _, warning in DevRules.statsWarnings(input) do
+		warn(`{PREFIX} Load warning: {warning}`)
+		table.insert(lines, "Load warning: " .. warning)
+	end
+	return table.concat(lines, "\n")
+end
+
+-- P5-M7: "stats" once, every `value` seconds, or (0) stop repeating.
+local function statsCommand(value: unknown): string?
+	local interval = DevRules.statsInterval(value)
+	if value ~= nil and interval == nil then
+		warn(`{PREFIX} stats: give a number of seconds (or 0 to stop), not {tostring(value)}`)
+		return nil
+	end
+	if statsThread then
+		task.cancel(statsThread)
+		statsThread = nil
+	end
+	if interval == 0 then
+		say("Stats: stopped repeating")
+		return "stopped"
+	end
+	local text = printStats()
+	if interval then
+		local every = interval
+		say(`Stats: printing every {every} s; D:Invoke("stats", 0) stops`)
+		statsThread = task.delay(every, function()
+			while true do
+				printStats()
+				task.wait(every)
+			end
+		end)
+	end
+	return text
+end
+
 local COMMANDS: { [string]: (Player) -> any } = {
 	status = status,
 	fresh = fresh,
@@ -158,6 +235,9 @@ local function onInvoke(first: unknown, ...: any): ...any
 	if first == nil or first == "help" then
 		return help()
 	end
+	if first == "stats" then
+		return statsCommand(...)
+	end
 	local command = if type(first) == "string" then COMMANDS[first] else nil
 	if not command then
 		warn(`{PREFIX} unknown command {tostring(first)}; try D:Invoke("help")`)
@@ -190,6 +270,16 @@ function DevService:Start()
 	if old then
 		old:Destroy()
 	end
+	-- P5-M7: server frame times for "stats".
+	RunService.Heartbeat:Connect(function(deltaTime: number)
+		frameWindow.Time += deltaTime
+		frameWindow.Frames += 1
+		frameWindow.Worst = math.max(frameWindow.Worst, deltaTime)
+		if frameWindow.Time >= STATS_WINDOW_SECONDS then
+			lastWindow = frameWindow
+			frameWindow = { Time = 0, Frames = 0, Worst = 0 }
+		end
+	end)
 	local bindable = Instance.new("BindableFunction")
 	bindable.Name = BINDABLE_NAME
 	bindable.OnInvoke = onInvoke

@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.5
+**Document version:** 0.10.6
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -99,8 +99,10 @@ original worldbuilding, enemies, quests, and visual identity.
   tests wait (§17.8). P5-M1 (Gold and selling at the Market, profile
   version 4), P5-M2 (Core crafting at the Forge), P5-M3 (Core quality
   and re-rolls, profile version 5), P5-M4 (random room order and enemy
-  groups in D runs), P5-M5 (the Frenzy special dungeon) and P5-M6
-  (movement sanity checks, `MovementService`) are written.
+  groups in D runs), P5-M5 (the Frenzy special dungeon), P5-M6
+  (movement sanity checks, `MovementService`) and P5-M7 (Studio load
+  test tools: DevCommands `stats`, `DungeonService:DevOpenRun`) are
+  written.
 
 ------------------------------------------------------------------------
 
@@ -1151,7 +1153,7 @@ ServerScriptService
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
 │  ├─ PowerService                       [P2] server-side Power calculation; [P4-M4] socketed Core
-│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup; [P5-M4] rolls each run's layout; [P5-M5] Gates' special rules, run rule
+│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup; [P5-M4] rolls each run's layout; [P5-M5] Gates' special rules, run rule; [P5-M7] DevOpenRun (Studio)
 │  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute; [P4-M5] trial promotion (PromotesTo); [P5-M5] special rule material bonus
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
@@ -1160,7 +1162,7 @@ ServerScriptService
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
 │  ├─ MovementService                    [P5-M6] movement sanity checks (pull back, log), server teleports (Teleport), dodge allowance
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
-│  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, call a service method); listed last
+│  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, stats [P5-M7], call a service method); listed last
 │  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic); [P5-M3] rolled quality, re-roll of the socketed Core
 │  └─ ClassService                       [P6]
 └─ ServerModules/
@@ -1175,7 +1177,7 @@ ServerScriptService
    ├─ MovementRules                      [P5-M6] movement allowance: step, grace, grant, config check (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
-   ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines (pure)
+   ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines, server stats lines and warnings [P5-M7] (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
    ├─ ProfileSession                     [P2] load / save one profile with retries (pure, store passed in)
    ├─ MemoryStore                        [P2] in-memory store: Studio without DataStore access, Lune tests
@@ -1800,6 +1802,7 @@ placeholder to tune in playtests.
 | Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
 | Movement checks, details (P5-M6) | Every 0.25 s each character spends its horizontal distance from an allowance that grows at the **server's** WalkSpeed × 1.25 + 4 studs/s, kept up to 1.5 s' worth (lag spikes); an accepted dodge adds 18 studs; server teleports go through `MovementService:Teleport` (1 s grace); height is never checked. Too far = pulled back to the last good spot and logged (one line per player per 2 s); no kick or ban. The numbers live in server-only `ServerConfig/MovementConfig` | Catches speed and teleport cheats without flagging dodge, lag, falls or server teleports; flying and noclip are later work |
 | Load tests | A Studio-only server stats readout and a 12-player test checklist (Studio Local Server with players) | Server size question (§20.2) |
+| Load tests, details (P5-M7) | DevCommands `stats` prints players, runs, enemies, bots, server heartbeat FPS and the worst frame (10 s windows), physics FPS, memory, instances, network and movement pull backs; it warns below **50 FPS** or over **100 ms** a frame, and repeats every 5–120 s. `DungeonService:DevOpenRun` (Studio only) opens a run with 0–2 bots for one player without the Gate checks, so the checklist can fill every slot: Hub, all in runs, back in the Hub, at 4, 8 and the most players Studio allows (target 12) | All in the existing DevCommands, so no new remote or live-server code; Studio puts every client on one computer, so the numbers show trends and leaks, and the server size (§20.2) stays 12 until real playtests |
 
 | # | Milestone | Done when |
 |---|---|---|
@@ -1970,6 +1973,16 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.10.6
+- P5-M7: load test tools (§17.8, Studio only): DevCommands `stats`
+  (server load lines and warnings; `DevRules.describeServerStats`,
+  `statsWarnings`, `statsInterval`, with tests) and
+  `DungeonService:DevOpenRun` (a run with bots for one player, without
+  the Gate checks); a 12-player load test checklist with a results table
+  (`docs/tests/P5-M7.md`). The server size stays 12 until the results
+  come in (§20.2) (decision details added to the §17.8 table). §1.3,
+  §14.2.
 
 ### v0.10.5
 - P5-M6: movement sanity checks (§17.8, §21): `MovementService` (after

@@ -9,6 +9,8 @@
 	  - resetInPlace: turn a profile into a new player's profile without replacing the table
 	  - describeStatus: the lines the "status" command prints
 	  - isPassable: whether a result can go back through a BindableFunction
+	  - P5-M7: describeServerStats and statsWarnings: the lines the "stats" command prints
+	    (load tests, docs/tests/P5-M7.md); statsInterval: how often it repeats
 ]]
 
 local DevRules = {}
@@ -37,6 +39,34 @@ export type StatusInput = {
 	Flags: { [string]: boolean },
 	MemoryOnly: boolean,
 }
+
+-- P5-M7: what the "stats" command measured (DevService fills it in).
+export type ServerStats = {
+	WindowSeconds: number, -- the heartbeat numbers cover this long
+	Players: number,
+	Runs: number, -- dungeon runs open now
+	Enemies: number,
+	Bots: number,
+	HeartbeatFps: number, -- server frames per second over the window
+	WorstFrameMs: number, -- the longest server frame in the window
+	PhysicsFps: number,
+	MemoryMb: number,
+	Instances: number,
+	SendKbps: number, -- Stats.DataSendKbps
+	ReceiveKbps: number, -- Stats.DataReceiveKbps
+	PullBacks: number, -- MovementService pull backs since the server started
+}
+
+-- P5-M7: below or above these, statsWarnings says so (starting values for the load test).
+DevRules.STATS_LIMITS = table.freeze({
+	MinHeartbeatFps = 50,
+	MaxWorstFrameMs = 100,
+	MinPhysicsFps = 50,
+})
+
+-- P5-M7: shortest and longest repeat of the "stats" command (seconds).
+DevRules.STATS_MIN_INTERVAL = 5
+DevRules.STATS_MAX_INTERVAL = 120
 
 -- The method a test call names, or nil and the reason. `services` maps a service name to its
 -- module table. Only functions count, so signals and other fields cannot be called.
@@ -150,6 +180,70 @@ end
 -- threads, no loops, and table keys that are strings or numbers.
 function DevRules.isPassable(value: any): boolean
 	return passable(value, 1, {})
+end
+
+-- P5-M7: the lines the "stats" command prints.
+function DevRules.describeServerStats(input: ServerStats): { string }
+	return {
+		string.format(
+			"Server stats (last %d s): %d player(s), %d run(s), %d enemies, %d bot(s)",
+			math.floor(input.WindowSeconds + 0.5),
+			input.Players,
+			input.Runs,
+			input.Enemies,
+			input.Bots
+		),
+		string.format(
+			"Heartbeat %.1f FPS (worst frame %d ms), physics %.1f FPS",
+			input.HeartbeatFps,
+			math.floor(input.WorstFrameMs + 0.5),
+			input.PhysicsFps
+		),
+		string.format(
+			"Memory %d MB, %d instances, DataSendKbps %.1f, DataReceiveKbps %.1f",
+			math.floor(input.MemoryMb + 0.5),
+			input.Instances,
+			input.SendKbps,
+			input.ReceiveKbps
+		),
+		`Movement pull backs since start: {input.PullBacks}`,
+	}
+end
+
+-- P5-M7: what looks wrong in `input` (empty when everything is within STATS_LIMITS).
+function DevRules.statsWarnings(input: ServerStats): { string }
+	local limits = DevRules.STATS_LIMITS
+	local warnings: { string } = {}
+	-- No heartbeat numbers yet (the first frame after Start): nothing to judge.
+	if input.WindowSeconds > 0 and input.HeartbeatFps < limits.MinHeartbeatFps then
+		table.insert(
+			warnings,
+			string.format("heartbeat %.1f FPS is below %d", input.HeartbeatFps, limits.MinHeartbeatFps)
+		)
+	end
+	if input.WorstFrameMs > limits.MaxWorstFrameMs then
+		table.insert(
+			warnings,
+			string.format("a frame took %d ms (over %d)", math.floor(input.WorstFrameMs + 0.5), limits.MaxWorstFrameMs)
+		)
+	end
+	if input.PhysicsFps < limits.MinPhysicsFps then
+		table.insert(warnings, string.format("physics %.1f FPS is below %d", input.PhysicsFps, limits.MinPhysicsFps))
+	end
+	return warnings
+end
+
+-- P5-M7: the "stats" command's second value. nil: print once (returns nil). 0 or less: stop
+-- repeating (returns 0). A number: repeat every that many seconds, kept within
+-- STATS_MIN_INTERVAL..STATS_MAX_INTERVAL. Anything else: nil.
+function DevRules.statsInterval(value: unknown): number?
+	if type(value) ~= "number" or value ~= value then
+		return nil
+	end
+	if value <= 0 then
+		return 0
+	end
+	return math.clamp(math.floor(value), DevRules.STATS_MIN_INTERVAL, DevRules.STATS_MAX_INTERVAL)
 end
 
 return DevRules

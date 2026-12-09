@@ -5,6 +5,16 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M7 load test tools (Studio only)
+- New DevCommands command `stats`: prints the server's load (players, dungeon runs, enemies,
+  bots, server and physics FPS, the slowest frame, memory, instances, network) and an orange
+  `Load warning` line when the server falls behind. `Invoke("stats", 10)` repeats it every
+  10 seconds; `Invoke("stats", 0)` stops.
+- New Studio-only `DungeonService:DevOpenRun(player, "GrayboxD", 2)`: opens a run with bots
+  for a player at once, so a load test can fill every slot.
+- A 12-player load test checklist with a results table: `docs/tests/P5-M7.md` (Thai).
+- 4 new unit tests (370 in total).
+
 ### Added: P5-M6 movement sanity checks
 - New `MovementService` (server): 4 times a second it checks how far each character moved
   (left/right and forward/back) against what the server's walk speed allows, with slack and
