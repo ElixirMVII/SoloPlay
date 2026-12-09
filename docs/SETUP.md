@@ -247,6 +247,11 @@ StarterPlayer
    ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้ม
    `[VOIDRA][Data] ... nothing will be saved` ซึ่งปกติในตอนนี้ (ดู [tests/P2-M1.md](tests/P2-M1.md))
 
+   คอลัมน์ขวาสุดของแต่ละบรรทัดบอกว่าข้อความมาจากไหน (`Server`, `Client` หรือ `Studio`)
+   บรรทัดที่ลงท้ายด้วย `- Studio` มาจากตัว Studio เอง ไม่ใช่โค้ดเกมของเรา เช่น
+   `ContentId: rbxassetid://... failed due to: Asset type does not match requested type`
+   ข้ามได้ ถ้าไม่แน่ใจให้ส่งมาให้ Claude ดู
+
 4. กด **Stop** (Shift+F5)
 
 ### Test 2: แก้โค้ดแล้วย้อนกลับด้วย Git
@@ -254,12 +259,13 @@ StarterPlayer
 1. ใน GitHub Desktop: **Repository → Show in Explorer**
 2. เปิดไฟล์ `src\server\Services\CombatService.luau` ด้วย Notepad
    (คลิกขวา → Open with → Notepad)
-3. แก้บรรทัด `function CombatService:Start() end` ให้เป็น:
+3. หาบรรทัด `function CombatService:Start()` (ใกล้ท้ายไฟล์) แล้วเพิ่มบรรทัด `print` ไว้ใต้บรรทัดนั้นทันที
+   ให้หน้าตาเป็นแบบนี้ (บรรทัดอื่นไม่ต้องแตะ):
 
    ```lua
    function CombatService:Start()
    	print("Hello from CombatService")
-   end
+   	combatAction.OnServerEvent:Connect(onCombatAction)
    ```
 
 4. Save ไฟล์ → ใน Studio สคริปต์ CombatService จะเปลี่ยนตามเองภายใน 1–2 วินาที

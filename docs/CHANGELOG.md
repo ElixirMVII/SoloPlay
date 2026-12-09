@@ -5,6 +5,11 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Docs: setup guide fixes from the first Studio session
+- `docs/SETUP.md` Test 2 pointed at a line (`function CombatService:Start() end`) that no
+  longer exists; it now adds the `print` inside the current `Start` function.
+- Test 1 explains that Output lines ending in `- Studio` come from Studio itself, not the game.
+
 ### P3b-M5 Phase 3b review
 - `docs/PHASE3B_REVIEW.md` (draft): isolation between parties and runs, cleanup and
   per-member reward review, known limits, proposed Phase 3c plan (bots, after the Phase 3b

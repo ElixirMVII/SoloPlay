@@ -9,7 +9,7 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 
 | # | Milestone | Status | Notes |
 |---|---|---|---|
-| M0 | Project foundation | 🧪 | Code delivered. Developer follows [SETUP.md](SETUP.md) Tests 1–4 |
+| M0 | Project foundation | 🧪 | Code delivered. [SETUP.md](SETUP.md) Test 1 passed in Studio (10 server / 12 client modules); Tests 2–4 next |
 | M1 | Test arena, movement, camera | 🧪 | Built while the developer was away; test with [tests/M1.md](tests/M1.md) after M0 |
 | M2 | Input abstraction + touch controls | 🧪 | Test with [tests/M2.md](tests/M2.md) after M1 |
 | M3 | Server combat core + training dummy | 🧪 | Test with [tests/M3.md](tests/M3.md) after M2 |
