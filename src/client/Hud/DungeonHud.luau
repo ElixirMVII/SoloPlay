@@ -9,6 +9,7 @@
 
 	  local hud = DungeonHud.create(screenGui)
 	  hud.setRun("D Rank · Graybox Gate", "Enemies left 2 · 14:32")   -- nil hides it
+	  hud.setRun(title, info, "Dodge out of red areas")               -- P4-M3: a room hint line
 	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120,
 	                Bots = "Bots: 2 bots" })                          -- Bots: P3c-M1, optional
 	  hud.setGate(nil)                                                -- hides the Gate card
@@ -28,7 +29,7 @@ export type GateCard = {
 }
 
 export type Hud = {
-	setRun: (title: string?, info: string?) -> (),
+	setRun: (title: string?, info: string?, hint: string?) -> (),
 	setGate: (card: GateCard?) -> (),
 	setBoss: (name: string?, health: number, maxHealth: number) -> (),
 	setRewards: (lines: { string }?) -> (),
@@ -45,6 +46,9 @@ local BOSS_BAR_COLOR = Color3.fromRGB(200, 60, 70)
 local BAR_BACK_COLOR = Color3.fromRGB(30, 30, 36)
 local BOSS_BAR_SIZE = Vector2.new(360, 14)
 local REWARD_COLOR = Color3.fromRGB(240, 200, 70)
+local HINT_COLOR = Color3.fromRGB(150, 220, 255)
+-- A hint longer than this wraps onto a second line.
+local HINT_MAX_WIDTH = 420
 -- Most reward lines shown (materials, an item, a note).
 local MAX_REWARD_LINES = 5
 
@@ -108,6 +112,12 @@ function DungeonHud.create(parent: Instance): Hud
 	run.Parent = parent
 	local runTitle = line(run, 1, 18, GATE_COLOR, true)
 	local runInfo = line(run, 2, 16, TEXT_COLOR, false)
+	-- P4-M3: the room's hint (Tutorial Gate), wrapped if long.
+	local runHint = line(run, 3, 15, HINT_COLOR, false)
+	runHint.AutomaticSize = Enum.AutomaticSize.Y
+	runHint.Size = UDim2.fromOffset(HINT_MAX_WIDTH, 0)
+	runHint.TextWrapped = true
+	runHint.Visible = false
 
 	-- Above the bottom HUD, while the Gate's prompt is on screen.
 	local gate = panel("GateCard")
@@ -154,11 +164,13 @@ function DungeonHud.create(parent: Instance): Hud
 	end
 
 	local hud: Hud = {
-		setRun = function(title: string?, info: string?)
+		setRun = function(title: string?, info: string?, hint: string?)
 			run.Visible = title ~= nil
 			runTitle.Text = title or ""
 			runInfo.Text = info or ""
 			runInfo.Visible = info ~= nil and info ~= ""
+			runHint.Text = hint or ""
+			runHint.Visible = hint ~= nil and hint ~= ""
 		end,
 
 		setGate = function(card: GateCard?)

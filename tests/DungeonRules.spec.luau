@@ -11,9 +11,9 @@ local BotConfig = require("../src/shared/Config/BotConfig")
 local test, equal = Harness.test, Harness.equal
 
 -- Enemy types DungeonService can spawn (EnemyService:SpawnEnemy).
-local SPAWNABLE = { Grunt = true, HollowWarden = true }
+local SPAWNABLE = { Grunt = true, HollowWarden = true, RiftImp = true, RiftWhelp = true }
 -- Bosses and their DetectRange (EnemyConfig cannot be loaded here: it uses Roblox types).
-local BOSS_DETECT_RANGE = { HollowWarden = 30 }
+local BOSS_DETECT_RANGE = { HollowWarden = 30, RiftWhelp = 24 }
 
 local function goodFacts(): DungeonRules.EntryFacts
 	return {
@@ -371,6 +371,22 @@ test("every dungeon has a known rank, rooms and spawnable enemies", function()
 		end
 	end
 	equal(count >= 1, true, "at least one dungeon")
+end)
+
+test("room hints are short text (P4-M3)", function()
+	local hints = 0
+	for id, dungeon in DungeonConfig.Dungeons do
+		for _, room in dungeon.Rooms do
+			local hint = room.Hint
+			if hint ~= nil then
+				hints += 1
+				equal(type(hint) == "string" and #hint > 0, true, `{id} {room.Name} hint is text`)
+				equal(#hint <= DungeonConfig.MaxHintLength, true, `{id} {room.Name} hint is {#hint} long`)
+			end
+		end
+	end
+	equal(hints >= 4, true, "the Tutorial Gate has a hint in every room")
+	equal(RankConfig.Gates[DungeonConfig.Dungeons.Tutorial.Rank].MinPower, 0, "anyone may enter")
 end)
 
 test("every enemy stands inside its room", function()

@@ -14,17 +14,27 @@
 	    profile with the reward. Both are in the same profile table and nothing in between
 	    yields, so they are always saved together: a crash before the next save loses both,
 	    never only one. A run whose id is already in the profile gives nothing more.
-	  - The player is told with PlayerStateSync("Rewards", { Materials, Item, BagFull }).
+	  - The player is told with PlayerStateSync("Rewards", { Materials, Item, BagFull, Core }).
 	  - No remote reaches this service: a client cannot ask for a reward.
 
-	Server-only test tool (Command Bar, docs/tests/P3a-M4.md):
+	P4-M3 (first 5 minutes, GDD §29): a dungeon whose loot has FirstClear (the Tutorial Gate)
+	also gives a Monster Core on the player's first clear. The profile flag (Flags.TutorialDone)
+	is set in the same step as the Core is added, with nothing in between that yields, so the
+	Core is given at most once per player, ever (flags are never removed). The flag is copied
+	to the "TutorialDone" player attribute, which the client uses to show the next goal.
+
+	Server-only test tools (Command Bar, docs/tests/P3a-M4.md, P4-M3.md):
 	  RewardService:GrantRunRewards(player, runId, dungeonId) → status, reward
 	  The same runId a second time returns "AlreadyGranted" and gives nothing.
+	  RewardService:ResetTutorial(player) → the player is a new hunter again for the tutorial:
+	  the flag is cleared and their tutorial Cores are removed.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
@@ -33,14 +43,23 @@ local RewardRules = require(ServerScriptService.ServerModules.RewardRules)
 local DungeonService = require(script.Parent.DungeonService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProfileSchema = require(ServerScriptService.ServerModules.ProfileSchema)
 
 export type GrantStatus = "Granted" | "AlreadyGranted" | "NotLoaded" | "NoLoot"
+
+-- The profile flag that marks the Tutorial Gate as cleared (LootConfig.Runs.Tutorial).
+local TUTORIAL_FLAG = "TutorialDone"
 
 local catalog: RewardRules.Catalog = ItemConfig :: any
 local random = Random.new()
 local stateSync: RemoteEvent
 
 local RewardService = {}
+
+-- Flags the client may know about, as player attributes (P4-M3).
+local function publishFlags(player: Player, profile: ProfileSchema.Profile)
+	player:SetAttribute("TutorialDone", profile.Flags[TUTORIAL_FLAG] == true)
+end
 
 local function nextNumber(): number
 	return random:NextNumber()
@@ -81,16 +100,54 @@ function RewardService:GrantRunRewards(
 	end
 	local added = InventoryService:GrantMaterials(player, reward.Materials) or {}
 
+	-- P4-M3: the first-clear Core. The flag is set only if the Core was really added (a full
+	-- Core list keeps it for a later clear).
+	local coreType, flag = RewardRules.firstClearCore(loot :: any, profile.Flags)
+	local coreGiven: string? = nil
+	if coreType and flag and InventoryService:GrantCore(player, coreType) then
+		profile.Flags[flag] = true
+		coreGiven = coreType
+		print(`[VOIDRA][Reward] {player.Name}: first clear of {dungeonId}, flag {flag} set`)
+		publishFlags(player, profile)
+	end
+
 	print(
 		`[VOIDRA][Reward] {player.Name} got {RewardRules.describe(reward, catalog)}`
 			.. `{if bagFull then " (bag full: materials instead of an item)" else ""}`
+			.. `{if coreGiven then " and " .. CoreConfig.Cores[coreGiven].DisplayName else ""}`
 	)
 	stateSync:FireClient(player, "Rewards", {
 		Materials = added,
 		Item = reward.Item,
 		BagFull = bagFull,
+		Core = coreGiven,
 	})
 	return "Granted", reward
+end
+
+-- Server-only test tool (no remote reaches it): clears the tutorial flag and removes the
+-- tutorial's Cores, so the first clear can be tested again. Returns false before load.
+function RewardService:ResetTutorial(player: Player): boolean
+	local profile = PlayerDataService:GetProfile(player)
+	local firstClear = (LootConfig.Runs :: any).Tutorial and (LootConfig.Runs :: any).Tutorial.FirstClear
+	if not profile or not firstClear then
+		return false
+	end
+	local kept = {}
+	for _, core in profile.Cores do
+		if core.Type ~= firstClear.Core then
+			table.insert(kept, core)
+		elseif profile.SocketedCore == core.Id then
+			profile.SocketedCore = nil
+		end
+	end
+	local removed = #profile.Cores - #kept
+	profile.Cores = kept
+	profile.Flags[firstClear.Flag] = nil
+	print(`[VOIDRA][Reward] {player.Name}: tutorial reset (test), {removed} Core(s) removed`)
+	publishFlags(player, profile)
+	InventoryService:Resync(player)
+	return true
 end
 
 local function onRunCleared(sessionId: string, runId: string, dungeonId: string, players: { Player })
@@ -110,7 +167,7 @@ end
 
 -- Runs once after every service has finished Init(). Connect events and start loops here.
 function RewardService:Start()
-	for _, problem in RewardRules.checkLoot(LootConfig.Runs, catalog) do
+	for _, problem in RewardRules.checkLoot(LootConfig.Runs :: any, catalog, CoreConfig.Cores) do
 		warn(`[VOIDRA][Reward] LootConfig: {problem}`)
 	end
 	for dungeonId in DungeonConfig.Dungeons do
@@ -119,6 +176,14 @@ function RewardService:Start()
 		end
 	end
 	DungeonService.RunCleared:Connect(onRunCleared)
+	PlayerDataService.ProfileLoaded:Connect(publishFlags)
+	-- Profiles that finished loading before this Start ran.
+	for _, player in Players:GetPlayers() do
+		local profile = PlayerDataService:GetProfile(player)
+		if profile then
+			publishFlags(player, profile)
+		end
+	end
 end
 
 return RewardService

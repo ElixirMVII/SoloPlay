@@ -85,6 +85,11 @@
 	    DungeonConfig.Scaling.BotWeight of a player (set once when the run opens).
 	  - DungeonService.PlayerEnteredRun fires (player, sessionId) once the player is inside;
 	    BotService then brings the bots in next to them, and removes them on PlayerLeftRun.
+
+	P4-M3 (Tutorial Gate):
+	  - The Tutorial Gate in the Hub is a Gate like the others with an "Unranked" rank (Power
+	    0). Its rooms have a Hint (DungeonConfig) that the run view sends while the player is
+	    in that room. Its first clear gives the first Monster Core (RewardService).
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -240,6 +245,8 @@ local function runView(session: Session, result: string?): { [string]: any }
 		RoomName = rooms[shown].Name,
 		EnemiesLeft = if current and not ended then session.Progress.Alive[current] else 0,
 		Result = result,
+		-- P4-M3: the room's hint (Tutorial Gate), until the run is cleared.
+		Hint = if current and not ended then rooms[current].Hint else nil,
 	}
 	-- The boss bar, while the boss fights (P3a-M3).
 	local boss = session.Boss

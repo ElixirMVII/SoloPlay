@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.1
+**Document version:** 0.9.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -88,7 +88,8 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 4 (vertical slice) is in progress** at the developer's request
   while the Phase 3 tests wait (§17.7). P4-M1 (the overworld graybox) is
   written: players now spawn in the Hunter Hub south of the test arena.
-  P4-M2 (Hunter rank, profile version 3) is written.
+  P4-M2 (Hunter rank, profile version 3) and P4-M3 (Tutorial Gate, first
+  Monster Core) are written.
 
 ------------------------------------------------------------------------
 
@@ -653,6 +654,17 @@ P3a-M3 implementation (Hollow Warden, the D Rank boss):
 - Defeating it clears the last room and so the run (§9). Solo HP 0 fails
   the run (§9.1); a new run builds a new boss at full health.
 
+P4-M3 implementation (Tutorial Gate enemies, placeholder names; dungeon
+only, they never respawn):
+
+- **Rift Imp** (`EnemyConfig.RiftImp`): the Grunt's brain with 60 HP,
+  6 damage, 20 EXP and a 1.0 s telegraph (Grunt 0.6 s), so a new player
+  has time to see the red area and dodge.
+- **Rift Whelp** (`EnemyConfig.RiftWhelp`, boss): the Hollow Warden's
+  three kinds of attack, weaker and slower: Swipe (box 8×7, 0–7 studs,
+  1.0 s), Stomp (circle radius 9, 0–6, 1.4 s), Pounce (line 6×20, 7–18,
+  1.3 s, dash). 300 HP, 80 EXP, detect range 24.
+
 ------------------------------------------------------------------------
 
 ## 9. Dungeon Design
@@ -969,11 +981,11 @@ ReplicatedStorage
 │  │  ├─ EnemyConfig                     [P1] enemy definitions
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
-│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling
+│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
-│  │  ├─ CoreConfig                      [P4] Core definitions and displayed value ranges
+│  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P5] displayed value ranges
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
@@ -1006,16 +1018,16 @@ ReplicatedStorage
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
 ├─ ServerConfig/
-│  └─ LootConfig                         [P3a] drop rates (server-only, never replicated)
+│  └─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames
 │  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
-│  ├─ InventoryService                   [P2] items, equipment; [P4] Core socketing
+│  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
 │  ├─ PowerService                       [P2] server-side Power calculation
 │  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup
-│  ├─ RewardService                      [P3a] exactly-once grants, one-time grants (tutorial Core)
+│  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
@@ -1058,7 +1070,7 @@ StarterPlayer
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
 │  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message
-│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message
+│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3] next goal line
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip
 │  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
@@ -1770,6 +1782,14 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.9.2
+- P4-M3: Tutorial Gate and the first Monster Core (§29, §24, §8): an
+  unranked Gate in the Hub with four short rooms (attack, dodge, a small
+  boss) and a hint in each; Rift Imp and Rift Whelp; the first clear
+  gives the Echo Core once (`LootConfig` `FirstClear`, `Flags.TutorialDone`,
+  `InventoryService:GrantCore`); no per-run loot; the HUD shows the next
+  goal. `CoreConfig` (§14.2). §1.3.
+
 ### v0.9.1
 - P4-M2: Hunter rank and profile version 3 (§6.4, §14.7): `HunterRank`,
   `Cores`, `SocketedCore`, migrated from version 2; `RankConfig.Hunter`,
@@ -2052,6 +2072,14 @@ atomic and cannot be replayed. No trading and no paid Cores.
 Phase 3a drops and saves materials; socketing arrives in Phase 4 (tutorial
 Core, §29); crafting and selling arrive in Phase 5.
 
+**P4-M3 implementation:** `CoreConfig` lists Core types (display name and
+description); the first is **Echo Core** ("A well-timed dodge restores
+mana", placeholder name). Cores are owned like items (`{ Id, Type }` in
+the profile, version 3, a server GUID each; at most `CoreConfig.MaxCores`
+= 50). Only the server grants them (`InventoryService:GrantCore`); the
+player's own `Inventory` sync lists them. Socketing and the effect come in
+P4-M4.
+
 ## 25. Bot Companions (Phase 3c)
 - Optional. A player with no party may add bots or play true solo.
 - Target difficulty: easier than true solo, but bots must not clear the
@@ -2177,6 +2205,24 @@ content for them early.
 ### First 5 minutes (Phase 4)
 Spawn → tutorial Gate → learn attack and dodge → small boss → first
 Monster Core (fixed, granted once). Show the next goal: F Rank trial.
+
+**P4-M3 implementation:** the **Tutorial Gate** stands in the Hunter Hub
+between the Hunter Association and the Market (`Overworld/Gates`,
+`DungeonId = "Tutorial"`, rank "Unranked", Power 0). Its four rooms are
+Entry, Sword Practice (one Rift Imp), Dodge Practice (two Rift Imps) and
+Whelp's Den (the Rift Whelp boss); each has a `Hint` the run banner shows
+while the player is in it (until the boss bar appears). It can be
+replayed but gives nothing per run (no farming; EXP from kills only).
+The first clear gives the Echo Core: `LootConfig.Runs.Tutorial.FirstClear`
+names the Core and the profile flag (`Flags.TutorialDone`), and
+`RewardService` adds the Core and sets the flag in one step with nothing
+in between that yields, so it happens at most once per player, ever
+(flags are never removed; `Grants` keeps only the newest 100). The
+rewards card says "Echo Core (your first Monster Core!)". The flag is
+copied to the `TutorialDone` player attribute; the HUD (`WorldController`)
+shows the next goal under the area label ("Clear the Tutorial Gate in the
+Hunter Hub", then "Pass the F Rank trial") and "New goal: …" when it
+changes. QuestService replaces this goal line in P4-M7.
 The Hunter rank system and the F Rank trial (a trial boss reusing the
 boss arena) are built in Phase 4, so this goal is playable.
 The tutorial Gate is an easy, unranked Gate.

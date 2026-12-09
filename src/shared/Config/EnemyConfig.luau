@@ -9,6 +9,8 @@
 	M3: TrainingDummy. M5: Grunt, the first enemy that fights back.
 	P3a-M3: HollowWarden, the D Rank boss (dungeon only). It uses the Grunt's AI with several
 	attacks (ServerModules.EnemyAttacks), each with its own telegraph.
+	P4-M3: RiftImp and RiftWhelp (boss), the Tutorial Gate's easy enemies (dungeon only), with
+	long telegraphs so new players can learn to dodge. Names are placeholders.
 	All numbers are starting values for playtesting.
 ]]
 
@@ -140,6 +142,107 @@ EnemyConfig.HollowWarden = table.freeze({
 	}),
 
 	Color = Color3.fromRGB(70, 50, 110),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P4-M3: the Tutorial Gate's enemy. Weak, slow to attack, with a long telegraph to dodge.
+EnemyConfig.RiftImp = table.freeze({
+	DisplayName = "Rift Imp",
+	MaxHealth = 60,
+	ExpReward = 20,
+	Damage = 6,
+	Scale = 0.85,
+
+	WalkSpeed = 10,
+	ReturnWalkSpeed = 16,
+
+	DetectRange = 26,
+	LoseRange = 45,
+	LeashRange = 55,
+	AttackRange = 6,
+	ReturnArriveDistance = 3,
+
+	DetectSeconds = 0.8,
+	TelegraphSeconds = 1.0, -- longer than a Grunt's 0.6 s: time to see the red area and dodge
+	RecoverSeconds = 1.6,
+	RespawnSeconds = 9999, -- never used: dungeon enemies do not respawn
+	ReturnTimeoutSeconds = 8,
+
+	HitboxSize = Vector3.new(6, 5, 6),
+	HitboxForwardOffset = 3.5,
+
+	Color = Color3.fromRGB(150, 90, 150),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P4-M3: the Tutorial Gate's small boss: the Hollow Warden's three kinds of attack, weaker and
+-- slower. Defeating it clears the tutorial.
+EnemyConfig.RiftWhelp = table.freeze({
+	DisplayName = "Rift Whelp",
+	IsBoss = true,
+	MaxHealth = 300,
+	ExpReward = 80,
+	Scale = 1.35,
+
+	WalkSpeed = 9,
+	ReturnWalkSpeed = 16,
+
+	DetectRange = 24,
+	LoseRange = 150,
+	LeashRange = 150,
+	AttackRange = 18,
+	ReturnArriveDistance = 3,
+
+	DetectSeconds = 1.2,
+	TelegraphSeconds = 1.2,
+	RecoverSeconds = 1.6,
+	RespawnSeconds = 9999,
+	ReturnTimeoutSeconds = 8,
+
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "Swipe",
+			Shape = "Box",
+			Width = 8,
+			Length = 7,
+			MinRange = 0,
+			MaxRange = 7,
+			Damage = 10,
+			TelegraphSeconds = 1.0,
+			RecoverSeconds = 1.4,
+			Weight = 2,
+		}),
+		table.freeze({
+			Name = "Stomp",
+			Shape = "Circle",
+			Radius = 9,
+			MinRange = 0,
+			MaxRange = 6,
+			Damage = 12,
+			TelegraphSeconds = 1.4,
+			RecoverSeconds = 1.8,
+			Weight = 1,
+		}),
+		table.freeze({
+			Name = "Pounce",
+			Shape = "Line",
+			Width = 6,
+			Length = 20,
+			MinRange = 7,
+			MaxRange = 18,
+			Damage = 12,
+			TelegraphSeconds = 1.3,
+			RecoverSeconds = 1.8,
+			Weight = 1,
+			Dash = true,
+		}),
+	}),
+
+	Color = Color3.fromRGB(110, 70, 140),
 	TelegraphColor = Color3.fromRGB(255, 130, 40),
 	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
 	DefeatedColor = Color3.fromRGB(90, 90, 90),

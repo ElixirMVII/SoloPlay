@@ -11,7 +11,8 @@
 	  replaceItem(reward, loot)       the reward when the item does not fit in the bag
 	  runGrantId(runId)               the id stored in the profile when a run's reward is given
 	  hasGrant / recordGrant          exactly once: an id already stored is never granted again
-	  checkLoot(runs, catalog)        mistakes in LootConfig (tests and server startup)
+	  checkLoot(runs, catalog, cores?) mistakes in LootConfig (tests and server startup)
+	  firstClearCore(loot, flags)     P4-M3: the Core a first clear gives, or nil if already given
 	  describe(reward, catalog)       "Magic Stone x3, Monster Remains x1, Hunter Blade" for logs
 ]]
 
@@ -20,11 +21,13 @@ local RewardRules = {}
 -- Same shapes as LootConfig (repeated here so this module needs no Roblox paths).
 export type MaterialRoll = { Type: string, Min: number, Max: number }
 export type ItemDrop = { Type: string, Weight: number }
+export type FirstClearReward = { Core: string, Flag: string }
 export type RunLoot = {
 	Materials: { MaterialRoll },
 	ItemChance: number,
 	Items: { ItemDrop },
 	BagFull: { Type: string, Amount: number },
+	FirstClear: FirstClearReward?,
 }
 
 -- What one player gets: material counts by type and at most one item type.
@@ -155,7 +158,8 @@ function RewardRules.recordGrant(
 end
 
 -- Mistakes in the loot tables, as readable lines. Empty when everything is fine.
-function RewardRules.checkLoot(runs: { [string]: RunLoot }, catalog: Catalog): { string }
+-- `cores` (CoreConfig.Cores) is needed to check a FirstClear reward (P4-M3).
+function RewardRules.checkLoot(runs: { [string]: RunLoot }, catalog: Catalog, cores: { [string]: any }?): { string }
 	local problems: { string } = {}
 	local function problem(dungeonId: string, text: string)
 		table.insert(problems, `{dungeonId}: {text}`)
@@ -192,8 +196,28 @@ function RewardRules.checkLoot(runs: { [string]: RunLoot }, catalog: Catalog): {
 		if not isWhole(loot.BagFull.Amount, 0) then
 			problem(dungeonId, "bad BagFull amount")
 		end
+		local firstClear = loot.FirstClear
+		if firstClear then
+			if not (cores and cores[firstClear.Core]) then
+				problem(dungeonId, `unknown FirstClear Core {firstClear.Core}`)
+			end
+			if type(firstClear.Flag) ~= "string" or firstClear.Flag == "" then
+				problem(dungeonId, "FirstClear needs a Flag")
+			end
+		end
 	end
 	return problems
+end
+
+-- P4-M3: the Core type a clear of this dungeon gives, or nil when the dungeon has no
+-- first-clear reward or the player's flag says it was already given. The second value is the
+-- flag to set together with the Core.
+function RewardRules.firstClearCore(loot: RunLoot, flags: { [string]: boolean }): (string?, string?)
+	local firstClear = loot.FirstClear
+	if not firstClear or flags[firstClear.Flag] then
+		return nil, nil
+	end
+	return firstClear.Core, firstClear.Flag
 end
 
 -- The materials of a reward in display order, then any types not in the order list (sorted).

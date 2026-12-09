@@ -12,6 +12,8 @@
 	  - InventoryService:ClearItems(player)            server-only test tool.
 	  - InventoryService:GrantMaterials(player, { MagicStone = 3 })  server only (P3a-M4,
 	    RewardService). Each material stops at ItemConfig.MaxMaterialStack.
+	  - InventoryService:GrantCore(player, coreType)  server only (P4-M3, RewardService): a new
+	    Monster Core (a CoreConfig key) with its own GUID, up to CoreConfig.MaxCores.
 	  - InventoryRequest:FireServer("Equip", itemId)
 	    InventoryRequest:FireServer("Unequip", slot)
 	    InventoryRequest:FireServer("Sync")        asks for the list again
@@ -20,7 +22,7 @@
 	nothing and is logged (at most once per second per player and reason).
 
 	The owner gets their items through PlayerStateSync ("Inventory", { Items, Equipped,
-	MaxItems, Materials }) after loading and after every change. Equipment totals are player attributes
+	MaxItems, Materials, Cores, SocketedCore }) after loading and after every change. Equipment totals are player attributes
 	(Attack, Defense) that CombatService and EnemyService read.
 ]]
 
@@ -29,6 +31,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local InventoryRules = require(ReplicatedStorage.Shared.Inventory.InventoryRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
@@ -67,11 +70,17 @@ local function sync(player: Player, profile: ProfileSchema.Profile)
 		table.insert(items, { Id = item.Id, Type = item.Type })
 	end
 	local equipped = table.clone(profile.Equipped)
+	local cores = {}
+	for _, core in profile.Cores do
+		table.insert(cores, { Id = core.Id, Type = core.Type })
+	end
 	playerStateSync:FireClient(player, "Inventory", {
 		Items = items,
 		Equipped = equipped,
 		MaxItems = config.MaxItems,
 		Materials = table.clone(profile.Materials),
+		Cores = cores,
+		SocketedCore = profile.SocketedCore,
 	})
 end
 
@@ -137,6 +146,36 @@ function InventoryService:GrantMaterials(player: Player, amounts: { [string]: nu
 	end
 	sync(player, profile)
 	return added, lost
+end
+
+-- Server only (P4-M3): gives a new Monster Core of `coreType` (a key of CoreConfig.Cores).
+-- Returns the new Core's Id, or nil if the data has not loaded, the type is unknown or the
+-- player already owns CoreConfig.MaxCores Cores.
+function InventoryService:GrantCore(player: Player, coreType: string): string?
+	local profile = PlayerDataService:GetProfile(player)
+	local problem = if not profile
+		then "data not loaded"
+		elseif not CoreConfig.Cores[coreType] then "unknown Core type"
+		elseif #profile.Cores >= CoreConfig.MaxCores then "too many Cores"
+		else nil
+	if problem or not profile then
+		warn(`[VOIDRA][Inventory] Could not give Core {tostring(coreType)} to {player.Name}: {problem}`)
+		return nil
+	end
+	local id = HttpService:GenerateGUID(false)
+	table.insert(profile.Cores, { Id = id, Type = coreType })
+	print(`[VOIDRA][Inventory] {player.Name} got {CoreConfig.Cores[coreType].DisplayName}`)
+	sync(player, profile)
+	return id
+end
+
+-- Server only: sends the player's inventory again after another service changed the profile
+-- (P4-M3: RewardService's test tool). Does nothing before load.
+function InventoryService:Resync(player: Player)
+	local profile = PlayerDataService:GetProfile(player)
+	if profile then
+		sync(player, profile)
+	end
 end
 
 -- Server only, a test tool (no remote reaches it): removes every item and empties every slot.

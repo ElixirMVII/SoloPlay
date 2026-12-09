@@ -7,6 +7,7 @@ local RewardRules = require("../src/server/ServerModules/RewardRules")
 local LootConfig = require("../src/server/ServerConfig/LootConfig")
 local ItemConfig = require("../src/shared/Config/ItemConfig")
 local DungeonConfig = require("../src/shared/Config/DungeonConfig")
+local CoreConfig = require("../src/shared/Config/CoreConfig")
 
 local test, equal = Harness.test, Harness.equal
 
@@ -126,8 +127,34 @@ test("recording the same id again does not add a second entry", function()
 end)
 
 test("the real LootConfig has no mistakes", function()
-	local problems = RewardRules.checkLoot(LootConfig.Runs :: any, catalog)
+	local problems = RewardRules.checkLoot(LootConfig.Runs :: any, catalog, CoreConfig.Cores)
 	equal(#problems, 0, table.concat(problems, "; "))
+end)
+
+test("the Tutorial Gate gives nothing per run and the first Core once (P4-M3)", function()
+	local loot = LootConfig.Runs.Tutorial :: RewardRules.RunLoot
+	local reward = RewardRules.roll(loot, sequence({ 0.5 }))
+	equal(next(reward.Materials), nil, "no materials")
+	equal(reward.Item, nil, "no item")
+	local core, flag = RewardRules.firstClearCore(loot, {})
+	equal(core, "EchoCore", "first clear")
+	equal(flag, "TutorialDone", "flag")
+	core, flag = RewardRules.firstClearCore(loot, { TutorialDone = true })
+	equal(core, nil, "already given")
+	equal(flag, nil, "no flag")
+	equal(RewardRules.firstClearCore(LootConfig.Runs.GrayboxD :: RewardRules.RunLoot, {}), nil, "D has none")
+end)
+
+test("checkLoot finds a first-clear Core that does not exist", function()
+	local loot: RewardRules.RunLoot = {
+		Materials = {},
+		ItemChance = 0,
+		Items = {},
+		BagFull = { Type = "MagicStone", Amount = 0 },
+		FirstClear = { Core = "NoSuchCore", Flag = "" },
+	}
+	local problems = RewardRules.checkLoot({ Bad = loot }, catalog, CoreConfig.Cores)
+	equal(#problems, 2, table.concat(problems, "; "))
 end)
 
 test("every dungeon in DungeonConfig has a loot table", function()

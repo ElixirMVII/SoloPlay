@@ -13,6 +13,9 @@
 	  ItemChance  chance (0 to 1) of one piece of equipment, picked from Items by Weight
 	              (a weight 2 entry is picked twice as often as a weight 1 entry)
 	  BagFull     given instead of the item when the player's bag is full
+	  FirstClear  P4-M3, optional: a Monster Core (a CoreConfig key) given on the player's
+	              first clear only. Flag is the profile flag that marks it as given; flags are
+	              never removed, so it is given at most once per player, ever.
 
 	tests/RewardRules.spec.luau checks this file against ItemConfig (known item and material
 	types, sensible ranges). All numbers are starting values for playtesting.
@@ -35,11 +38,17 @@ export type MaterialAmount = {
 	Amount: number,
 }
 
+export type FirstClearReward = {
+	Core: string, -- a CoreConfig.Cores key
+	Flag: string, -- the profile flag set when it is given
+}
+
 export type RunLoot = {
 	Materials: { MaterialRoll },
 	ItemChance: number,
 	Items: { ItemDrop },
 	BagFull: MaterialAmount,
+	FirstClear: FirstClearReward?,
 }
 
 local LootConfig = {}
@@ -60,6 +69,15 @@ local runs: { [string]: RunLoot } = {
 		},
 		BagFull = { Type = "MagicStone", Amount = 2 },
 	},
+	-- P4-M3: the Tutorial Gate can be replayed, so it gives nothing per run (no farming); the
+	-- first clear gives the first Monster Core.
+	Tutorial = {
+		Materials = {},
+		ItemChance = 0,
+		Items = {},
+		BagFull = { Type = "MagicStone", Amount = 0 },
+		FirstClear = { Core = "EchoCore", Flag = "TutorialDone" },
+	},
 }
 
 for _, loot in runs do
@@ -72,6 +90,9 @@ for _, loot in runs do
 	table.freeze(loot.Materials)
 	table.freeze(loot.Items)
 	table.freeze(loot.BagFull)
+	if loot.FirstClear then
+		table.freeze(loot.FirstClear)
+	end
 	table.freeze(loot)
 end
 LootConfig.Runs = table.freeze(runs)

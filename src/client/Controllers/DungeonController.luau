@@ -20,9 +20,12 @@
 	    cleared), and a line when a run ends. P3b-M2 adds party messages: Name (a teammate
 	    who left the run), Detail (why the player stayed behind) and Count (how many
 	    teammates stayed behind).
-	  - Rewards (P3a-M4): PlayerStateSync("Rewards", { Materials, Item, BagFull }) shows what
-	    the server gave for a cleared run, for REWARD_SECONDS. The server already added them
-	    to the profile; this is only the message.
+	  - Rewards (P3a-M4): PlayerStateSync("Rewards", { Materials, Item, BagFull, Core }) shows
+	    what the server gave for a cleared run, for REWARD_SECONDS. The server already added
+	    them to the profile; this is only the message. P4-M3: Core is the first Monster Core
+	    (Tutorial Gate, first clear only).
+	  - Room hints (P4-M3): the run view's Hint is shown under the banner until the boss bar
+	    takes its place.
 	  - Bots (P3c-M1): the Gate's second prompt ("BotsPrompt") changes how many bot
 	    companions come along. The server keeps the choice and copies it to the player's
 	    BotChoice attribute; this shows it on the prompt (a local text change only) and on
@@ -33,6 +36,8 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
+local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
@@ -121,6 +126,7 @@ type RunView = {
 	Result: string?,
 	BossId: string?,
 	BossName: string?,
+	Hint: string?, -- P4-M3
 }
 
 local hud: DungeonHud.Hud
@@ -166,6 +172,11 @@ local function readRun(payload: unknown): RunView?
 		Result = if isText(result) then result :: string else nil,
 		BossId = if isText(data.BossId) then data.BossId :: string else nil,
 		BossName = if isText(data.BossName) then data.BossName :: string else nil,
+		Hint = if type(data.Hint) == "string"
+				and #data.Hint > 0
+				and #data.Hint <= DungeonConfig.MaxHintLength
+			then data.Hint :: string
+			else nil,
 	}
 end
 
@@ -219,7 +230,9 @@ local function refreshRun()
 		hud.setRun(title, `Cleared! Exit portal open · closes in {clock}`)
 	elseif view.Rooms > 0 then
 		local room = `{view.RoomName} ({view.Room}/{view.Rooms})`
-		hud.setRun(title, `{room} · Enemies left {view.EnemiesLeft} · {clock}`)
+		-- The hint makes way for the boss bar (P4-M3).
+		local hint = if view.BossId then nil else view.Hint
+		hud.setRun(title, `{room} · Enemies left {view.EnemiesLeft} · {clock}`, hint)
 	else
 		hud.setRun(title, `Enemies left {view.EnemiesLeft} · {clock}`)
 	end
@@ -283,6 +296,11 @@ local function rewardLines(payload: { [string]: unknown }): { string }
 				table.insert(lines, `{ItemConfig.Materials[materialType].DisplayName} x{math.floor(amount)}`)
 			end
 		end
+	end
+	local core = payload.Core
+	if isText(core) then
+		local def = CoreConfig.Cores[core :: string]
+		table.insert(lines, `{if def then def.DisplayName else core :: string} (your first Monster Core!)`)
 	end
 	local item = payload.Item
 	if isText(item) then

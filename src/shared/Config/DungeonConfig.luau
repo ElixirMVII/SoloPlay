@@ -14,6 +14,8 @@
 	P3a-M2: a room with enemies has a sealed door on its far side; the door opens when every
 	enemy in the room is defeated. The first room (exit portal) must stay empty.
 	P3a-M3: the last room holds the boss; defeating it clears the run.
+	P4-M3: a room may have a Hint, a short line the run banner shows while the player is in it
+	(the Tutorial Gate teaches attack and dodge this way).
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -28,6 +30,7 @@ export type Room = {
 	Name: string,
 	Size: { X: number, Z: number },
 	Enemies: { EnemyPlacement },
+	Hint: string?, -- P4-M3: at most DungeonConfig.MaxHintLength characters
 }
 
 export type Dungeon = {
@@ -37,6 +40,9 @@ export type Dungeon = {
 }
 
 local DungeonConfig = {}
+
+-- Longest room Hint (P4-M3); the client shows nothing longer.
+DungeonConfig.MaxHintLength = 120
 
 -- The Gate in the test arena and the exit portal inside a dungeon (ProximityPrompts).
 DungeonConfig.Gate = table.freeze({
@@ -147,6 +153,44 @@ local dungeons: { [string]: Dungeon } = {
 				Name = "Boss Arena",
 				Size = { X = 64, Z = 64 },
 				Enemies = { { Type = "HollowWarden", X = 0, Z = -10 } },
+			},
+		},
+	},
+
+	-- P4-M3, the first 5 minutes (GDD §29): an easy unranked Gate in the Hub. Short rooms teach
+	-- attack, then dodge, then a small boss; the first clear gives the first Monster Core
+	-- (LootConfig, exactly once). Names are placeholders.
+	Tutorial = {
+		DisplayName = "Tutorial Gate",
+		Rank = "Unranked",
+		Rooms = {
+			{
+				Name = "Entry",
+				Size = { X = 32, Z = 32 },
+				Enemies = {},
+				Hint = "Walk through the door ahead. The portal behind you leads back to the Hub.",
+			},
+			{
+				Name = "Sword Practice",
+				Size = { X = 40, Z = 40 },
+				Enemies = { { Type = "RiftImp", X = 0, Z = -8 } },
+				Hint = "Attack: click, X or the Attack button. Press it three times in a row for a combo.",
+			},
+			{
+				Name = "Dodge Practice",
+				Size = { X = 44, Z = 44 },
+				Enemies = {
+					{ Type = "RiftImp", X = -8, Z = -8 },
+					{ Type = "RiftImp", X = 8, Z = -12 },
+				},
+				Hint = "A red area means a hit is coming. Dodge out of it: Q, B or the Dodge button.",
+			},
+			-- The boss stands deep in the room: DetectRange 24, 36 studs from the way in.
+			{
+				Name = "Whelp's Den",
+				Size = { X = 56, Z = 56 },
+				Enemies = { { Type = "RiftWhelp", X = 0, Z = -8 } },
+				Hint = "Defeat the boss. Watch for its red areas and dodge. E is Spin Slash.",
 			},
 		},
 	},

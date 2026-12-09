@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P4-M3 Tutorial Gate and the first Core
+- A **Tutorial Gate** stands in the Hunter Hub (unranked, anyone can enter). Four short rooms:
+  Sword Practice (one Rift Imp), Dodge Practice (two Rift Imps with long red-area warnings) and
+  Whelp's Den with a small boss, the **Rift Whelp**. Each room shows a hint under the run banner.
+- The first clear gives your first Monster Core, the **Echo Core**, exactly once per player
+  ("Echo Core (your first Monster Core!)" on the rewards card). Using it comes in P4-M4.
+- Replays give EXP from enemies but no loot, so the tutorial is not a farm.
+- The top left shows your next goal: "Clear the Tutorial Gate in the Hunter Hub", then "Pass the
+  F Rank trial", with "New goal: …" when it changes.
+- New `CoreConfig`. 3 new unit tests (280 in total). `docs/tests/P4-M3.md`: test checklist (Thai).
+
 ### Added: P4-M2 Hunter rank and profile version 3
 - Every player now has a **Hunter rank**, separate from level, starting at **Rank Zero**
   (Zero → F → E → D → C → B → A → S → SS → SSS → Absolute Zero). It shows above the HUD's

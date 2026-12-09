@@ -82,12 +82,25 @@ only after Phase 3c passes.
 |---|---|---|---|
 | P4-M1 | Overworld graybox: Hub and Outskirts | 🧪 | Test with [tests/P4-M1.md](tests/P4-M1.md) after P3c-M4 |
 | P4-M2 | Hunter rank and profile version 3 | 🧪 | Test with [tests/P4-M2.md](tests/P4-M2.md) after P4-M1 |
-| P4-M3 | Tutorial Gate and the first Core | ⏳ | First 5 minutes (GDD §29) |
+| P4-M3 | Tutorial Gate and the first Core | 🧪 | Test with [tests/P4-M3.md](tests/P4-M3.md) after P4-M2 |
 | P4-M4 | Core socketing | ⏳ | Three Cores; the tutorial Core works |
 | P4-M5 | F Rank trial and promotion | ⏳ | Promotion exactly once |
 | P4-M6 | Enemy roster to three types | ⏳ | A ranged enemy and a fast charger |
 | P4-M7 | Main quests 1–3 | ⏳ | `QuestService`, quest tracker |
 | P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+
+## P4-M3 checklist
+
+- [x] Tutorial Gate in the Hub (`Overworld/Gates/GateTutorial`, rank "Unranked", Power 0)
+- [x] `DungeonConfig.Dungeons.Tutorial`: Entry, Sword Practice, Dodge Practice, Whelp's Den, a
+      `Hint` per room shown under the run banner (until the boss bar)
+- [x] `RiftImp` (long telegraph) and `RiftWhelp` (small boss, three attacks)
+- [x] `CoreConfig` (Echo Core); `InventoryService:GrantCore`; Cores in the Inventory sync
+- [x] First clear gives the Echo Core once (`LootConfig` `FirstClear`, `Flags.TutorialDone`,
+      `RewardRules.firstClearCore`); no per-run loot; rewards card line
+- [x] `TutorialDone` player attribute; next goal under the area label and "New goal: …"
+- [x] 3 new tests (280 in total); GDD v0.9.2; test checklist in Thai ([tests/P4-M3.md](tests/P4-M3.md))
+- [ ] Developer: Studio test with tests/P4-M3.md
 
 ## P4-M2 checklist
 
