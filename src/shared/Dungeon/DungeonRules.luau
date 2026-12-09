@@ -12,14 +12,18 @@
 	  Starting --Ready--> Active --Cleared--> Cleared
 	     \                  \                    \
 	      `-- any end ------`-- any end ---------`--> Ended
-	  "Any end" is Failed, Left, TimedOut, Disconnected or Cancelled. Ended is final, so a
-	  run ends (and is cleaned up) exactly once, whatever arrives first.
+	  "Any end" is Failed, Left, TimedOut, Disconnected or Cancelled; a cleared run can also
+	  be Closed (its time to leave ran out). Ended is final, so a run ends (and is cleaned up)
+	  exactly once, whatever arrives first.
+
+	Room progress (P3a-M2): each room counts its living enemies. The defeat that brings a room
+	to 0 clears it exactly once (its door opens). The run is cleared when every room is.
 ]]
 
 export type SessionState = "Starting" | "Active" | "Cleared" | "Ended"
 
 -- What happened to a run.
-export type Outcome = "Ready" | "Cleared" | "Failed" | "Left" | "TimedOut" | "Disconnected" | "Cancelled"
+export type Outcome = "Ready" | "Cleared" | "Failed" | "Left" | "TimedOut" | "Disconnected" | "Cancelled" | "Closed"
 
 -- Why a Gate refused a player.
 export type EntryRefusal = "NotLoaded" | "InRun" | "Dead" | "TooFar" | "Cooldown" | "LowPower" | "Full"
@@ -37,6 +41,12 @@ export type EntryFacts = {
 }
 
 export type RoomSize = { X: number, Z: number }
+
+-- Living enemies per room (P3a-M2). Rooms are numbered in the order players reach them.
+export type Progress = {
+	Alive: { number },
+	Cleared: { boolean },
+}
 
 local DungeonRules = {}
 
@@ -65,6 +75,7 @@ local TRANSITIONS: { [string]: { [string]: SessionState } } = {
 		TimedOut = ENDED,
 		Disconnected = ENDED,
 		Cancelled = ENDED,
+		Closed = ENDED,
 	},
 	Ended = {},
 }
@@ -106,6 +117,47 @@ end
 
 function DungeonRules.isEnded(state: SessionState): boolean
 	return state == ENDED
+end
+
+-- Progress for a run whose rooms have these enemy counts. A room without enemies starts cleared.
+function DungeonRules.newProgress(enemyCounts: { number }): Progress
+	local alive, cleared = {}, {}
+	for index, count in enemyCounts do
+		local whole = math.max(0, math.floor(count))
+		alive[index] = whole
+		cleared[index] = whole == 0
+	end
+	return { Alive = alive, Cleared = cleared }
+end
+
+-- One enemy of room `room` was defeated. Returns true only for the defeat that clears the
+-- room (so its door opens exactly once). Unknown or already cleared rooms change nothing.
+function DungeonRules.enemyDefeated(progress: Progress, room: number): boolean
+	if progress.Cleared[room] ~= false then
+		return false
+	end
+	local alive = math.max(0, progress.Alive[room] - 1)
+	progress.Alive[room] = alive
+	if alive == 0 then
+		progress.Cleared[room] = true
+		return true
+	end
+	return false
+end
+
+-- The first room that is not cleared yet (the one the players are fighting in), or nil if
+-- every room is cleared.
+function DungeonRules.currentRoom(progress: Progress): number?
+	for index, cleared in progress.Cleared do
+		if not cleared then
+			return index
+		end
+	end
+	return nil
+end
+
+function DungeonRules.allCleared(progress: Progress): boolean
+	return DungeonRules.currentRoom(progress) == nil
 end
 
 -- The lowest free area number from 1 to maxSlots, or nil if all are in use.

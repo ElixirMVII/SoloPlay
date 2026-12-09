@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.6.0
+**Document version:** 0.6.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -590,6 +590,26 @@ Difficulty ranks follow §29. Build only **D Rank** first (lowest Gate,
 Phase 3). **C Rank** follows in Phase 6, after the first dungeon is fun
 and stable. Two more Gate types are built in Phase 4: the unranked
 **tutorial Gate** and the **F Rank trial** Gate (§29).
+
+**First D Rank layout (v0.6.1, P3a-M2):** `DungeonConfig.Dungeons.GrayboxD`,
+four rooms in a straight line joined by short corridors:
+
+| # | Room | Enemies | Role in the structure above |
+|---|---|---|---|
+| 1 | Entry | none; exit portal | 1. Entry area |
+| 2 | Hall | 2 Grunts | 2. First enemy encounter |
+| 3 | Barracks | 4 Grunts (front pair, back pair) | 3. Main combat room |
+| 4 | Boss Arena | the boss (P3a-M3) | 5. Boss arena |
+
+- 4. Objective: a room with enemies is sealed on its far side. The
+  defeat that brings the room to 0 opens the door exactly once (server
+  count per room, `DungeonRules.enemyDefeated`).
+- 6. When every room is cleared, the run is **Cleared**: an exit portal
+  appears in the last room and the players have 60 s to leave before the
+  run is **Closed** and they are sent back to the Gate. Rewards are
+  granted at the moment of clearing (P3a-M4).
+- The HUD shows the room to clear (`Hall (2/4)`), enemies left in it and
+  the time left.
 
 ### 9.1 Death, Downed State, and Revive (dungeon)
 
@@ -1507,6 +1527,11 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.6.1
+- P3a-M2: first D Rank layout (§9): four rooms, sealed doors that open
+  when a room is cleared, run cleared when every room is, exit portal in
+  the last room, 60 s before the run closes.
 
 ### v0.6.0
 - Phase 3a started (§17.4). P3a-M1: Gates and dungeon runs (§5.2):

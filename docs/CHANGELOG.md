@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3a-M2 Fixed graybox layout
+- The D Rank dungeon now has four rooms: Entry, Hall (2 Grunts), Barracks (4 Grunts) and the
+  Boss Arena (empty until P3a-M3).
+- A room with enemies is sealed by a red door that sinks into the floor when the last enemy
+  in the room is defeated (counted on the server, exactly once).
+- When every room is cleared the run is cleared: an exit portal appears in the last room and
+  the Gate closes after 60 seconds.
+- The run banner shows the room to clear (`Hall (2/4)`) and the enemies left in it.
+- 6 new unit tests (172 in total).
+- `docs/tests/P3a-M2.md`: test checklist (Thai).
+
 ### Added: P3a-M1 Gate and dungeon session
 - A D Rank Gate in the test arena (purple portal). Hold F (gamepad D-pad left) to enter; a
   card shows the required Power and your own.

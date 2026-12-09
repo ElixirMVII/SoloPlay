@@ -8,12 +8,16 @@
 	  buildGate(marker, ...)       the Gate portal in the test arena, with its ProximityPrompt
 	  buildArea(dungeon, origin)   one run's rooms and corridors, the exit portal in the first
 	                               room, and where each enemy stands
+	                               P3a-M2: a sealed door on the far side of every room with
+	                               enemies (DungeonBuilder.openDoor opens it)
+	  buildFinalExit(area)         P3a-M2: an exit portal in the last room once a run is cleared
 
 	It only builds. DungeonService decides who may enter and what happens in a run.
 	When real art exists, areas can become templates in ServerStorage (GDD §5.2).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
@@ -29,6 +33,7 @@ export type RoomArea = {
 	Centre: Vector3, -- on the floor
 	Size: Vector3, -- inside the walls (Y is the wall height)
 	Enemies: { EnemySpot },
+	Door: BasePart?, -- the sealed door on the far side (P3a-M2); nil when open or none
 }
 
 export type Area = {
@@ -52,6 +57,8 @@ local CORRIDOR_COLOR = Color3.fromRGB(60, 62, 70)
 local FRAME_COLOR = Color3.fromRGB(40, 40, 48)
 local GATE_COLOR = Color3.fromRGB(150, 90, 255)
 local EXIT_COLOR = Color3.fromRGB(90, 200, 255)
+local DOOR_COLOR = Color3.fromRGB(150, 40, 50)
+local DOOR_OPEN_SECONDS = 1
 -- A character's root stands about this high above the ground.
 local ROOT_HEIGHT = 3.5
 
@@ -191,7 +198,7 @@ local function buildRoom(
 	hasPrevious: boolean,
 	hasNext: boolean,
 	parent: Model
-)
+): BasePart?
 	local build = DungeonConfig.Build
 	local width, depth = room.Size.X, room.Size.Z
 	local height, thickness, floorThickness = build.WallHeight, build.WallThickness, build.FloorThickness
@@ -223,6 +230,20 @@ local function buildRoom(
 		folder
 	)
 	buildCrossWall("WallFront", centre + Vector3.new(0, wallY, -crossZ), width, if hasNext then doorway else 0, folder)
+
+	-- A room with enemies is sealed on its far side until they are all defeated (P3a-M2).
+	if hasNext and #room.Enemies > 0 then
+		local door = makePart(
+			"Door",
+			Vector3.new(doorway, height, thickness),
+			CFrame.new(centre + Vector3.new(0, wallY, -crossZ)),
+			DOOR_COLOR,
+			folder
+		)
+		door.Material = Enum.Material.ForceField
+		return door
+	end
+	return nil
 end
 
 -- The corridor between a room's front wall (fromZ) and the next room's back wall (toZ).
@@ -264,7 +285,7 @@ function DungeonBuilder.buildArea(dungeon: DungeonConfig.Dungeon, origin: Vector
 	local rooms: { RoomArea } = {}
 	for index, room in dungeon.Rooms do
 		local centre = origin + Vector3.new(0, 0, centres[index])
-		buildRoom(room, centre, index > 1, index < count, model)
+		local door = buildRoom(room, centre, index > 1, index < count, model)
 
 		if index < count then
 			-- From the outside of this room's front wall to the outside of the next back wall.
@@ -289,6 +310,7 @@ function DungeonBuilder.buildArea(dungeon: DungeonConfig.Dungeon, origin: Vector
 			Centre = centre,
 			Size = Vector3.new(room.Size.X, build.WallHeight, room.Size.Z),
 			Enemies = spots,
+			Door = door,
 		})
 	end
 
@@ -311,6 +333,46 @@ function DungeonBuilder.buildArea(dungeon: DungeonConfig.Dungeon, origin: Vector
 		ExitPanel = exitPanel,
 		Rooms = rooms,
 	}
+end
+
+-- Opens room `index`'s door: it sinks into the floor, then is removed. `instant` skips the
+-- animation (a room whose enemies could not be spawned).
+function DungeonBuilder.openDoor(area: Area, index: number, instant: boolean)
+	local room = area.Rooms[index]
+	local door = room and room.Door
+	if not door then
+		return
+	end
+	room.Door = nil
+	-- Enemies can see through it and players can walk through it at once.
+	door.CanQuery = false
+	door.CanCollide = false
+	if instant then
+		door:Destroy()
+		return
+	end
+	local tween = TweenService:Create(
+		door,
+		TweenInfo.new(DOOR_OPEN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ CFrame = door.CFrame - Vector3.new(0, door.Size.Y, 0) }
+	)
+	tween:Play()
+	task.delay(DOOR_OPEN_SECONDS, function()
+		door:Destroy()
+	end)
+end
+
+-- An exit portal against the far wall of the last room, facing into the room (P3a-M2: built
+-- when the run is cleared). Returns its prompt and panel.
+function DungeonBuilder.buildFinalExit(area: Area): (ProximityPrompt, BasePart)
+	local last = area.Rooms[#area.Rooms]
+	local position = last.Centre - Vector3.new(0, 0, last.Size.Z / 2 - 1)
+	local base = CFrame.new(position) * CFrame.Angles(0, math.pi, 0)
+	local model, panel = buildPortal("FinalExit", base, 8, 10, EXIT_COLOR)
+	addSign(panel, "Exit", EXIT_COLOR)
+	local prompt = makePrompt(panel, "Leave", "Leave dungeon", DungeonConfig.Gate.LeaveHoldSeconds)
+	model.Parent = area.Model
+	return prompt, panel
 end
 
 return DungeonBuilder

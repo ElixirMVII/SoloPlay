@@ -10,7 +10,9 @@
 
 	Positions in a layout are studs, relative to the room's centre on its floor:
 	  X = left (-) / right (+) when you walk in, Z = towards the entrance (+) / further in (-).
-	Rooms follow each other in a straight line, joined by short corridors.
+	Rooms follow each other in a straight line, joined by short corridors (GDD §9).
+	P3a-M2: a room with enemies has a sealed door on its far side; the door opens when every
+	enemy in the room is defeated. The first room (exit portal) must stay empty.
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -79,19 +81,33 @@ DungeonConfig.Build = table.freeze({
 })
 
 local dungeons: { [string]: Dungeon } = {
+	-- Target length 3-5 minutes (GDD §29): two fights, then the boss arena (boss in P3a-M3).
 	GrayboxD = {
 		DisplayName = "Graybox Gate",
 		Rank = "D",
 		Rooms = {
 			{ Name = "Entry", Size = { X = 36, Z = 36 }, Enemies = {} },
+			-- First encounter: two grunts.
 			{
 				Name = "Hall",
-				Size = { X = 48, Z = 56 },
+				Size = { X = 44, Z = 48 },
 				Enemies = {
-					{ Type = "Grunt", X = -10, Z = -6 },
-					{ Type = "Grunt", X = 10, Z = -14 },
+					{ Type = "Grunt", X = -8, Z = -6 },
+					{ Type = "Grunt", X = 8, Z = -12 },
 				},
 			},
+			-- Main combat room: a front pair, then a back pair that notices you later.
+			{
+				Name = "Barracks",
+				Size = { X = 56, Z = 60 },
+				Enemies = {
+					{ Type = "Grunt", X = -12, Z = 6 },
+					{ Type = "Grunt", X = 12, Z = 6 },
+					{ Type = "Grunt", X = -10, Z = -18 },
+					{ Type = "Grunt", X = 10, Z = -18 },
+				},
+			},
+			{ Name = "Boss Arena", Size = { X = 64, Z = 64 }, Enemies = {} },
 		},
 	},
 }

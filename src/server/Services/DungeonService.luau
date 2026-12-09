@@ -25,6 +25,14 @@
 	    to the Gate, and the area and its enemies are removed.
 	  - The player's client gets PlayerStateSync("Dungeon", { Active, ... }) when it changes.
 
+	P3a-M2:
+	  - Rooms come in a fixed order (DungeonConfig). Every enemy belongs to its room; a room
+	    with enemies is sealed on its far side. The defeat that brings a room to 0 opens its
+	    door exactly once (DungeonRules.enemyDefeated) and tells the player ("DoorOpened").
+	  - When every room is cleared the run is Cleared ("RunCleared"): an exit portal appears in
+	    the last room, and after DungeonConfig.Session.ClearedCloseSeconds the run is Closed
+	    and the players are sent back to the Gate. The boss (P3a-M3) is the last room's enemy.
+
 	Solo only in Phase 3a: one player per run. Parties come in Phase 3b.
 ]]
 
@@ -63,6 +71,8 @@ type Session = {
 	Area: DungeonBuilder.Area?,
 	EndsAt: number, -- workspace:GetServerTimeNow() time
 	Connections: { RBXScriptConnection },
+	Progress: DungeonRules.Progress, -- living enemies per room (P3a-M2)
+	EnemyRoom: { [CombatantRegistry.Combatant]: number }, -- which room each enemy belongs to
 }
 
 local GATE_WAIT_SECONDS = 10
@@ -127,15 +137,27 @@ end
 -- What the player's HUD shows about the run.
 local function runView(session: Session, result: string?): { [string]: any }
 	local ended = DungeonRules.isEnded(session.State)
+	local rooms = session.Gate.Dungeon.Rooms
+	local current = DungeonRules.currentRoom(session.Progress)
+	local shown = current or #rooms
 	return {
 		Active = not ended,
 		State = session.State,
 		Name = session.Gate.Dungeon.DisplayName,
 		Rank = session.Gate.RankName,
 		EndsAt = session.EndsAt,
-		EnemiesLeft = if ended then 0 else EnemyService:CountAlive(session.Id),
+		Room = shown,
+		Rooms = #rooms,
+		RoomName = rooms[shown].Name,
+		EnemiesLeft = if current and not ended then session.Progress.Alive[current] else 0,
 		Result = result,
 	}
+end
+
+local function noticeAll(session: Session, reason: string)
+	for _, player in session.Players do
+		notice(player, reason)
+	end
 end
 
 local function sendRun(session: Session, result: string?)
@@ -163,7 +185,7 @@ end
 local function endRun(session: Session, outcome: DungeonRules.Outcome)
 	local nextState = DungeonRules.nextState(session.State, outcome)
 	if not nextState or nextState == "Active" or nextState == "Cleared" then
-		-- "Ready" and "Cleared" are handled where they happen (moveIn, P3a-M3).
+		-- "Ready" and "Cleared" are handled where they happen (moveIn, clearRun).
 		return
 	end
 	session.State = nextState
@@ -187,6 +209,7 @@ local function endRun(session: Session, outcome: DungeonRules.Outcome)
 		end
 	end
 	sendRun(session, outcome)
+	table.clear(session.EnemyRoom)
 
 	local removed = EnemyService:DespawnContext(session.Id)
 	print(`[VOIDRA][Dungeon] {session.Id} ended: {outcome} ({removed} enemies removed)`)
@@ -213,6 +236,9 @@ local function watchCharacter(session: Session, player: Player, humanoid: Humano
 		end)
 	)
 end
+
+-- Defined below; moveIn needs it for a layout without enemies.
+local clearRun: (session: Session) -> ()
 
 -- Waits for the area to stream to the player, then moves them in.
 local function moveIn(session: Session, player: Player)
@@ -248,23 +274,80 @@ local function moveIn(session: Session, player: Player)
 	session.State = DungeonRules.nextState(session.State, "Ready") or session.State
 	sendRun(session)
 	print(`[VOIDRA][Dungeon] {player.Name} entered {session.Id}`)
+	if DungeonRules.allCleared(session.Progress) then
+		-- Nothing to fight (no enemy could be spawned): the run is cleared at once.
+		clearRun(session)
+	end
 end
 
-local function onExitTriggered(session: Session, player: Player)
+-- `panel` is the exit portal the prompt belongs to (the first room's, or the last room's
+-- after clearing).
+local function onExitTriggered(session: Session, player: Player, panel: BasePart)
 	if not promptLimiter:allow(player) then
 		logRefusal(player, "RateLimited")
 		return
 	end
-	local area = session.Area
-	if sessionOf[player] ~= session or not area then
+	if sessionOf[player] ~= session or not session.Area then
 		logRefusal(player, "NotInThisRun")
 		return
 	end
-	if not (distanceTo(player, area.ExitPanel) <= maxPromptDistance()) then
+	if not (distanceTo(player, panel) <= maxPromptDistance()) then
 		logRefusal(player, "TooFar")
 		return
 	end
 	endRun(session, "Left")
+end
+
+-- Every room is cleared (P3a-M2): the run is won. Runs exactly once per run.
+function clearRun(session: Session)
+	local nextState = DungeonRules.nextState(session.State, "Cleared")
+	if nextState ~= "Cleared" then
+		return
+	end
+	session.State = nextState
+	local closeSeconds = DungeonConfig.Session.ClearedCloseSeconds
+	-- The HUD timer now counts down to the moment the players are sent back.
+	session.EndsAt = workspace:GetServerTimeNow() + closeSeconds
+
+	local area = session.Area
+	if area then
+		local prompt, panel = DungeonBuilder.buildFinalExit(area)
+		table.insert(
+			session.Connections,
+			prompt.Triggered:Connect(function(who: Player)
+				onExitTriggered(session, who, panel)
+			end)
+		)
+	end
+	task.delay(closeSeconds, endRun, session, "Closed")
+
+	print(`[VOIDRA][Dungeon] {session.Id} cleared`)
+	noticeAll(session, "RunCleared")
+	sendRun(session)
+end
+
+local function onEnemyDefeated(record: CombatantRegistry.Combatant)
+	local session = sessions[record.ContextId]
+	if not session or session.State ~= "Active" then
+		return
+	end
+	local room = session.EnemyRoom[record]
+	session.EnemyRoom[record] = nil
+	if room and DungeonRules.enemyDefeated(session.Progress, room) then
+		local area = session.Area
+		local hadDoor = area ~= nil and area.Rooms[room].Door ~= nil
+		if area then
+			DungeonBuilder.openDoor(area, room, false)
+		end
+		print(`[VOIDRA][Dungeon] {session.Id} room {room} cleared`)
+		if DungeonRules.allCleared(session.Progress) then
+			clearRun(session)
+			return
+		elseif hadDoor then
+			noticeAll(session, "DoorOpened")
+		end
+	end
+	sendRun(session)
 end
 
 local function startRun(gate: GateEntry, player: Player, slot: number)
@@ -280,6 +363,8 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 		Area = nil,
 		EndsAt = workspace:GetServerTimeNow() + DungeonConfig.Session.MaxRunSeconds,
 		Connections = {},
+		Progress = DungeonRules.newProgress({}),
+		EnemyRoom = {},
 	}
 	sessions[id] = session
 	usedSlots[slot] = session
@@ -305,12 +390,26 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 	table.insert(
 		session.Connections,
 		area.ExitPrompt.Triggered:Connect(function(who: Player)
-			onExitTriggered(session, who)
+			onExitTriggered(session, who, area.ExitPanel)
 		end)
 	)
-	for _, room in area.Rooms do
+	-- Every enemy belongs to its room; the room's count is what was really spawned.
+	local counts = {}
+	for index, room in area.Rooms do
+		counts[index] = 0
 		for _, spot in room.Enemies do
-			EnemyService:SpawnEnemy(spot.Type, spot.GroundPosition, spot.Facing, id)
+			local record = EnemyService:SpawnEnemy(spot.Type, spot.GroundPosition, spot.Facing, id)
+			if record then
+				session.EnemyRoom[record] = index
+				counts[index] += 1
+			end
+		end
+	end
+	session.Progress = DungeonRules.newProgress(counts)
+	for index, cleared in session.Progress.Cleared do
+		if cleared then
+			-- A room whose enemies could not be spawned must not stay sealed.
+			DungeonBuilder.openDoor(area, index, true)
 		end
 	end
 
@@ -400,13 +499,6 @@ local function onPlayerRemoving(player: Player)
 		if string.sub(key, 1, #prefix) == prefix then
 			lastLogAt[key] = nil
 		end
-	end
-end
-
-local function onEnemyDefeated(record: CombatantRegistry.Combatant)
-	local session = sessions[record.ContextId]
-	if session and session.State == "Active" then
-		sendRun(session)
 	end
 end
 

@@ -150,9 +150,15 @@ test("outcomes that do not apply are ignored", function()
 	equal(DungeonRules.nextState("Starting", "Cleared"), nil, "cleared before entering")
 	equal(DungeonRules.nextState("Cleared", "Cleared"), nil, "cleared twice")
 	equal(DungeonRules.nextState("Cleared", "Ready"), nil, "ready after clearing")
-	for _, outcome in { "Ready", "Cleared", "Failed", "Left", "TimedOut", "Disconnected", "Cancelled" } do
+	for _, outcome in { "Ready", "Cleared", "Failed", "Left", "TimedOut", "Disconnected", "Cancelled", "Closed" } do
 		equal(DungeonRules.nextState("Ended", outcome :: any), nil, "after end " .. outcome)
 	end
+end)
+
+test("only a cleared run can be closed", function()
+	equal(DungeonRules.nextState("Cleared", "Closed"), "Ended", "cleared")
+	equal(DungeonRules.nextState("Active", "Closed"), nil, "active")
+	equal(DungeonRules.nextState("Starting", "Closed"), nil, "starting")
 end)
 
 test("a run ends exactly once when several endings arrive together", function()
@@ -169,6 +175,54 @@ test("a run ends exactly once when several endings arrive together", function()
 	end
 	equal(endings, 1, "endings")
 	equal(DungeonRules.isEnded(state), true, "ended")
+end)
+
+test("rooms without enemies start cleared", function()
+	local progress = DungeonRules.newProgress({ 0, 2, 4, 0 })
+	equal(progress.Cleared[1], true, "entry")
+	equal(progress.Cleared[2], false, "hall")
+	equal(progress.Cleared[3], false, "barracks")
+	equal(progress.Cleared[4], true, "empty last room")
+	equal(DungeonRules.currentRoom(progress), 2, "current")
+	equal(DungeonRules.allCleared(progress), false, "not all")
+end)
+
+test("the defeat that empties a room clears it exactly once", function()
+	local progress = DungeonRules.newProgress({ 0, 2, 1 })
+	equal(DungeonRules.enemyDefeated(progress, 2), false, "first of two")
+	equal(progress.Alive[2], 1, "one left")
+	equal(DungeonRules.enemyDefeated(progress, 2), true, "second clears")
+	equal(DungeonRules.enemyDefeated(progress, 2), false, "a repeat does not clear again")
+	equal(progress.Alive[2], 0, "never below 0")
+	equal(DungeonRules.currentRoom(progress), 3, "next room")
+	equal(DungeonRules.enemyDefeated(progress, 3), true, "last room")
+	equal(DungeonRules.allCleared(progress), true, "all cleared")
+	equal(DungeonRules.currentRoom(progress), nil, "no current room")
+end)
+
+test("unknown and already cleared rooms change nothing", function()
+	local progress = DungeonRules.newProgress({ 0, 1 })
+	equal(DungeonRules.enemyDefeated(progress, 1), false, "empty room")
+	equal(DungeonRules.enemyDefeated(progress, 9), false, "unknown room")
+	equal(progress.Alive[1], 0, "still 0")
+	equal(DungeonRules.currentRoom(progress), 2, "still room 2")
+end)
+
+test("a later room's enemy counts for its own room", function()
+	local progress = DungeonRules.newProgress({ 0, 2, 2 })
+	equal(DungeonRules.enemyDefeated(progress, 3), false, "room 3 first")
+	equal(progress.Alive[3], 1, "room 3 count")
+	equal(progress.Alive[2], 2, "room 2 untouched")
+	equal(DungeonRules.currentRoom(progress), 2, "still fighting room 2")
+end)
+
+test("strange counts are made whole and never negative", function()
+	local progress = DungeonRules.newProgress({ -3, 2.7 })
+	equal(progress.Alive[1], 0, "negative")
+	equal(progress.Cleared[1], true, "negative is empty")
+	equal(progress.Alive[2], 2, "fraction")
+	equal(#DungeonRules.newProgress({}).Alive, 0, "no rooms")
+	equal(DungeonRules.allCleared(DungeonRules.newProgress({})), true, "no rooms is cleared")
 end)
 
 test("free area numbers", function()
@@ -217,6 +271,13 @@ test("every dungeon has a known rank, rooms and spawnable enemies", function()
 		equal(RankConfig.Gates[dungeon.Rank] ~= nil, true, id .. " rank")
 		equal(#dungeon.Rooms >= 1, true, id .. " rooms")
 		equal(#dungeon.Rooms[1].Enemies, 0, id .. " the first room (exit portal) is safe")
+		local fights = 0
+		for _, room in dungeon.Rooms do
+			if #room.Enemies > 0 then
+				fights += 1
+			end
+		end
+		equal(fights >= 1, true, id .. " has something to fight")
 		for _, room in dungeon.Rooms do
 			for _, placement in room.Enemies do
 				equal(SPAWNABLE[placement.Type] == true, true, `{id} {room.Name} {placement.Type}`)

@@ -10,10 +10,13 @@
 	  - Gate card: while a Gate's prompt is on screen, shows the rank, the required Power and
 	    the player's own Power (from the server's "Power" attribute). Display only; the server
 	    checks again when the prompt is used.
-	  - Run banner: PlayerStateSync("Dungeon", { Active, Name, Rank, EnemiesLeft, EndsAt,
-	    Result }) shows the dungeon name, enemies left and the time left.
+	  - Run banner: PlayerStateSync("Dungeon", { Active, State, Name, Rank, Room, Rooms,
+	    RoomName, EnemiesLeft, EndsAt, Result }) shows the dungeon name, the room (P3a-M2),
+	    enemies left in it and the time left. After clearing, it counts down to the Gate
+	    closing.
 	  - Messages: PlayerStateSync("DungeonNotice", { Reason, Power, Required }) when a Gate
-	    refuses the player, and a line when a run ends.
+	    refuses the player or something happens in the run (a door opens, the run is
+	    cleared), and a line when a run ends.
 ]]
 
 local Players = game:GetService("Players")
@@ -43,6 +46,9 @@ local NOTICES: { [string]: string } = {
 	Cooldown = "Wait a moment before entering again",
 	Full = "All dungeon areas are busy. Try again soon",
 	OpenFailed = "The Gate could not open. Try again",
+	-- Events in a run (P3a-M2).
+	DoorOpened = "The door is open",
+	RunCleared = "Dungeon cleared! Leave through the portal",
 }
 
 -- How a run ended.
@@ -51,12 +57,17 @@ local RESULTS: { [string]: string } = {
 	Failed = "Run failed. You can try again at the Gate",
 	TimedOut = "Time is up. You were sent back",
 	Cancelled = "The run was cancelled",
+	Closed = "The Gate closed. You were sent back",
 }
 
 type RunView = {
 	Active: boolean,
+	State: string,
 	Name: string,
 	Rank: string,
+	Room: number,
+	Rooms: number,
+	RoomName: string,
 	EnemiesLeft: number,
 	EndsAt: number,
 	Result: string?,
@@ -84,10 +95,17 @@ local function readRun(payload: unknown): RunView?
 		return nil
 	end
 	local result = data.Result
+	local function whole(value: unknown): number
+		return if type(value) == "number" and value >= 0 and value % 1 == 0 then value else 0
+	end
 	return {
 		Active = data.Active :: boolean,
+		State = if isText(data.State) then data.State :: string else "",
 		Name = if isText(data.Name) then data.Name :: string else "Dungeon",
 		Rank = if isText(data.Rank) then data.Rank :: string else "",
+		Room = whole(data.Room),
+		Rooms = whole(data.Rooms),
+		RoomName = if isText(data.RoomName) then data.RoomName :: string else "",
 		EnemiesLeft = if type(data.EnemiesLeft) == "number" then data.EnemiesLeft :: number else 0,
 		EndsAt = if type(data.EndsAt) == "number" then data.EndsAt :: number else 0,
 		Result = if isText(result) then result :: string else nil,
@@ -100,9 +118,16 @@ local function refreshRun()
 		hud.setRun(nil, nil)
 		return
 	end
-	local left = DungeonRules.timeLeft(view.EndsAt, workspace:GetServerTimeNow())
+	local clock = DungeonRules.formatClock(DungeonRules.timeLeft(view.EndsAt, workspace:GetServerTimeNow()))
 	local title = if view.Rank ~= "" then `{view.Rank} · {view.Name}` else view.Name
-	hud.setRun(title, `Enemies left {view.EnemiesLeft} · {DungeonRules.formatClock(left)}`)
+	if view.State == "Cleared" then
+		hud.setRun(title, `Cleared! Exit portal open · closes in {clock}`)
+	elseif view.Rooms > 0 then
+		local room = `{view.RoomName} ({view.Room}/{view.Rooms})`
+		hud.setRun(title, `{room} · Enemies left {view.EnemiesLeft} · {clock}`)
+	else
+		hud.setRun(title, `Enemies left {view.EnemiesLeft} · {clock}`)
+	end
 end
 
 local function refreshGate()

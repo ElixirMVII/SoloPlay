@@ -41,10 +41,25 @@ pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 pass
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P3a-M1 | Gate and dungeon session | 🧪 | Test with [tests/P3a-M1.md](tests/P3a-M1.md) after P2-M5 |
-| P3a-M2 | Fixed graybox layout (rooms, doors) | ⏳ | |
+| P3a-M2 | Fixed graybox layout (rooms, doors) | 🧪 | Test with [tests/P3a-M2.md](tests/P3a-M2.md) after P3a-M1 |
 | P3a-M3 | D Rank boss, run cleared / failed | ⏳ | |
 | P3a-M4 | Rewards exactly once, saved materials | ⏳ | |
 | P3a-M5 | Phase 3a review | ⏳ | |
+
+## P3a-M2 checklist
+
+- [x] Layout `GrayboxD` (GDD §9): Entry, Hall (2 Grunts), Barracks (4 Grunts), Boss Arena
+- [x] `DungeonBuilder`: sealed door on the far side of every room with enemies (`openDoor`
+      sinks it), exit portal in the last room after clearing (`buildFinalExit`)
+- [x] `DungeonRules`: room progress (`newProgress`, `enemyDefeated` clears a room exactly
+      once, `currentRoom`, `allCleared`), new outcome `Closed` for cleared runs
+- [x] `DungeonService`: enemies mapped to rooms, doors open on the last defeat, run Cleared
+      when every room is, then Closed after 60 s; HUD view with room name, number and
+      enemies left; notices `DoorOpened`, `RunCleared`
+- [x] Client: banner `Hall (2/4) · Enemies left 2 · 14:59`, cleared countdown, messages
+- [x] Lune tests: room progress, Closed (172 tests pass)
+- [x] Test checklist in Thai ([tests/P3a-M2.md](tests/P3a-M2.md)); P3a-M1 test numbers updated
+- [ ] Developer: Tests 1–7 in tests/P3a-M2.md
 
 ## P3a-M1 checklist
 
@@ -67,7 +82,7 @@ pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 pass
 - [ ] Developer: Tests 1–8 in tests/P3a-M1.md (Test 9 optional)
 
 Known limits:
-- No boss, doors or rewards yet (P3a-M2 to M4); a run is left through the exit portal.
+- No boss or rewards yet (P3a-M3, M4); a run is left through an exit portal.
 - Solo only: one player per run (parties are Phase 3b).
 
 ## P2-M5 checklist
