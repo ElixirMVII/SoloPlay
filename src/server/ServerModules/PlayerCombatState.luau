@@ -21,7 +21,7 @@
 	    P3a-M1: DungeonService moves players into a run's context and back with setContext.
 	  - socketed Monster Core (P4-M4): the "Core" player attribute (a CoreConfig key, or nil),
 	    set only by InventoryService. CombatService applies its effect; PowerService adds its
-	    Power.
+	    Power. P5-M3: its quality is the "CoreQuality" attribute (a whole percent, or nil).
 	  - downed (P3b-M3): set only by ReviveService. A downed player cannot act
 	    (CombatService refuses) and enemies ignore them (EnemyService). Mirrored in the
 	    player's "Downed" attribute so every client can show it.
@@ -82,6 +82,13 @@ end
 function PlayerCombatState.getCore(player: Player): string?
 	local core = player:GetAttribute("Core")
 	return if type(core) == "string" and core ~= "" then core else nil
+end
+
+-- The quality of the player's socketed Core (P5-M3) as the server set it, or nil. Callers
+-- check it with CoreRules.quality, which gives the base quality for nil or a bad value.
+function PlayerCombatState.getCoreQuality(player: Player): number?
+	local quality = player:GetAttribute("CoreQuality")
+	return if type(quality) == "number" then quality else nil
 end
 
 -- The player's context, or `default` if the server has not set one (or set a non-string).

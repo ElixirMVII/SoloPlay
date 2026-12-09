@@ -31,7 +31,7 @@ export type StatusInput = {
 	Gold: number, -- P5-M1
 	Quest: string?, -- nil when every main quest is done
 	QuestStep: number,
-	Cores: { { Id: string, Type: string } },
+	Cores: { { Id: string, Type: string, Quality: number? } }, -- Quality: P5-M3
 	SocketedCore: string?,
 	Materials: { [string]: number },
 	Flags: { [string]: boolean },
@@ -97,7 +97,8 @@ function DevRules.describeStatus(input: StatusInput): { string }
 
 	local cores = {}
 	for _, core in input.Cores do
-		table.insert(cores, if core.Id == input.SocketedCore then `{core.Type} (socketed)` else core.Type)
+		local text = if core.Quality then `{core.Type} {core.Quality}%` else core.Type
+		table.insert(cores, if core.Id == input.SocketedCore then `{text} (socketed)` else text)
 	end
 	table.insert(lines, `Cores: {if #cores > 0 then table.concat(cores, ", ") else "none"}`)
 

@@ -4,10 +4,11 @@
 	Roblox path: ReplicatedStorage.Shared.Economy.CraftRules (ModuleScript)
 	File:        src/shared/Economy/CraftRules.luau
 
-	Crafting Monster Cores at the Forge (GDD §17.8, P5-M2). CraftingService runs `craft` on the
-	server and applies the result in the same step that grants the Core, so crafting can never
-	take the cost without giving the Core (or the other way round). The client runs `craft`
-	too, only to grey out the Craft buttons the player cannot use.
+	Crafting Monster Cores at the Forge (GDD §17.8, P5-M2), and paying to re-roll the quality
+	of the socketed Core there (P5-M3). CraftingService runs `craft` on the server and applies
+	the result in the same step that grants the Core, so crafting can never take the cost
+	without giving the Core (or the other way round). The client runs `craft` too, only to
+	grey out the Craft buttons the player cannot use.
 
 	  local result, problem = CraftRules.craft(profile.Materials, profile.Gold, #profile.Cores,
 	      EconomyConfig.CoreRecipes.EmberCore, CoreConfig.MaxCores)
@@ -22,7 +23,7 @@ export type Recipe = {
 	Gold: number,
 }
 
-export type Problem = "UnknownRecipe" | "CoreLimit" | "NotEnough" | "NotEnoughGold"
+export type Problem = "UnknownRecipe" | "CoreLimit" | "NotEnough" | "NotEnoughGold" | "NoCore"
 
 export type Result = {
 	Materials: { [string]: number }, -- a new table; the old one is not changed
@@ -64,6 +65,18 @@ function CraftRules.craft(
 		updated[materialType] = if left > 0 then left else nil
 	end
 	return { Materials = updated, Gold = gold - recipe.Gold }, nil
+end
+
+-- Pays for re-rolling the socketed Core's quality (P5-M3). Returns the new Gold total, or nil
+-- and why: "NoCore" (nothing usable in the socket) or "NotEnoughGold".
+function CraftRules.reroll(gold: number, hasSocketedCore: boolean, cost: number): (number?, Problem?)
+	if not hasSocketedCore then
+		return nil, "NoCore"
+	end
+	if gold < cost then
+		return nil, "NotEnoughGold"
+	end
+	return gold - cost, nil
 end
 
 -- Problems in the recipes (empty when they are fine): every recipe makes a known Core, uses

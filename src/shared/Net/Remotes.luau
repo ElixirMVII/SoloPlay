@@ -37,6 +37,7 @@ Remotes.Directions = table.freeze({
 	PartyRequest = "ClientToServer",
 	-- ("Sell", materialType, amount)  sell materials at the Market, GDD §17.8 (P5-M1)
 	-- ("Craft", coreType)             craft one Monster Core at the Forge (P5-M2)
+	-- ("Reroll")                      re-roll the socketed Core's quality at the Forge (P5-M3)
 	CraftingRequest = "ClientToServer",
 })
 

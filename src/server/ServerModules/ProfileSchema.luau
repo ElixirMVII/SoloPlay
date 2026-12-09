@@ -22,7 +22,8 @@ local ProfileSchema = {}
 -- Version 2 (P3a-M4): Materials and Grants.
 -- Version 3 (P4-M2): HunterRank, Cores and SocketedCore.
 -- Version 4 (P5-M1): Gold.
-ProfileSchema.CURRENT_VERSION = 4
+-- Version 5 (P5-M3): every Core has a Quality.
+ProfileSchema.CURRENT_VERSION = 5
 
 -- The Hunter rank of a new player. Must be the first rank in RankConfig.Hunter (a unit test
 -- checks it; this module loads no config so it stays pure).
@@ -43,6 +44,12 @@ ProfileSchema.MAX_GRANTS = 200
 ProfileSchema.MAX_CORES = 100
 -- Safety limit on Gold; the gameplay limit (EconomyConfig.MaxGold) is lower.
 ProfileSchema.MAX_GOLD = 1_000_000_000
+-- A Core's quality (P5-M3): a whole percent. BASE_CORE_QUALITY must equal
+-- CoreConfig.BaseQuality (a unit test checks it). The save keeps any whole value from 1 to
+-- MAX_CORE_QUALITY; the gameplay range (CoreConfig.MinQuality..MaxQuality) is applied where
+-- the quality is used (CoreRules.quality).
+ProfileSchema.BASE_CORE_QUALITY = 100
+ProfileSchema.MAX_CORE_QUALITY = 1000
 -- Longest rank id kept.
 local MAX_RANK_TEXT = 32
 
@@ -51,8 +58,8 @@ local MAX_RANK_TEXT = 32
 export type Item = { Id: string, Type: string }
 
 -- An owned Monster Core (P4-M2, GDD §24). Like an item: a server-made GUID and a type (a key
--- of CoreConfig from P4-M4). Values rolled per Core arrive in Phase 5.
-export type Core = { Id: string, Type: string }
+-- of CoreConfig from P4-M4). P5-M3: its rolled quality (a whole percent).
+export type Core = { Id: string, Type: string, Quality: number }
 
 export type Profile = {
 	Version: number,
@@ -133,6 +140,16 @@ local MIGRATIONS: { [number]: (data: { [string]: any }) -> () } = {
 	[3] = function(data: { [string]: any })
 		if data.Gold == nil then
 			data.Gold = 0
+		end
+	end,
+	-- 4 → 5 (P5-M3): every Core owned so far has the base quality.
+	[4] = function(data: { [string]: any })
+		if type(data.Cores) == "table" then
+			for _, entry in data.Cores do
+				if type(entry) == "table" and entry.Quality == nil then
+					entry.Quality = ProfileSchema.BASE_CORE_QUALITY
+				end
+			end
 		end
 	end,
 }
@@ -316,7 +333,8 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		table.insert(problems, "bad HunterRank")
 	end
 
-	-- Cores: like items (short text Id and Type, unique Ids). Unknown types are kept.
+	-- Cores: like items (short text Id and Type, unique Ids). Unknown types are kept. A bad
+	-- Quality is repaired to the base quality; the Core is kept.
 	local ownedCores: { [string]: boolean } = {}
 	local cores = data.Cores
 	if type(cores) == "table" then
@@ -332,7 +350,12 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 				and not ownedCores[entry.Id]
 			then
 				ownedCores[entry.Id] = true
-				table.insert(profile.Cores, { Id = entry.Id, Type = entry.Type })
+				local quality = entry.Quality
+				if not isWholeNumber(quality, 1) or quality > ProfileSchema.MAX_CORE_QUALITY then
+					table.insert(problems, "bad core quality")
+					quality = ProfileSchema.BASE_CORE_QUALITY
+				end
+				table.insert(profile.Cores, { Id = entry.Id, Type = entry.Type, Quality = quality })
 			else
 				table.insert(problems, "bad core")
 			end

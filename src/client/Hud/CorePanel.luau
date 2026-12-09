@@ -5,7 +5,8 @@
 	File:        src/client/Hud/CorePanel.luau
 
 	The Monster Core screen (GDD §24, P4-M4): the weapon's one socket, what the socketed Core
-	does, and every owned Core with a "Socket" button. It only draws what it is told and
+	does, and every owned Core with a "Socket" button. P5-M3: each Core shows its quality, and
+	its numbers are scaled by it (CoreRules.scaled). It only draws what it is told and
 	reports clicks; InventoryController sends the requests and the server decides.
 
 	  local panel = CorePanel.create(screenGui, {
@@ -13,7 +14,8 @@
 	      onSocket = function(coreId) end,
 	      onUnsocket = function() end,
 	  })
-	  panel.update({ Cores = { { Id = "...", Type = "EchoCore" } }, SocketedCore = "...", MaxCores = 50 })
+	  panel.update({ Cores = { { Id = "...", Type = "EchoCore", Quality = 100 } }, SocketedCore = "...",
+	      MaxCores = 50 })
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -229,12 +231,13 @@ function CorePanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 		end,
 
 		update = function(view: View)
-			local socketedType = CoreRules.socketedType(view.Cores, view.SocketedCore, catalog)
-			local socketedDef = if socketedType then catalog[socketedType] else nil
-			if socketedDef then
-				socketTitle.Text = `Socket: {socketedDef.DisplayName}`
+			local socketed = CoreRules.socketedCore(view.Cores, view.SocketedCore, catalog)
+			local socketedDef = if socketed then catalog[socketed.Type] else nil
+			if socketed and socketedDef then
+				local quality = CoreRules.quality(socketed.Quality, CoreConfig)
+				socketTitle.Text = `Socket: {socketedDef.DisplayName}  ·  {quality}%`
 				socketTitle.TextColor3 = CORE_COLOR
-				socketDetail.Text = CoreRules.detail(socketedDef)
+				socketDetail.Text = CoreRules.detail(CoreRules.scaled(socketedDef, quality))
 				description.Text = socketedDef.Description
 			else
 				socketTitle.Text = "Socket: Empty"
@@ -257,9 +260,10 @@ function CorePanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 				local frame, coreTitle, detail = row(list, "Core" .. order, ROW_COLOR)
 				frame.LayoutOrder = order
 				if def then
-					coreTitle.Text = def.DisplayName
+					local quality = CoreRules.quality(core.Quality, CoreConfig)
+					coreTitle.Text = `{def.DisplayName}  ·  {quality}%`
 					coreTitle.TextColor3 = CORE_COLOR
-					detail.Text = CoreRules.detail(def)
+					detail.Text = CoreRules.detail(CoreRules.scaled(def, quality))
 				else
 					-- A type removed from CoreConfig: kept, but it does nothing.
 					coreTitle.Text = "Unknown Core"

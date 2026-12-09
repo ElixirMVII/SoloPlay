@@ -19,6 +19,7 @@
 	                 (material type → amount) and Gold (P5-M2)
 	  RecipeOrder    the order the Forge screen lists the recipes in
 	  ForgeRange     like MarketRange, for the Forge's anvil
+	  RerollGold     Gold to re-roll the quality of the socketed Core at the Forge (P5-M3)
 
 	tests/SellRules.spec.luau and tests/CraftRules.spec.luau check this file against ItemConfig
 	and CoreConfig.
@@ -60,5 +61,9 @@ EconomyConfig.RecipeOrder = table.freeze({ "EchoCore", "EmberCore", "QuakeCore" 
 
 -- The Forge's ProximityPrompt reaches 10 studs too.
 EconomyConfig.ForgeRange = 16
+
+-- P5-M3: cheaper than a new Core (60 Gold and materials), so trying for a better roll is the
+-- main Gold sink after the first Cores.
+EconomyConfig.RerollGold = 40
 
 return table.freeze(EconomyConfig)

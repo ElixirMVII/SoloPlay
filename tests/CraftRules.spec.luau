@@ -88,4 +88,18 @@ test("check reports unknown Cores and materials, bad amounts and a bad order", f
 	equal(#problems, 9, table.concat(problems, "; "))
 end)
 
+test("P5-M3: re-rolling needs a socketed Core and the Gold", function()
+	local gold, problem = CraftRules.reroll(100, true, 40)
+	equal(gold, 60, "paid")
+	equal(problem, nil, "problem")
+	gold, problem = CraftRules.reroll(40, true, 40)
+	equal(gold, 0, "exactly enough")
+	gold, problem = CraftRules.reroll(39, true, 40)
+	equal(gold, nil, "short")
+	equal(problem, "NotEnoughGold", "short")
+	gold, problem = CraftRules.reroll(999, false, 40)
+	equal(problem, "NoCore", "nothing socketed")
+	equal(EconomyConfig.RerollGold > 0 and EconomyConfig.RerollGold % 1 == 0, true, "the real cost is whole")
+end)
+
 Harness.finish("CraftRules")

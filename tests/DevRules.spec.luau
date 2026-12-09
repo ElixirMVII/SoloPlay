@@ -111,7 +111,7 @@ end)
 
 test("describeStatus sorts materials and flags, marks the socketed Core, and skips empty entries", function()
 	local input: { [string]: any } = status({
-		Cores = { { Id = "a", Type = "EchoCore" }, { Id = "b", Type = "EmberCore" } },
+		Cores = { { Id = "a", Type = "EchoCore", Quality = 100 }, { Id = "b", Type = "EmberCore", Quality = 104 } },
 		SocketedCore = "b",
 		Materials = { MonsterRemains = 2, MagicStone = 4, Empty = 0 },
 		Flags = { TutorialDone = true, ["QuestDone:FirstSteps"] = true, Off = false },
@@ -123,7 +123,7 @@ test("describeStatus sorts materials and flags, marks the socketed Core, and ski
 	local lines = DevRules.describeStatus(input :: any)
 	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, Power ?, Gold 0", "unknown power")
 	equal(lines[2], "Quest: every main quest is done", "all done")
-	equal(lines[3], "Cores: EchoCore, EmberCore (socketed)", "cores")
+	equal(lines[3], "Cores: EchoCore 100%, EmberCore 104% (socketed)", "cores")
 	equal(lines[4], "Materials: MagicStone 4, MonsterRemains 2", "materials")
 	equal(lines[5], "Flags: QuestDone:FirstSteps, TutorialDone", "flags")
 	equal(lines[6], "Saving: DataStore (changes are saved)", "saving")

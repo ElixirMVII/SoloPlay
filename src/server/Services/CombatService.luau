@@ -38,7 +38,8 @@
 	accept enemies in the same context.
 
 	Monster Cores (P4-M4, GDD §24): the socketed Core is the server-set "Core" player attribute
-	(InventoryService). Its effect (CoreConfig, Shared.Inventory.CoreRules) is applied here:
+	(InventoryService); P5-M3: its "CoreQuality" attribute scales the effect's numbers
+	(CoreRules.scaled). Its effect (CoreConfig, Shared.Inventory.CoreRules) is applied here:
 	  DodgeMana (Echo)  an enemy hit that lands during the dodge (EnemyService.PlayerEvaded)
 	                    gives Mana back, at most once per dodge. Feedback "CoreEffect".
 	  BurnArea (Ember)  Spin Slash leaves a burning circle on the ground (a server part in
@@ -153,10 +154,15 @@ end
 
 -- ===== Monster Core effects (P4-M4) =====
 
--- The socketed Core's definition, or nil (empty socket or unknown type).
+-- The socketed Core's definition scaled by its quality (P5-M3), or nil (empty socket or
+-- unknown type).
 local function socketedCore(player: Player): CoreRules.Definition?
 	local coreType = PlayerCombatState.getCore(player)
-	return if coreType then coreCatalog[coreType] else nil
+	local def = if coreType then coreCatalog[coreType] else nil
+	if not def then
+		return nil
+	end
+	return CoreRules.scaled(def, CoreRules.quality(PlayerCombatState.getCoreQuality(player), CoreConfig))
 end
 
 local function rgb(values: { number }): Color3

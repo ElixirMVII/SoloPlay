@@ -27,7 +27,7 @@
 | คำสั่ง | ทำอะไร |
 |---|---|
 | `game.ServerStorage.DevCommands:Invoke("help")` | แสดงรายการคำสั่ง |
-| `game.ServerStorage.DevCommands:Invoke("status")` | ดูเลเวล, EXP, แต้ม, ยศ, Power, Gold, เควส, Core, วัสดุ, flag และบอกว่าบันทึกจริงหรือไม่ |
+| `game.ServerStorage.DevCommands:Invoke("status")` | ดูเลเวล, EXP, แต้ม, ยศ, Power, Gold, เควส, Core (พร้อมคุณภาพ), วัสดุ, flag และบอกว่าบันทึกจริงหรือไม่ |
 | `game.ServerStorage.DevCommands:Invoke("fresh")` | ล้างข้อมูลเป็น **ผู้เล่นใหม่ทั้งหมด** แล้วเตะออก จากนั้นกด **Stop** แล้ว **Play** ใหม่ |
 
 - ทั้งสองคำสั่งใช้กับผู้เล่นคนแรก ถ้าจะใช้กับคนอื่นให้ใส่ชื่อ เช่น `Invoke("status", "Player2")`

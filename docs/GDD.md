@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.1
+**Document version:** 0.10.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -97,7 +97,8 @@ original worldbuilding, enemies, quests, and visual identity.
   session from spawn to the third quest).
 - **Phase 5 has started** at the developer's request while the Phase 1–4
   tests wait (§17.8). P5-M1 (Gold and selling at the Market, profile
-  version 4) and P5-M2 (Core crafting at the Forge) are written.
+  version 4), P5-M2 (Core crafting at the Forge) and P5-M3 (Core quality
+  and re-rolls, profile version 5) are written.
 
 ------------------------------------------------------------------------
 
@@ -1072,10 +1073,10 @@ ReplicatedStorage
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first); [P4-M5] F Gate rank (Power 110)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
-│  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5] displayed value ranges
+│  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5-M3] quality range (90–110%, base 100)
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
 │  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards
-│  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range
+│  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range; [P5-M3] re-roll cost
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
@@ -1083,12 +1084,12 @@ ReplicatedStorage
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
-│  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line (pure)
+│  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line; [P5-M3] quality: check, roll, scaled numbers (pure)
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
-│  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks (pure)
+│  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks; [P5-M3] paying for a re-roll (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
@@ -1106,7 +1107,7 @@ ReplicatedStorage
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4-M4] ("SocketCore", coreId) / ("UnsocketCore")
    ├─ DungeonRequest    RemoteEvent C→S  not needed so far: Gate entry, party entry and the bot choice (P3c) are ProximityPrompts
    ├─ PartyRequest      RemoteEvent C→S  [P3b] invite / accept / decline / leave / kick / sync
-   └─ CraftingRequest   RemoteEvent C→S  [P5-M1] ("Sell", materialType, amount); [P5-M2] ("Craft", coreType)
+   └─ CraftingRequest   RemoteEvent C→S  [P5-M1] ("Sell", materialType, amount); [P5-M2] ("Craft", coreType); [P5-M3] ("Reroll")
 
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
@@ -1128,7 +1129,7 @@ ServerScriptService
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
 │  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, call a service method); listed last
-│  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic)
+│  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic); [P5-M3] rolled quality, re-roll of the socketed Core
 │  └─ ClassService                       [P6]
 └─ ServerModules/
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
@@ -1178,9 +1179,9 @@ StarterPlayer
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 │     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController); [P4-M4] "Cores" button
-│     ├─ CorePanel                       [P4-M4] Monster Core screen: socket, owned Cores (drawn for InventoryController)
+│     ├─ CorePanel                       [P4-M4] Monster Core screen: socket, owned Cores (drawn for InventoryController); [P5-M3] quality and scaled numbers
 │     ├─ MarketPanel                     [P5-M1] Market screen: Gold, prices, Sell 1 / Sell all (drawn for ShopController)
-│     ├─ ForgePanel                      [P5-M2] Forge screen: Gold, materials, Core count, recipes and Craft buttons (drawn for ShopController)
+│     ├─ ForgePanel                      [P5-M2] Forge screen: Gold, materials, Core count, recipes and Craft buttons (drawn for ShopController); [P5-M3] re-roll row
 │     ├─ Windows                         [P2] one full screen open at a time
 │     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController)
 │     ├─ PartyPanel                      [P3b] party screen and "Party" button (drawn for PartyController)
@@ -1378,6 +1379,10 @@ because inventory and rewards depend on it.
     for per-run rewards, not for once-ever grants.
   - Schema version 4 (P5-M1) adds `Gold` (a whole number, 0 at the
     start). Version 3 saves are migrated with no Gold.
+  - Schema version 5 (P5-M3) adds `Quality` to every Core
+    (`{ Id, Type, Quality }`, a whole percent). Version 4 saves are
+    migrated with every Core at the base quality (100). A bad value is
+    repaired to 100 and the Core is kept.
 - Autosave cadence, save on leave, save on shutdown (`game:BindToClose`).
   P4-M5: `PlayerDataService:SaveSoon(player)` saves early after a
   promotion or a once-ever Core (at most once per player every 15 s), so
@@ -1751,6 +1756,7 @@ placeholder to tune in playtests.
 | Craft cost | Any of the three Cores: 9 Magic Stone + 6 Monster Remains + 60 Gold (about 3–4 D runs) | A new Core every 15–20 minutes of play |
 | Gold sinks | Crafting, and re-rolling a Core's value (P5-M3) | Gold must have a use; respec for Gold stays a separate suggestion (§20.2) |
 | Random Core values | Each crafted Core rolls a **quality** of 90–110% that scales its effect and Power; the tutorial Echo Core is fixed at 100% | Gives a reason to craft again without new effect code |
+| Re-roll (P5-M3) | At the Forge, for 40 Gold, re-roll the quality of the **socketed** Core (any Core, the tutorial's too); the new roll replaces the old one even if it is lower | One row on the Forge screen, no Core picker; a cheaper Gold sink than crafting |
 | Random rooms | Handmade rooms in a random order, random enemy groups per room, the boss room always last; rolled on the server per run | Matches §27; fair for parties because everyone shares the run |
 | Special dungeons | A rare (10%) D run with one rule (first rule: "Frenzy": enemies move 20% faster and drop 50% more materials) | One rule first; more after playtests |
 | Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
@@ -1926,6 +1932,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.10.2
+- P5-M3: random Core values (§14.7, §17.8, §24): profile version 5
+  (`Quality` on every Core, migrated at 100), quality 90–110% rolled for
+  crafted Cores and scaling Power and effect strength (`CoreRules`),
+  the `CoreQuality` player attribute, the Core screen shows quality,
+  `CraftingRequest("Reroll")` at the Forge for 40 Gold (decision added
+  to the §17.8 table). §1.3, §14.2.
 
 ### v0.10.1
 - P5-M2: Core crafting at the Forge (§17.8, §24): `EconomyConfig`
@@ -2365,6 +2379,24 @@ yield, it takes the cost and grants the Core with
 before anything else runs. Crafted Cores are the same as the tutorial's
 until P5-M3 adds quality. The client greys out Craft buttons it cannot
 use with the same `CraftRules.craft`, but the server decides.
+
+**P5-M3 implementation:** every owned Core has a **quality**, a whole
+percent from `CoreConfig.MinQuality` to `MaxQuality` (90–110; profile
+version 5). Crafted Cores roll it on the server (`CoreRules.rollQuality`
+with a server `Random`); the tutorial's Echo Core and Cores saved before
+P5-M3 have the base quality (100). `CoreRules.scaled` multiplies Power
+and the effect's strength by quality / 100: Echo's Mana, Ember's Damage
+and Radius, Quake's DamageScale and Length (timings and widths stay the
+same). `InventoryService` publishes the socketed Core's quality as the
+`CoreQuality` player attribute (set before `Core`); `CombatService`
+applies the scaled effect and `PowerService` the scaled Power. The Core
+screen shows each Core's quality and scaled numbers, best quality first.
+At the Forge, `CraftingRequest("Reroll")` re-rolls the socketed Core
+for `EconomyConfig.RerollGold` (40): the server checks the rate limit,
+the distance, a usable Core in the socket and the Gold
+(`CraftRules.reroll`), then takes the Gold and sets the new quality in
+one step, and sends `PlayerStateSync("Rerolled", { Core, Old, Quality,
+Gold })`.
 
 ## 25. Bot Companions (Phase 3c)
 - Optional. A player with no party may add bots or play true solo.

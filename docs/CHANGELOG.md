@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M3 random Core values
+- Every Monster Core has a **quality** from 90% to 110%. It scales the Core's Power and how
+  strong its effect is (Echo: mana back; Ember: burn damage and size; Quake: shockwave damage
+  and length). Crafted Cores roll it; the tutorial's Echo Core and Cores you already had are
+  100% (profile version 5).
+- The Core screen shows each Core's quality and its real numbers, best first.
+- At the Forge, **Re-roll** gives the Core in your socket a new quality for 40 Gold (it can
+  come out lower).
+- The server rolls every quality and checks every re-roll (distance, a Core in the socket,
+  enough Gold), then takes the Gold and sets the new quality in one step.
+- 9 new unit tests (343 in total). Test with `docs/tests/P5-M3.md` (Thai).
+
 ### Added: P5-M2 Core crafting at the Forge
 - The **Forge's anvil** in front of the Forge in the Hunter Hub: use "Craft Cores" to open the
   **Forge** screen. Craft any of the three Monster Cores (Echo, Ember, Quake) for 9 Magic Stone,

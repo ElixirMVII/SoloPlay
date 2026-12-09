@@ -107,7 +107,9 @@ local function readCores(payload: unknown): CorePanel.View?
 			if type(entry) == "table" then
 				local core = entry :: { [string]: unknown }
 				if isText(core.Id) and isText(core.Type) then
-					table.insert(cores, { Id = core.Id :: string, Type = core.Type :: string })
+					-- P5-M3: the quality; CorePanel shows the base quality for a missing one.
+					local quality = if type(core.Quality) == "number" then core.Quality :: number else nil
+					table.insert(cores, { Id = core.Id :: string, Type = core.Type :: string, Quality = quality })
 				end
 			end
 		end

@@ -7,14 +7,15 @@
 	Monster Cores (GDD §24, §29). A Core is socketed into the weapon and changes how it plays,
 	not only its numbers. P4-M3 gives the first one (EchoCore) for clearing the Tutorial Gate,
 	exactly once. P4-M4: three Cores, socketing (one socket) and their effects. P5-M2: every
-	Core can be crafted at the Forge (recipes in EconomyConfig.CoreRecipes); random values come
-	in P5-M3.
+	Core can be crafted at the Forge (recipes in EconomyConfig.CoreRecipes). P5-M3: each owned
+	Core has a quality (MinQuality to MaxQuality percent) that scales the numbers below.
 
-	Cores are owned like items: the profile keeps { Id, Type } (ProfileSchema version 3) and
-	Type is a key here. Only the server grants Cores (InventoryService:GrantCore) and only the
-	server applies their effects (CombatService). The client reads this file to show names and
-	numbers. Names are placeholders until the story is written. Plain data only (no Roblox
-	types), so the Lune tests can load it; Shared.Inventory.CoreRules checks it.
+	Cores are owned like items: the profile keeps { Id, Type, Quality } (ProfileSchema version
+	3; Quality from version 5) and Type is a key here. Only the server grants Cores
+	(InventoryService:GrantCore) and only the server applies their effects (CombatService). The
+	client reads this file to show names and numbers. Names are placeholders until the story is
+	written. Plain data only (no Roblox types), so the Lune tests can load it;
+	Shared.Inventory.CoreRules checks it.
 
 	Effects (each Core has one; CombatService applies it while the Core is socketed):
 	  DodgeMana  a dodge that avoids an enemy hit gives Mana back, once per dodge.
@@ -23,6 +24,9 @@
 	  Shockwave  the last hit of the sword combo also hits a strip Width wide and Length long in
 	             front of the normal hit box, for DamageScale × that hit's damage. An enemy the
 	             hit already struck is not hit again.
+
+	Quality (P5-M3) scales Power and the strength of each effect: DodgeMana's Mana, BurnArea's
+	Damage and Radius, Shockwave's DamageScale and Length. Timings and widths stay the same.
 ]]
 
 export type Effect = "DodgeMana" | "BurnArea" | "Shockwave"
@@ -86,6 +90,13 @@ CoreConfig.Cores = table.freeze(cores)
 
 -- Display order in lists.
 CoreConfig.Order = table.freeze({ "EchoCore", "EmberCore", "QuakeCore" })
+
+-- P5-M3: every owned Core has a quality, a whole percent that scales its effect's strength
+-- and its Power (CoreRules.scaled). Crafted and re-rolled Cores roll from MinQuality to
+-- MaxQuality; the tutorial's Echo Core and Cores saved before P5-M3 have BaseQuality.
+CoreConfig.MinQuality = 90
+CoreConfig.MaxQuality = 110
+CoreConfig.BaseQuality = 100
 
 -- Server only: how the burning area and the shockwave look (RGB 0-255), and how long the
 -- shockwave stays visible (seconds).

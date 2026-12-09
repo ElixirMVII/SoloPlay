@@ -12,8 +12,10 @@
 	  - InventoryService:ClearItems(player)            server-only test tool.
 	  - InventoryService:GrantMaterials(player, { MagicStone = 3 })  server only (P3a-M4,
 	    RewardService). Each material stops at ItemConfig.MaxMaterialStack.
-	  - InventoryService:GrantCore(player, coreType)  server only (P4-M3, RewardService): a new
-	    Monster Core (a CoreConfig key) with its own GUID, up to CoreConfig.MaxCores.
+	  - InventoryService:GrantCore(player, coreType, quality?)  server only (P4-M3,
+	    RewardService; P5-M2, CraftingService): a new Monster Core (a CoreConfig key) with its own
+	    GUID and a quality (P5-M3; none or a bad one gives CoreConfig.BaseQuality), up to
+	    CoreConfig.MaxCores.
 	  - InventoryRequest:FireServer("Equip", itemId)
 	    InventoryRequest:FireServer("Unequip", slot)
 	    InventoryRequest:FireServer("SocketCore", coreId)   P4-M4: puts an owned Core in the
@@ -28,8 +30,9 @@
 	MaxItems, Materials, Cores, SocketedCore, MaxCores, Gold }) after loading and after every
 	change (P5-M1: Gold, which CraftingService changes at the Market, then calls Resync).
 	Equipment totals are player attributes (Attack, Defense) that CombatService and
-	EnemyService read; the socketed Core's type is the "Core" player attribute (P4-M4), read
-	by CombatService (effects) and PowerService (Power).
+	EnemyService read; the socketed Core's type is the "Core" player attribute (P4-M4) and its
+	quality the "CoreQuality" attribute (P5-M3), read by CombatService (effects) and
+	PowerService (Power).
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -81,7 +84,7 @@ local function sync(player: Player, profile: ProfileSchema.Profile)
 	local equipped = table.clone(profile.Equipped)
 	local cores = {}
 	for _, core in profile.Cores do
-		table.insert(cores, { Id = core.Id, Type = core.Type })
+		table.insert(cores, { Id = core.Id, Type = core.Type, Quality = core.Quality })
 	end
 	playerStateSync:FireClient(player, "Inventory", {
 		Items = items,
@@ -95,13 +98,19 @@ local function sync(player: Player, profile: ProfileSchema.Profile)
 	})
 end
 
--- Equipment totals and the socketed Core's type as player attributes (read by CombatService,
--- EnemyService and PowerService).
+-- Equipment totals and the socketed Core's type and quality as player attributes (read by
+-- CombatService, EnemyService and PowerService). The quality is set first, so a service that
+-- reacts to "Core" already sees the new quality.
 local function publish(player: Player, profile: ProfileSchema.Profile)
 	local totals = InventoryRules.totals(profile.Items, profile.Equipped, config)
 	player:SetAttribute("Attack", totals.Attack)
 	player:SetAttribute("Defense", totals.Defense)
-	local coreType = CoreRules.socketedType(profile.Cores, profile.SocketedCore, coreCatalog)
+	local core = CoreRules.socketedCore(profile.Cores, profile.SocketedCore, coreCatalog)
+	local quality = if core then CoreRules.quality(core.Quality, CoreConfig) else nil
+	if player:GetAttribute("CoreQuality") ~= quality then
+		player:SetAttribute("CoreQuality", quality)
+	end
+	local coreType = if core then core.Type else nil
 	if player:GetAttribute("Core") ~= coreType then
 		player:SetAttribute("Core", coreType)
 	end
@@ -176,10 +185,11 @@ function InventoryService:GrantMaterials(player: Player, amounts: { [string]: nu
 end
 
 -- Server only (P4-M3; P5-M2: CraftingService for crafted Cores): gives a new Monster Core of
--- `coreType` (a key of CoreConfig.Cores). Does not yield.
+-- `coreType` (a key of CoreConfig.Cores) and `quality` (P5-M3; nil or out of range: the base
+-- quality). Does not yield.
 -- Returns the new Core's Id, or nil if the data has not loaded, the type is unknown or the
 -- player already owns CoreConfig.MaxCores Cores.
-function InventoryService:GrantCore(player: Player, coreType: string): string?
+function InventoryService:GrantCore(player: Player, coreType: string, quality: number?): string?
 	local profile = PlayerDataService:GetProfile(player)
 	local problem = if not profile
 		then "data not loaded"
@@ -191,8 +201,9 @@ function InventoryService:GrantCore(player: Player, coreType: string): string?
 		return nil
 	end
 	local id = HttpService:GenerateGUID(false)
-	table.insert(profile.Cores, { Id = id, Type = coreType })
-	print(`[VOIDRA][Inventory] {player.Name} got {CoreConfig.Cores[coreType].DisplayName}`)
+	local rolled = CoreRules.quality(quality, CoreConfig)
+	table.insert(profile.Cores, { Id = id, Type = coreType, Quality = rolled })
+	print(`[VOIDRA][Inventory] {player.Name} got {CoreConfig.Cores[coreType].DisplayName} ({rolled}%)`)
 	sync(player, profile)
 	return id
 end
@@ -356,7 +367,10 @@ end
 -- Runs once after every service has finished Init(). Connect events and start loops here.
 function InventoryService:Start()
 	-- P4-M4: a broken CoreConfig shows up at once, not in the middle of a fight.
-	for _, problem in CoreRules.checkConfig(coreCatalog, CoreConfig.Order :: any) do
+	local problems = CoreRules.checkConfig(coreCatalog, CoreConfig.Order :: any)
+	local qualityProblems = CoreRules.checkQuality(CoreConfig)
+	table.move(qualityProblems, 1, #qualityProblems, #problems + 1, problems)
+	for _, problem in problems do
 		warn(`[VOIDRA][Inventory] CoreConfig: {problem}`)
 	end
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)

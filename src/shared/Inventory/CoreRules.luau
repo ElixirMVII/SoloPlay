@@ -13,6 +13,9 @@
 	  - A socketed Core whose type the config no longer knows is taken out when the profile
 	    loads (the Core itself is kept), like equipment (InventoryRules.repair).
 	  - The Echo effect (DodgeMana) pays at most once per dodge, however many hits it avoids.
+	  - P5-M3: each owned Core has a quality, a whole percent (CoreConfig.MinQuality to
+	    MaxQuality). `scaled` returns the definition with its Power and effect strength scaled
+	    by it; everything that uses a socketed Core's numbers uses the scaled definition.
 ]]
 
 export type Effect = "DodgeMana" | "BurnArea" | "Shockwave"
@@ -34,8 +37,12 @@ export type Definition = {
 
 export type Catalog = { [string]: Definition }
 
--- An owned Core, as the profile keeps it.
-export type Core = { Id: string, Type: string }
+-- An owned Core, as the profile keeps it. Quality (P5-M3) is nil only in old test data: nil
+-- means the base quality.
+export type Core = { Id: string, Type: string, Quality: number? }
+
+-- The quality settings (CoreConfig has these fields).
+export type QualityRange = { MinQuality: number, MaxQuality: number, BaseQuality: number }
 
 export type SocketProblem = "NotOwned" | "UnknownType" | "AlreadySocketed"
 
@@ -55,6 +62,12 @@ CoreRules.MAX_BURN_TICKS = MAX_BURN_TICKS
 
 local function isPositive(value: unknown): boolean
 	return type(value) == "number" and value == value and value > 0 and value < math.huge
+end
+
+-- `value` rounded to `places` decimal places (dividing at the end keeps 14.6 exactly 14.6).
+local function roundTo(value: number, places: number): number
+	local scale = 10 ^ places
+	return math.floor(value * scale + 0.5) / scale
 end
 
 -- The owned Core with this Id, or nil.
@@ -107,11 +120,60 @@ function CoreRules.repair(cores: { Core }, socketed: string?, catalog: Catalog):
 	return nil, true
 end
 
--- Power a socketed Core of this type adds (0 for none or an unknown type).
-function CoreRules.power(coreType: string?, catalog: Catalog): number
+-- The socketed Core itself (its owned entry), or nil like socketedType.
+function CoreRules.socketedCore(cores: { Core }, socketed: string?, catalog: Catalog): Core?
+	local core = CoreRules.find(cores, socketed)
+	if core and catalog[core.Type] then
+		return core
+	end
+	return nil
+end
+
+-- `value` if it is a whole quality inside the range, else the base quality.
+function CoreRules.quality(value: unknown, range: QualityRange): number
+	if type(value) == "number" and value % 1 == 0 and value >= range.MinQuality and value <= range.MaxQuality then
+		return value
+	end
+	return range.BaseQuality
+end
+
+-- A new quality from MinQuality to MaxQuality. `nextInteger(min, max)` is the random source
+-- (on the server: Random:NextInteger); a value outside the range gives the base quality.
+function CoreRules.rollQuality(range: QualityRange, nextInteger: (number, number) -> number): number
+	return CoreRules.quality(nextInteger(range.MinQuality, range.MaxQuality), range)
+end
+
+-- The definition of a Core of this quality: Power and the effect's strength (Mana; Damage and
+-- Radius; DamageScale and Length) times quality / 100. Timings and widths stay the same.
+-- Returns a new table; `def` is not changed.
+function CoreRules.scaled(def: Definition, quality: number): Definition
+	local factor = quality / 100
+	local copy = table.clone(def)
+	copy.Power = math.floor(def.Power * factor + 0.5)
+	if def.Mana then
+		copy.Mana = math.max(1, math.floor(def.Mana * factor + 0.5))
+	end
+	if def.Damage then
+		copy.Damage = roundTo(def.Damage * factor, 2)
+	end
+	if def.Radius then
+		copy.Radius = roundTo(def.Radius * factor, 1)
+	end
+	if def.DamageScale then
+		copy.DamageScale = roundTo(def.DamageScale * factor, 2)
+	end
+	if def.Length then
+		copy.Length = roundTo(def.Length * factor, 1)
+	end
+	return copy
+end
+
+-- Power a socketed Core of this type and quality adds (0 for none or an unknown type). No
+-- quality means 100%.
+function CoreRules.power(coreType: string?, catalog: Catalog, quality: number?): number
 	local def = if coreType then catalog[coreType] else nil
 	if def and isPositive(def.Power) and def.Power % 1 == 0 then
-		return def.Power
+		return math.floor(def.Power * (quality or 100) / 100 + 0.5)
 	end
 	return 0
 end
@@ -166,7 +228,8 @@ function CoreRules.detail(def: Definition): string
 	return `{effect} · Power +{formatNumber(def.Power)}`
 end
 
--- Owned Cores in display order: by `order` (unknown types last), then by Id.
+-- Owned Cores in display order: by `order` (unknown types last), then the best quality first
+-- (P5-M3), then by Id.
 function CoreRules.sorted(cores: { Core }, order: { string }): { Core }
 	local rank: { [string]: number } = {}
 	for index, coreType in order do
@@ -177,6 +240,10 @@ function CoreRules.sorted(cores: { Core }, order: { string }): { Core }
 		local ra, rb = rank[a.Type] or math.huge, rank[b.Type] or math.huge
 		if ra ~= rb then
 			return ra < rb
+		end
+		local qa, qb = a.Quality or 0, b.Quality or 0
+		if qa ~= qb then
+			return qa > qb
 		end
 		return a.Id < b.Id
 	end)
@@ -223,6 +290,22 @@ function CoreRules.checkConfig(catalog: Catalog, order: { string }): { string }
 		if not seen[coreType] then
 			table.insert(problems, `Order misses {coreType}`)
 		end
+	end
+	return problems
+end
+
+-- Problems with the quality settings (empty when they are fine): whole numbers with
+-- 1 <= MinQuality <= BaseQuality <= MaxQuality.
+function CoreRules.checkQuality(range: QualityRange): { string }
+	local problems: { string } = {}
+	for _, field in { "MinQuality", "BaseQuality", "MaxQuality" } do
+		local value = (range :: any)[field]
+		if type(value) ~= "number" or value % 1 ~= 0 or value < 1 then
+			table.insert(problems, `{field} must be a whole number of at least 1`)
+		end
+	end
+	if #problems == 0 and not (range.MinQuality <= range.BaseQuality and range.BaseQuality <= range.MaxQuality) then
+		table.insert(problems, "MinQuality <= BaseQuality <= MaxQuality is not true")
 	end
 	return problems
 end

@@ -29,7 +29,7 @@ local config: PowerRules.Config = ProgressionConfig.Power :: any
 local attributeNames: { string } = ProgressionConfig.Attributes.Names :: any
 
 -- Player attributes that change Power.
-local WATCHED = { "Level", "Attack", "Defense", "Core" }
+local WATCHED = { "Level", "Attack", "Defense", "Core", "CoreQuality" }
 for _, name in attributeNames do
 	table.insert(WATCHED, name)
 end
@@ -53,7 +53,11 @@ function PowerService:GetPower(player: Player): number?
 		Attributes = attributes,
 		Attack = PlayerCombatState.getAttributePoints(player, "Attack"),
 		Defense = PlayerCombatState.getAttributePoints(player, "Defense"),
-		CorePower = CoreRules.power(PlayerCombatState.getCore(player), CoreConfig.Cores :: any),
+		CorePower = CoreRules.power(
+			PlayerCombatState.getCore(player),
+			CoreConfig.Cores :: any,
+			CoreRules.quality(PlayerCombatState.getCoreQuality(player), CoreConfig)
+		),
 	}, config)
 end
 

@@ -247,7 +247,8 @@ end)
 test("rank, Cores and the socketed Core are kept", function()
 	local saved = ProfileSchema.new(NOW)
 	saved.HunterRank = "F"
-	saved.Cores = { { Id = "core-1", Type = "TutorialCore" }, { Id = "core-2", Type = "OldCore" } }
+	saved.Cores =
+		{ { Id = "core-1", Type = "TutorialCore", Quality = 100 }, { Id = "core-2", Type = "OldCore", Quality = 93 } }
 	saved.SocketedCore = "core-1"
 	local profile, problems = ProfileSchema.normalize(saved, NOW)
 	assert(profile)
@@ -255,6 +256,7 @@ test("rank, Cores and the socketed Core are kept", function()
 	equal(profile.HunterRank, "F", "rank")
 	equal(#profile.Cores, 2, "Cores")
 	equal(profile.Cores[2].Type, "OldCore", "unknown type kept")
+	equal(profile.Cores[2].Quality, 93, "quality kept")
 	equal(profile.SocketedCore, "core-1", "socketed")
 	profile.Cores[1].Type = "Changed"
 	equal(saved.Cores[1].Type, "TutorialCore", "not shared")
@@ -263,7 +265,7 @@ end)
 test("bad rank and Cores are repaired; a socketed Core must be owned", function()
 	local saved: any = ProfileSchema.new(NOW)
 	saved.HunterRank = 5
-	saved.Cores = { { Id = "a", Type = "X" }, { Id = "a", Type = "Y" }, "junk", { Id = "", Type = "Z" } }
+	saved.Cores = { { Id = "a", Type = "X", Quality = 100 }, { Id = "a", Type = "Y" }, "junk", { Id = "", Type = "Z" } }
 	saved.SocketedCore = "missing"
 	local profile, problems = ProfileSchema.normalize(saved, NOW)
 	assert(profile)
@@ -283,7 +285,7 @@ end)
 test("a save keeps at most MAX_CORES Cores", function()
 	local saved = ProfileSchema.new(NOW)
 	for index = 1, ProfileSchema.MAX_CORES + 2 do
-		table.insert(saved.Cores, { Id = "c" .. index, Type = "X" })
+		table.insert(saved.Cores, { Id = "c" .. index, Type = "X", Quality = 100 })
 	end
 	local profile, problems = ProfileSchema.normalize(saved, NOW)
 	assert(profile)
@@ -301,8 +303,9 @@ test("a version 3 save is migrated: no Gold yet, everything else kept", function
 	}, NOW)
 	assert(profile)
 	equal(#problems, 0, "problems")
-	equal(profile.Version, 4, "Version")
+	equal(profile.Version, ProfileSchema.CURRENT_VERSION, "Version")
 	equal(profile.Gold, 0, "Gold")
+	equal(profile.Cores[1].Quality, ProfileSchema.BASE_CORE_QUALITY, "Core quality (P5-M3)")
 	equal(profile.Level, 5, "Level kept")
 	equal(profile.HunterRank, "F", "rank kept")
 	equal(profile.SocketedCore, "core-1", "socketed kept")
@@ -326,6 +329,39 @@ test("Gold is kept; bad Gold is repaired; Gold past MAX_GOLD is cut", function()
 	profile = ProfileSchema.normalize(saved, NOW)
 	assert(profile)
 	equal(profile.Gold, ProfileSchema.MAX_GOLD, "cut")
+end)
+
+test("a version 4 save is migrated: every Core gets the base quality", function()
+	local profile, problems = ProfileSchema.normalize({
+		Version = 4,
+		Gold = 120,
+		Cores = { { Id = "core-1", Type = "EchoCore" }, { Id = "core-2", Type = "EmberCore" } },
+		SocketedCore = "core-2",
+	}, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.Version, 5, "Version")
+	equal(profile.Cores[1].Quality, 100, "first")
+	equal(profile.Cores[2].Quality, 100, "second")
+	equal(profile.SocketedCore, "core-2", "socketed kept")
+	equal(profile.Gold, 120, "Gold kept")
+end)
+
+test("Core quality is kept; a bad one is repaired to the base, keeping the Core", function()
+	local saved: any = ProfileSchema.new(NOW)
+	saved.Cores = { { Id = "a", Type = "EchoCore", Quality = 1000 } }
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.Cores[1].Quality, 1000, "kept up to MAX_CORE_QUALITY")
+	for _, bad in { 0, 1001, 99.5, "100", 0 / 0, false } do
+		saved.Cores = { { Id = "a", Type = "EchoCore", Quality = bad } }
+		profile, problems = ProfileSchema.normalize(saved, NOW)
+		assert(profile)
+		equal(#profile.Cores, 1, "kept " .. tostring(bad))
+		equal(profile.Cores[1].Quality, ProfileSchema.BASE_CORE_QUALITY, "repaired " .. tostring(bad))
+		equal(problems[1], "bad core quality", "reported " .. tostring(bad))
+	end
 end)
 
 Harness.finish("ProfileSchema")

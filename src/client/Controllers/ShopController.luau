@@ -8,11 +8,13 @@
 	Hud.MarketPanel) and the Forge (craft Monster Cores, P5-M2, Hud.ForgePanel). The player
 	walks to the Market counter or the Forge's anvil and uses its prompt; the server answers
 	with PlayerStateSync("OpenShop", { Shop = "Market" | "Forge" }) and this opens that screen.
+	P5-M3: the Forge also re-rolls the quality of the socketed Core.
 
 	  - Gold, materials and Cores come from the inventory message (PlayerStateSync "Inventory").
 	  - "Sell 1" / "Sell all" send CraftingRequest("Sell", materialType, amount); "Craft" sends
-	    CraftingRequest("Craft", coreType). The server decides; its answers ("Sold",
-	    "SellRefused", "Crafted", "CraftRefused") are shown on the screen's status line.
+	    CraftingRequest("Craft", coreType); "Re-roll" sends CraftingRequest("Reroll"). The
+	    server decides; its answers ("Sold", "SellRefused", "Crafted", "CraftRefused",
+	    "Rerolled", "RerollRefused") are shown on the screen's status line.
 	  - A screen closes when the player walks away from its shop (the server would refuse from
 	    there anyway) or presses X. Opening one closes the other windows.
 ]]
@@ -25,6 +27,7 @@ local UserInputService = game:GetService("UserInputService")
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
+local CoreRules = require(ReplicatedStorage.Shared.Inventory.CoreRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local ForgePanel = require(script.Parent.Parent.Hud.ForgePanel)
 local MarketPanel = require(script.Parent.Parent.Hud.MarketPanel)
@@ -53,6 +56,12 @@ local CRAFT_REFUSAL_TEXT: { [string]: string } = {
 	NotEnoughGold = `Not enough {EconomyConfig.CurrencyName}.`,
 }
 
+local REROLL_REFUSAL_TEXT: { [string]: string } = {
+	TooFar = CRAFT_REFUSAL_TEXT.TooFar,
+	NoCore = "Socket a Core first (the bag's Cores screen).",
+	NotEnoughGold = CRAFT_REFUSAL_TEXT.NotEnoughGold,
+}
+
 -- What the screens share; each panel module has these, plus its own update.
 type CommonPanel = {
 	setOpen: (open: boolean) -> (),
@@ -78,6 +87,7 @@ type Snapshot = {
 	Owned: { [string]: number },
 	CoreCount: number,
 	MaxCores: number,
+	Socketed: { Type: string, Quality: number }?,
 }
 
 local request: RemoteEvent
@@ -140,12 +150,21 @@ local function readInventory(payload: unknown): Snapshot?
 	end
 	local owned: { [string]: number } = {}
 	local coreCount = 0
+	local socketed: { Type: string, Quality: number }? = nil
+	local socketedId = data.SocketedCore
 	if type(data.Cores) == "table" then
 		for _, entry in data.Cores :: { unknown } do
-			local coreType = if type(entry) == "table" then (entry :: { [string]: unknown }).Type else nil
+			local core = if type(entry) == "table" then entry :: { [string]: unknown } else {}
+			local coreType = core.Type
 			if isShortText(coreType) and coreCount < MAX_ENTRIES then
 				owned[coreType :: string] = (owned[coreType :: string] or 0) + 1
 				coreCount += 1
+				if socketedId ~= nil and core.Id == socketedId then
+					socketed = {
+						Type = coreType :: string,
+						Quality = CoreRules.quality(core.Quality, CoreConfig),
+					}
+				end
 			end
 		end
 	end
@@ -155,12 +174,18 @@ local function readInventory(payload: unknown): Snapshot?
 		Owned = owned,
 		CoreCount = coreCount,
 		MaxCores = if isWhole(data.MaxCores) then data.MaxCores :: number else CoreConfig.MaxCores,
+		Socketed = socketed,
 	}
 end
 
 local function materialName(materialType: unknown): string
 	local def = if type(materialType) == "string" then ItemConfig.Materials[materialType] else nil
 	return if def then def.DisplayName else "materials"
+end
+
+local function coreName(coreType: unknown): string
+	local core = if type(coreType) == "string" then CoreConfig.Cores[coreType] else nil
+	return if core then core.DisplayName else "a Core"
 end
 
 local function setOpen(name: string, open: boolean)
@@ -226,14 +251,29 @@ local function onStateSync(kind: unknown, payload: unknown)
 		if type(payload) ~= "table" or not forgePanel then
 			return
 		end
-		local coreType = (payload :: { [string]: unknown }).Core
-		local core = if type(coreType) == "string" then CoreConfig.Cores[coreType] else nil
-		local name = if core then core.DisplayName else "a Core"
-		forgePanel.setStatus(`Crafted {name}. Socket it from the bag's Cores screen.`, false)
+		local data = payload :: { [string]: unknown }
+		local quality = CoreRules.quality(data.Quality, CoreConfig)
+		forgePanel.setStatus(
+			`Crafted {coreName(data.Core)} ({quality}%). Socket it from the bag's Cores screen.`,
+			false
+		)
 	elseif kind == "CraftRefused" then
 		local reason = reasonOf(payload)
 		if forgePanel then
 			forgePanel.setStatus(reason and CRAFT_REFUSAL_TEXT[reason] or "The Forge refused that.", true)
+		end
+	elseif kind == "Rerolled" then
+		if type(payload) ~= "table" or not forgePanel then
+			return
+		end
+		local data = payload :: { [string]: unknown }
+		local old = CoreRules.quality(data.Old, CoreConfig)
+		local quality = CoreRules.quality(data.Quality, CoreConfig)
+		forgePanel.setStatus(`{coreName(data.Core)}: {old}% → {quality}%`, false)
+	elseif kind == "RerollRefused" then
+		local reason = reasonOf(payload)
+		if forgePanel then
+			forgePanel.setStatus(reason and REROLL_REFUSAL_TEXT[reason] or "The Forge refused that.", true)
 		end
 	end
 end
@@ -318,6 +358,9 @@ function ShopController:Start()
 		end,
 		onCraft = function(coreType: string)
 			request:FireServer("Craft", coreType)
+		end,
+		onReroll = function()
+			request:FireServer("Reroll")
 		end,
 	})
 	forgePanel = forge

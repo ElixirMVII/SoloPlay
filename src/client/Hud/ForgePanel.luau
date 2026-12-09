@@ -7,15 +7,18 @@
 	The Forge screen (GDD §17.8, P5-M2): the player's Gold, materials and Core count, and one
 	row per Core recipe (EconomyConfig.RecipeOrder) with what the Core does, what it costs and
 	a "Craft" button. A button is greyed out when the player cannot pay or owns the most Cores
-	(CraftRules.craft, the same rule the server uses). It only draws what it is told and reports
-	clicks; ShopController sends the requests and the server decides every craft.
+	(CraftRules.craft, the same rule the server uses). P5-M3: a last row re-rolls the quality of
+	the Core in the weapon's socket for EconomyConfig.RerollGold. It only draws what it is told
+	and reports clicks; ShopController sends the requests and the server decides.
 
 	  local panel = ForgePanel.create(screenGui, {
 	      onClose = function() end,
 	      onCraft = function(coreType) end,
+	      onReroll = function() end,
 	  })
 	  panel.update({ Gold = 80, Materials = { MagicStone = 9, MonsterRemains = 6 },
-	      Owned = { EchoCore = 1 }, CoreCount = 1, MaxCores = 50 })
+	      Owned = { EchoCore = 1 }, CoreCount = 1, MaxCores = 50,
+	      Socketed = { Type = "EchoCore", Quality = 100 } })
 	  panel.setStatus("Crafted Ember Core", false)
 ]]
 
@@ -34,11 +37,13 @@ export type View = {
 	Owned: { [string]: number }, -- Core type → how many the player owns
 	CoreCount: number,
 	MaxCores: number,
+	Socketed: { Type: string, Quality: number }?, -- the Core in the socket (P5-M3)
 }
 
 export type Callbacks = {
 	onClose: () -> (),
 	onCraft: (coreType: string) -> (),
+	onReroll: () -> (),
 }
 
 export type Panel = {
@@ -47,7 +52,7 @@ export type Panel = {
 	update: (view: View) -> (),
 	setStatus: (message: string, isProblem: boolean) -> (),
 	setScale: (scale: number) -> (),
-	-- The first Craft button that can be pressed, else the close button.
+	-- The first Craft (or Re-roll) button that can be pressed, else the close button.
 	firstButton: () -> GuiButton,
 	contains: (object: Instance?) -> boolean,
 }
@@ -154,7 +159,9 @@ function ForgePanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 		end
 	end
 
-	local height = PADDING * 2 + TITLE_HEIGHT + 2 * LINE_HEIGHT + #recipeOrder * (ROW_HEIGHT + ROW_GAP) + LINE_HEIGHT
+	-- The recipes, then the re-roll row (P5-M3).
+	local rowCount = #recipeOrder + 1
+	local height = PADDING * 2 + TITLE_HEIGHT + 2 * LINE_HEIGHT + rowCount * (ROW_HEIGHT + ROW_GAP) + LINE_HEIGHT
 	local window = Instance.new("Frame")
 	window.Name = "ForgePanel"
 	window.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -249,6 +256,40 @@ function ForgePanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 		y += ROW_HEIGHT + ROW_GAP
 	end
 
+	-- P5-M3: re-roll the socketed Core's quality.
+	local rerollFrame = Instance.new("Frame")
+	rerollFrame.Name = "Reroll"
+	rerollFrame.Position = UDim2.fromOffset(0, y)
+	rerollFrame.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
+	rerollFrame.BackgroundColor3 = ROW_COLOR
+	rerollFrame.BorderSizePixel = 0
+	corner(rerollFrame, 6)
+	rerollFrame.Parent = inner
+	local rerollWidth = -(BUTTON_WIDTH + 22)
+	local rerollTitle = text(rerollFrame, "Title", 16, TEXT_COLOR)
+	rerollTitle.Position = UDim2.fromOffset(10, 4)
+	rerollTitle.Size = UDim2.new(1, rerollWidth, 0, 20)
+	local rerollDescription = text(rerollFrame, "Description", 13, DIM_TEXT_COLOR)
+	rerollDescription.Position = UDim2.fromOffset(10, 24)
+	rerollDescription.Size = UDim2.new(1, rerollWidth, 0, 17)
+	rerollDescription.Text =
+		`Rolls a new quality ({CoreConfig.MinQuality}–{CoreConfig.MaxQuality}%) for the Core in your socket.`
+	local rerollCost = text(rerollFrame, "Cost", 13, GOLD_COLOR)
+	rerollCost.Position = UDim2.fromOffset(10, 42)
+	rerollCost.Size = UDim2.new(1, rerollWidth, 0, 17)
+	rerollCost.Text = `{EconomyConfig.RerollGold} {EconomyConfig.CurrencyName}`
+	local rerollButton = button(rerollFrame, "Reroll", "Re-roll", CRAFT_COLOR)
+	rerollButton.AnchorPoint = Vector2.new(1, 0.5)
+	rerollButton.Position = UDim2.new(1, -8, 0.5, 0)
+	rerollButton.Size = UDim2.fromOffset(BUTTON_WIDTH, ROW_HEIGHT - 20)
+	local canReroll = false
+	rerollButton.Activated:Connect(function()
+		if canReroll then
+			callbacks.onReroll()
+		end
+	end)
+	y += ROW_HEIGHT + ROW_GAP
+
 	local status = text(inner, "Status", 15, DIM_TEXT_COLOR)
 	status.Position = UDim2.fromOffset(0, y)
 	status.Size = UDim2.new(1, 0, 0, LINE_HEIGHT)
@@ -291,6 +332,17 @@ function ForgePanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 				row.cost.TextColor3 = if row.canCraft then GOLD_COLOR else PROBLEM_COLOR
 				setEnabled(row.craft, row.canCraft)
 			end
+
+			local socketed = view.Socketed
+			local socketedCore = if socketed then CoreConfig.Cores[socketed.Type] else nil
+			if socketed and socketedCore then
+				rerollTitle.Text = `Re-roll: {socketedCore.DisplayName}  ·  {socketed.Quality}%`
+			else
+				rerollTitle.Text = "Re-roll: no Core in your socket"
+			end
+			canReroll = CraftRules.reroll(view.Gold, socketedCore ~= nil, EconomyConfig.RerollGold) ~= nil
+			rerollCost.TextColor3 = if canReroll then GOLD_COLOR else PROBLEM_COLOR
+			setEnabled(rerollButton, canReroll)
 		end,
 
 		setStatus = function(message: string, isProblem: boolean)
@@ -308,7 +360,7 @@ function ForgePanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 					return row.craft
 				end
 			end
-			return close
+			return if canReroll then rerollButton else close
 		end,
 
 		contains = function(object: Instance?): boolean

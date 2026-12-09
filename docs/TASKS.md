@@ -104,13 +104,34 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 |---|---|---|---|
 | P5-M1 | Gold and selling at the Market | 🧪 | Profile version 4. Test with [tests/P5-M1.md](tests/P5-M1.md) after the Phase 4 tests |
 | P5-M2 | Core crafting at the Forge | 🧪 | Test with [tests/P5-M2.md](tests/P5-M2.md) after P5-M1 |
-| P5-M3 | Random Core values | ⏳ | |
+| P5-M3 | Random Core values | 🧪 | Profile version 5. Test with [tests/P5-M3.md](tests/P5-M3.md) after P5-M2 |
 | P5-M4 | Random room order and enemy groups | ⏳ | |
 | P5-M5 | Special dungeon (Frenzy) | ⏳ | |
 | P5-M6 | Movement sanity checks | ⏳ | |
 | P5-M7 | Load test tools | ⏳ | |
 | P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
 | P5-M9 | Phase 5 review | ⏳ | |
+
+## P5-M3 checklist
+
+- [x] Profile version 5: every Core has a `Quality` (migrated at 100, repaired if bad), with
+      tests
+- [x] `CoreConfig` quality range (90–110%, base 100); `CoreRules` quality check, roll and
+      `scaled` (Power, Echo Mana, Ember Damage and Radius, Quake DamageScale and Length), with
+      tests
+- [x] Crafted Cores roll their quality on the server; the tutorial's Echo Core stays at 100%
+- [x] `CoreQuality` player attribute (`InventoryService`), used by `CombatService` (effects)
+      and `PowerService` (Power)
+- [x] Re-roll the socketed Core at the Forge for 40 Gold (`CraftingRequest("Reroll")`,
+      `CraftRules.reroll`), atomic; the Forge screen's re-roll row
+- [x] The Core screen shows quality and scaled numbers (best first); `status` shows quality
+- [x] Older test checklists (P4-M3, P4-M4, P5-M2) updated for the new text; GDD v0.10.2
+      (decision added to §17.8); test checklist in Thai ([tests/P5-M3.md](tests/P5-M3.md))
+- [ ] Developer: Studio test with tests/P5-M3.md (after P5-M2)
+
+Known limits:
+- Only the socketed Core can be re-rolled; there is no Core picker on the Forge screen.
+- A re-roll can come out lower; there is no "keep the old roll" choice (§17.8).
 
 ## P5-M2 checklist
 
