@@ -81,13 +81,26 @@ only after Phase 3c passes.
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P4-M1 | Overworld graybox: Hub and Outskirts | 🧪 | Test with [tests/P4-M1.md](tests/P4-M1.md) after P3c-M4 |
-| P4-M2 | Hunter rank and profile version 3 | ⏳ | Rank Zero, one-time flags, Cores in the profile |
+| P4-M2 | Hunter rank and profile version 3 | 🧪 | Test with [tests/P4-M2.md](tests/P4-M2.md) after P4-M1 |
 | P4-M3 | Tutorial Gate and the first Core | ⏳ | First 5 minutes (GDD §29) |
 | P4-M4 | Core socketing | ⏳ | Three Cores; the tutorial Core works |
 | P4-M5 | F Rank trial and promotion | ⏳ | Promotion exactly once |
 | P4-M6 | Enemy roster to three types | ⏳ | A ranged enemy and a fast charger |
 | P4-M7 | Main quests 1–3 | ⏳ | `QuestService`, quest tracker |
 | P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+
+## P4-M2 checklist
+
+- [x] Profile version 3: `HunterRank` (Zero), `Cores`, `SocketedCore`; version 2 saves migrated;
+      bad values repaired (a socketed Core must be owned); 4 new ProfileSchema tests
+- [x] `RankConfig.Hunter` (Zero → … → Absolute Zero) and `RankRules` (pure, 6 tests; 277 in total)
+- [x] `RankService`: repairs unknown saved ranks, `HunterRank` player attribute, `Promote` only to
+      the next rank, `RankChanged`, `ResetRank` for tests; no remote
+- [x] HUD: rank above the status panel, "Promoted to F Rank!"; character screen: rank before
+      the level
+- [x] Once-ever grants (tutorial Core, P4-M3) will use `Flags`: `Grants` keeps only the newest 100
+- [x] SETUP (13 server modules), GDD v0.9.1, test checklist in Thai ([tests/P4-M2.md](tests/P4-M2.md))
+- [ ] Developer: Studio test with tests/P4-M2.md
 
 ## P4-M1 checklist
 
@@ -591,7 +604,8 @@ M2, …): each milestone's checklist assumes the earlier ones pass. Report
 the first failure and stop there.
 
 Test everything on the **latest code** (just Pull): there is no need to
-check out old commits. Where later milestones changed what an earlier
+check out old commits. Module numbers in Output (such as `Init 9/11`) grow
+as milestones add modules: SETUP Test 1 has the current list. Where later milestones changed what an earlier
 checklist sees (for example, buttons that now work, or the HP bar that
 moved to the bottom centre in M6), the earlier checklist says so.
 

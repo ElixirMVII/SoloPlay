@@ -31,6 +31,9 @@
 	  - Power (the server's "Power" player attribute) next to the level.
 	P3a-M1:
 	  - ShowMessage lets other controllers (DungeonController) use the message line.
+	P4-M2:
+	  - Hunter rank (the server's "HunterRank" player attribute) above the panel's left end;
+	    "Promoted to F Rank!" when the server sends PlayerStateSync("RankUp", { Rank }).
 ]]
 
 local Players = game:GetService("Players")
@@ -43,7 +46,10 @@ local UserInputService = game:GetService("UserInputService")
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local LevelRules = require(ReplicatedStorage.Shared.Progression.LevelRules)
+local RankRules = require(ReplicatedStorage.Shared.Progression.RankRules)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
 local TargetLockController = require(script.Parent.TargetLockController)
@@ -52,6 +58,7 @@ local StatusBars = require(script.Parent.Parent.Hud.StatusBars)
 local localPlayer = Players.LocalPlayer
 
 local MESSAGE_SECONDS = 1.5
+local RANK_UP_SECONDS = 4
 local DAMAGE_NUMBER_SECONDS = 0.7
 local DAMAGE_NUMBER_COLOR = Color3.fromRGB(255, 220, 90)
 local FINISHER_COLOR = Color3.fromRGB(255, 120, 60)
@@ -513,6 +520,24 @@ function HudController:Start()
 	end
 	refreshPower()
 	localPlayer:GetAttributeChangedSignal("Power"):Connect(refreshPower)
+
+	-- Hunter rank (P4-M2) is the server's; shown above the panel.
+	local hunterRanks: { RankRules.Rank } = RankConfig.Hunter :: any
+	local function refreshRank()
+		local rank = localPlayer:GetAttribute("HunterRank")
+		bars.setRank(if type(rank) == "string" then RankRules.displayName(hunterRanks, rank) else nil)
+	end
+	refreshRank()
+	localPlayer:GetAttributeChangedSignal("HunterRank"):Connect(refreshRank)
+	Remotes.get("PlayerStateSync").OnClientEvent:Connect(function(kind: unknown, payload: unknown)
+		if kind ~= "RankUp" or type(payload) ~= "table" then
+			return
+		end
+		local rank = (payload :: { [string]: unknown }).Rank
+		if type(rank) == "string" and RankRules.indexOf(hunterRanks, rank) then
+			showMessage(`Promoted to {RankRules.displayName(hunterRanks, rank)}!`, RANK_UP_SECONDS)
+		end
+	end)
 
 	-- HP comes from the Humanoid of the current character (a new one after each respawn).
 	localPlayer.CharacterAdded:Connect(watchHealth)

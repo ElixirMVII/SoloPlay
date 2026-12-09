@@ -25,6 +25,7 @@ Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"WorldService", -- overworld areas, safe zone and Hub spawn (Phase 4)
 	"EnemyService", -- enemies and their health; uses WorldService (no fighting in safe zones)
 	"ProgressionService", -- EXP and levels; uses PlayerDataService and EnemyService
+	"RankService", -- Hunter rank (Phase 4); uses PlayerDataService
 	"InventoryService", -- items and equipment; uses PlayerDataService
 	"PowerService", -- Power from level, attributes and equipment
 	"CombatService", -- uses EnemyService to apply damage and WorldService for safe zones

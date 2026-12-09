@@ -7,7 +7,7 @@
 	The character screen (GDD §6.2, §13, P2-M3): shows level, attributes and unspent stat
 	points, and sends requests to spend them. It never changes a value itself: the server
 	checks every request and the screen only shows the server's player attributes
-	(Level, StatPoints, STR, VIT, AGI, INT).
+	(Level, StatPoints, STR, VIT, AGI, INT; P4-M2: HunterRank, shown before the level).
 
 	Opening and closing is the "ToggleStats" action (InputConfig): C on a keyboard, D-pad down
 	on a controller, and the "Stats" button on the screen (mouse and touch), which forwards to
@@ -20,8 +20,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
+local RankRules = require(ReplicatedStorage.Shared.Progression.RankRules)
 local InputController = require(script.Parent.InputController)
 local StatsPanel = require(script.Parent.Parent.Hud.StatsPanel)
 local Windows = require(script.Parent.Parent.Hud.Windows)
@@ -35,6 +37,7 @@ local SMALL_SCREEN_SCALE = 0.8
 local PENDING_TIMEOUT_SECONDS = 2
 
 local attributeConfig: AttributeRules.Config = ProgressionConfig.Attributes :: any
+local hunterRanks: { RankRules.Rank } = RankConfig.Hunter :: any
 
 local remote: RemoteEvent
 local panel: StatsPanel.Panel? = nil
@@ -45,6 +48,12 @@ local shownPoints: number? = nil
 local refreshQueued = false
 
 local StatsController = {}
+
+-- The Hunter rank's display name (P4-M2), or nil before the server has set it.
+local function rankName(): string?
+	local rank = localPlayer:GetAttribute("HunterRank")
+	return if type(rank) == "string" then RankRules.displayName(hunterRanks, rank) else nil
+end
 
 local function wholeAttribute(name: string): number?
 	local value = localPlayer:GetAttribute(name)
@@ -88,6 +97,7 @@ local function refresh()
 		Level = level,
 		StatPoints = math.max(0, points - pending),
 		Power = wholeAttribute("Power"),
+		Rank = rankName(),
 		Rows = rows,
 	})
 end
@@ -191,7 +201,7 @@ function StatsController:Start()
 		onSpend = onSpend,
 	})
 
-	local watched = { "Level", "StatPoints", "Power" }
+	local watched = { "Level", "StatPoints", "Power", "HunterRank" }
 	for _, name in attributeConfig.Names do
 		table.insert(watched, name)
 	end

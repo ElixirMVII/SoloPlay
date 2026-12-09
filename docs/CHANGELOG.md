@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P4-M2 Hunter rank and profile version 3
+- Every player now has a **Hunter rank**, separate from level, starting at **Rank Zero**
+  (Zero → F → E → D → C → B → A → S → SS → SSS → Absolute Zero). It shows above the HUD's
+  status panel and on the character screen.
+- Saved data is now version 3: the rank, owned Monster Cores and the socketed Core (both empty
+  for now). Older saves are brought up to date when they load.
+- The server promotes one rank at a time and never gives the same promotion twice; the F Rank
+  trial (P4-M5) will use it. "Promoted to F Rank!" appears when it happens. No client request
+  can change a rank.
+- 10 new unit tests (277 in total). `docs/tests/P4-M2.md`: test checklist (Thai).
+
 ### Added: P4-M1 Overworld graybox
 - A small overworld south of the test arena (placeholder names): the **Hunter Hub**, a fenced
   safe zone where every player now spawns, with graybox buildings; a road east to the

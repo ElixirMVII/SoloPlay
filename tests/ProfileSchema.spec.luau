@@ -232,4 +232,63 @@ test("Materials or Grants that are not tables are reported", function()
 	equal(#problems, 2, "problems")
 end)
 
+test("a version 2 save is migrated: Rank Zero, no Cores, nothing socketed", function()
+	local profile, problems = ProfileSchema.normalize({ Version = 2, Level = 7, Grants = { ["Run:x"] = NOW } }, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.Version, 3, "Version")
+	equal(profile.Level, 7, "Level kept")
+	equal(profile.Grants["Run:x"], NOW, "grant kept")
+	equal(profile.HunterRank, "Zero", "rank")
+	equal(#profile.Cores, 0, "Cores")
+	equal(profile.SocketedCore, nil, "SocketedCore")
+end)
+
+test("rank, Cores and the socketed Core are kept", function()
+	local saved = ProfileSchema.new(NOW)
+	saved.HunterRank = "F"
+	saved.Cores = { { Id = "core-1", Type = "TutorialCore" }, { Id = "core-2", Type = "OldCore" } }
+	saved.SocketedCore = "core-1"
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.HunterRank, "F", "rank")
+	equal(#profile.Cores, 2, "Cores")
+	equal(profile.Cores[2].Type, "OldCore", "unknown type kept")
+	equal(profile.SocketedCore, "core-1", "socketed")
+	profile.Cores[1].Type = "Changed"
+	equal(saved.Cores[1].Type, "TutorialCore", "not shared")
+end)
+
+test("bad rank and Cores are repaired; a socketed Core must be owned", function()
+	local saved: any = ProfileSchema.new(NOW)
+	saved.HunterRank = 5
+	saved.Cores = { { Id = "a", Type = "X" }, { Id = "a", Type = "Y" }, "junk", { Id = "", Type = "Z" } }
+	saved.SocketedCore = "missing"
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(profile.HunterRank, "Zero", "rank default")
+	equal(#profile.Cores, 1, "only the first good Core")
+	equal(profile.SocketedCore, nil, "not owned")
+	equal(#problems, 5, "rank, three bad Cores, socketed")
+	saved.HunterRank = string.rep("x", 40)
+	saved.Cores = "x"
+	saved.SocketedCore = nil
+	profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(profile.HunterRank, "Zero", "too long")
+	equal(#problems, 2, "rank and Cores")
+end)
+
+test("a save keeps at most MAX_CORES Cores", function()
+	local saved = ProfileSchema.new(NOW)
+	for index = 1, ProfileSchema.MAX_CORES + 2 do
+		table.insert(saved.Cores, { Id = "c" .. index, Type = "X" })
+	end
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(#profile.Cores, ProfileSchema.MAX_CORES, "count")
+	equal(problems[1], "too many cores", "problem")
+end)
+
 Harness.finish("ProfileSchema")

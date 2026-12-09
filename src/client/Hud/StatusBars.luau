@@ -14,6 +14,7 @@
 	  bars.setCooldown("Skill1", 2.5, 6)   -- 2.5 s of 6 s left; 0 = ready
 	  bars.setLevel(3, 40, 220)            -- level 3, 40 of 220 EXP; need = nil at max level
 	  bars.setPower(160)                   -- nil hides it (P2-M5)
+	  bars.setRank("Rank Zero")            -- Hunter rank above the panel's left end; nil hides it (P4-M2)
 	  bars.showGain("+40 EXP")             -- short text above the panel that fades out
 	  bars.setScale(0.8)                   -- smaller on small screens
 ]]
@@ -28,6 +29,7 @@ export type Bars = {
 	setCooldown: (slot: string, remaining: number, total: number) -> (),
 	setLevel: (level: number?, exp: number, need: number?) -> (),
 	setPower: (power: number?) -> (),
+	setRank: (rankName: string?) -> (),
 	showGain: (text: string) -> (),
 	setScale: (scale: number) -> (),
 }
@@ -38,6 +40,7 @@ local HEALTH_COLOR = Color3.fromRGB(80, 200, 100)
 local MANA_COLOR = Color3.fromRGB(70, 140, 255)
 local EXP_COLOR = Color3.fromRGB(240, 200, 70)
 local POWER_COLOR = Color3.fromRGB(255, 150, 90)
+local RANK_COLOR = Color3.fromRGB(200, 170, 255)
 local GAIN_SECONDS = 1.2
 local BACK_COLOR = Color3.fromRGB(20, 22, 30)
 local SLOT_READY_COLOR = Color3.fromRGB(40, 46, 66)
@@ -188,6 +191,15 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	corner(expFill, 3)
 	expFill.Parent = expBack
 
+	-- Hunter rank (P4-M2): above the panel's left end, clear of the centred "+40 EXP".
+	local rankText = label(panel, "Rank", 15)
+	rankText.AnchorPoint = Vector2.new(0, 1)
+	rankText.Position = UDim2.fromOffset(2, -6)
+	rankText.Size = UDim2.fromOffset(90, 20)
+	rankText.TextXAlignment = Enum.TextXAlignment.Left
+	rankText.TextColor3 = RANK_COLOR
+	rankText.Text = ""
+
 	-- "+40 EXP" / "Level up!" above the panel.
 	local gainText = label(panel, "Gain", 20)
 	gainText.AnchorPoint = Vector2.new(0.5, 1)
@@ -250,6 +262,10 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 
 		setPower = function(power: number?)
 			powerText.Text = if power then string.format("Power %d", power) else ""
+		end,
+
+		setRank = function(rankName: string?)
+			rankText.Text = rankName or ""
 		end,
 
 		showGain = function(text: string)

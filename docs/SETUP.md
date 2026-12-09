@@ -158,6 +158,7 @@ ServerScriptService
    ├─ PlayerDataService
    ├─ PowerService
    ├─ ProgressionService
+   ├─ RankService
    ├─ ReviveService
    ├─ RewardService
    └─ WorldService
@@ -207,31 +208,33 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/12 PlayerDataService
-[VOIDRA][Server] Init 2/12 WorldService
-[VOIDRA][Server] Init 3/12 EnemyService
-[VOIDRA][Server] Init 4/12 ProgressionService
-[VOIDRA][Server] Init 5/12 InventoryService
-[VOIDRA][Server] Init 6/12 PowerService
-[VOIDRA][Server] Init 7/12 CombatService
-[VOIDRA][Server] Init 8/12 PartyService
-[VOIDRA][Server] Init 9/12 DungeonService
-[VOIDRA][Server] Init 10/12 BotService
-[VOIDRA][Server] Init 11/12 ReviveService
-[VOIDRA][Server] Init 12/12 RewardService
-[VOIDRA][Server] Start 1/12 PlayerDataService
-[VOIDRA][Server] Start 2/12 WorldService
-[VOIDRA][Server] Start 3/12 EnemyService
-[VOIDRA][Server] Start 4/12 ProgressionService
-[VOIDRA][Server] Start 5/12 InventoryService
-[VOIDRA][Server] Start 6/12 PowerService
-[VOIDRA][Server] Start 7/12 CombatService
-[VOIDRA][Server] Start 8/12 PartyService
-[VOIDRA][Server] Start 9/12 DungeonService
-[VOIDRA][Server] Start 10/12 BotService
-[VOIDRA][Server] Start 11/12 ReviveService
-[VOIDRA][Server] Start 12/12 RewardService
-[VOIDRA][Server] Ready: 12 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/13 PlayerDataService
+[VOIDRA][Server] Init 2/13 WorldService
+[VOIDRA][Server] Init 3/13 EnemyService
+[VOIDRA][Server] Init 4/13 ProgressionService
+[VOIDRA][Server] Init 5/13 RankService
+[VOIDRA][Server] Init 6/13 InventoryService
+[VOIDRA][Server] Init 7/13 PowerService
+[VOIDRA][Server] Init 8/13 CombatService
+[VOIDRA][Server] Init 9/13 PartyService
+[VOIDRA][Server] Init 10/13 DungeonService
+[VOIDRA][Server] Init 11/13 BotService
+[VOIDRA][Server] Init 12/13 ReviveService
+[VOIDRA][Server] Init 13/13 RewardService
+[VOIDRA][Server] Start 1/13 PlayerDataService
+[VOIDRA][Server] Start 2/13 WorldService
+[VOIDRA][Server] Start 3/13 EnemyService
+[VOIDRA][Server] Start 4/13 ProgressionService
+[VOIDRA][Server] Start 5/13 RankService
+[VOIDRA][Server] Start 6/13 InventoryService
+[VOIDRA][Server] Start 7/13 PowerService
+[VOIDRA][Server] Start 8/13 CombatService
+[VOIDRA][Server] Start 9/13 PartyService
+[VOIDRA][Server] Start 10/13 DungeonService
+[VOIDRA][Server] Start 11/13 BotService
+[VOIDRA][Server] Start 12/13 ReviveService
+[VOIDRA][Server] Start 13/13 RewardService
+[VOIDRA][Server] Ready: 13 module(s) in 0.000 s
 [VOIDRA][Client] Init 1/13 InputController
 [VOIDRA][Client] Init 2/13 TouchControlsController
 [VOIDRA][Client] Init 3/13 CameraController

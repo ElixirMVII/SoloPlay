@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.0
+**Document version:** 0.9.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -88,6 +88,7 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 4 (vertical slice) is in progress** at the developer's request
   while the Phase 3 tests wait (§17.7). P4-M1 (the overworld graybox) is
   written: players now spawn in the Hunter Hub south of the test arena.
+  P4-M2 (Hunter rank, profile version 3) is written.
 
 ------------------------------------------------------------------------
 
@@ -410,6 +411,16 @@ Full class roster, class quests, and advanced class trees are post-MVP
   and skills join the formula when they exist. `PowerService` keeps the
   result in the server-set `Power` player attribute; the HUD and the
   character screen show it.
+- P4-M2 Hunter rank: the ranks are listed lowest first in
+  `RankConfig.Hunter` (ids `Zero`, `F`, `E`, … `SSS`, `AbsoluteZero`;
+  shown as "Rank Zero", "F Rank", …, "Absolute Zero"). The rank is saved
+  in the profile (`HunterRank`, version 3). `RankService` repairs a saved
+  rank the config does not know to Rank Zero, copies the rank to the
+  `HunterRank` player attribute, and promotes only to the very next rank
+  (`RankRules.checkPromotion`), so the same promotion can never happen
+  twice. The F Rank trial (P4-M5) calls `RankService:Promote`; no remote
+  reaches it. The HUD shows the rank above the status panel and
+  "Promoted to F Rank!"; the character screen shows it before the level.
 
 ------------------------------------------------------------------------
 
@@ -959,7 +970,7 @@ ReplicatedStorage
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
 │  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling
-│  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4] Hunter ranks
+│  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
 │  │  ├─ CoreConfig                      [P4] Core definitions and displayed value ranges
@@ -972,6 +983,7 @@ ReplicatedStorage
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
 │  ├─ Progression/PowerRules             [P2] the Power formula
+│  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
@@ -984,7 +996,7 @@ ReplicatedStorage
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
    ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
-   ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...}), ("Rewards", {...})
+   ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...}), ("Rewards", {...}); [P4-M2] ("RankUp", { Rank })
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4] socket / unsocket Core
    ├─ DungeonRequest    RemoteEvent C→S  not needed so far: Gate entry, party entry and the bot choice (P3c) are ProximityPrompts
@@ -1007,7 +1019,7 @@ ServerScriptService
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
-│  ├─ RankService                        [P4] Hunter rank, trial results, promotion
+│  ├─ RankService                        [P4-M2] Hunter rank in the profile, HunterRank attribute, promotion one step at a time; [P4-M5] trial results
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
 │  ├─ QuestService                       [P4] main quests; [P5+] daily / weekly
 │  ├─ CraftingService                    [P5] Core crafting, material selling
@@ -1045,7 +1057,7 @@ StarterPlayer
 │  │  ├─ TargetLockController            [P1]
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
-│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power
+│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message
 │  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip
@@ -1242,6 +1254,12 @@ because inventory and rewards depend on it.
     `Grants` (reward grant id → time given). Version 1 saves are
     migrated on load; a server running older code refuses a version 2
     save instead of overwriting it.
+  - Schema version 3 (P4-M2) adds `HunterRank` (a rank id, `Zero` at
+    the start), `Cores` (owned Monster Cores: `{ Id, Type }`, like items)
+    and `SocketedCore` (the Id of an owned Core, or nothing). Version 2
+    saves are migrated to Rank Zero with no Cores. One-time flags use
+    `Flags` (never trimmed); `Grants` keeps only the newest 100, so it is
+    for per-run rewards, not for once-ever grants.
 - Autosave cadence, save on leave, save on shutdown (`game:BindToClose`).
 - Retries and request-budget awareness.
 - Migration between schema versions.
@@ -1751,6 +1769,13 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.9.1
+- P4-M2: Hunter rank and profile version 3 (§6.4, §14.7): `HunterRank`,
+  `Cores`, `SocketedCore`, migrated from version 2; `RankConfig.Hunter`,
+  `Progression/RankRules`, `RankService` (§14.2); promotion only to the
+  next rank; rank on the HUD and the character screen. Once-ever grants
+  use `Flags`, because `Grants` keeps only the newest 100. §1.3.
 
 ### v0.9.0
 - Phase 4 planned (§17.7): eight milestones from the overworld graybox

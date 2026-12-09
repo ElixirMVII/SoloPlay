@@ -20,7 +20,12 @@
 local ProfileSchema = {}
 
 -- Version 2 (P3a-M4): Materials and Grants.
-ProfileSchema.CURRENT_VERSION = 2
+-- Version 3 (P4-M2): HunterRank, Cores and SocketedCore.
+ProfileSchema.CURRENT_VERSION = 3
+
+-- The Hunter rank of a new player. Must be the first rank in RankConfig.Hunter (a unit test
+-- checks it; this module loads no config so it stays pure).
+ProfileSchema.STARTING_HUNTER_RANK = "Zero"
 
 ProfileSchema.ATTRIBUTE_NAMES = table.freeze({ "STR", "AGI", "VIT", "INT" })
 
@@ -34,10 +39,17 @@ local MAX_ITEM_TEXT = 64
 ProfileSchema.MAX_MATERIAL_TYPES = 50
 ProfileSchema.MAX_MATERIAL_AMOUNT = 1_000_000
 ProfileSchema.MAX_GRANTS = 200
+ProfileSchema.MAX_CORES = 100
+-- Longest rank id kept.
+local MAX_RANK_TEXT = 32
 
 -- An owned item (P2-M4). Id is a server-made GUID; Type is a key of ItemConfig.Items.
 -- Types that are no longer in the config are kept, so changing the config never deletes items.
 export type Item = { Id: string, Type: string }
+
+-- An owned Monster Core (P4-M2, GDD §24). Like an item: a server-made GUID and a type (a key
+-- of CoreConfig from P4-M4). Values rolled per Core arrive in Phase 5.
+export type Core = { Id: string, Type: string }
 
 export type Profile = {
 	Version: number,
@@ -54,6 +66,12 @@ export type Profile = {
 	-- Rewards already given (P3a-M4): grant id (for example "Run:<GUID>") → os.time() when it
 	-- was given. RewardService never gives a reward whose id is already here.
 	Grants: { [string]: number },
+	-- Hunter rank (P4-M2, GDD §6.4, §29): an id from RankConfig.Hunter, "Zero" at the start.
+	-- RankService repairs an id the config does not know.
+	HunterRank: string,
+	-- Owned Monster Cores (P4-M2) and the Id of the one in the weapon's socket (nil = empty).
+	Cores: { Core },
+	SocketedCore: string?,
 	Stats: {
 		Joins: number,
 		FirstJoinAt: number, -- os.time() of the first join
@@ -78,6 +96,9 @@ function ProfileSchema.new(now: number): Profile
 		Flags = {},
 		Materials = {},
 		Grants = {},
+		HunterRank = ProfileSchema.STARTING_HUNTER_RANK,
+		Cores = {},
+		SocketedCore = nil,
 		Stats = { Joins = 0, FirstJoinAt = now, LastJoinAt = now },
 	}
 end
@@ -91,6 +112,15 @@ local MIGRATIONS: { [number]: (data: { [string]: any }) -> () } = {
 		end
 		if data.Grants == nil then
 			data.Grants = {}
+		end
+	end,
+	-- 2 → 3 (P4-M2): every player so far starts at Rank Zero with no Cores.
+	[2] = function(data: { [string]: any })
+		if data.HunterRank == nil then
+			data.HunterRank = ProfileSchema.STARTING_HUNTER_RANK
+		end
+		if data.Cores == nil then
+			data.Cores = {}
 		end
 	end,
 }
@@ -159,6 +189,9 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		Flags = fresh.Flags,
 		Materials = fresh.Materials,
 		Grants = fresh.Grants,
+		HunterRank = fresh.HunterRank,
+		Cores = fresh.Cores,
+		SocketedCore = nil,
 		Stats = fresh.Stats,
 	}
 
@@ -260,6 +293,47 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		end
 	elseif grants ~= nil then
 		table.insert(problems, "bad Grants")
+	end
+
+	-- Hunter rank: a short text id. Whether the config knows it is RankService's check.
+	local rank = data.HunterRank
+	if type(rank) == "string" and #rank > 0 and #rank <= MAX_RANK_TEXT then
+		profile.HunterRank = rank
+	elseif rank ~= nil then
+		table.insert(problems, "bad HunterRank")
+	end
+
+	-- Cores: like items (short text Id and Type, unique Ids). Unknown types are kept.
+	local ownedCores: { [string]: boolean } = {}
+	local cores = data.Cores
+	if type(cores) == "table" then
+		for _, entry in cores do
+			if #profile.Cores >= ProfileSchema.MAX_CORES then
+				table.insert(problems, "too many cores")
+				break
+			end
+			if
+				type(entry) == "table"
+				and isItemText(entry.Id)
+				and isItemText(entry.Type)
+				and not ownedCores[entry.Id]
+			then
+				ownedCores[entry.Id] = true
+				table.insert(profile.Cores, { Id = entry.Id, Type = entry.Type })
+			else
+				table.insert(problems, "bad core")
+			end
+		end
+	elseif cores ~= nil then
+		table.insert(problems, "bad Cores")
+	end
+
+	-- The socketed Core must be one the player still owns.
+	local socketed = data.SocketedCore
+	if type(socketed) == "string" and ownedCores[socketed] then
+		profile.SocketedCore = socketed
+	elseif socketed ~= nil then
+		table.insert(problems, "bad SocketedCore")
 	end
 
 	local stats = data.Stats

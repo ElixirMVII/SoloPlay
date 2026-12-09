@@ -21,7 +21,8 @@
 local StatsPanel = {}
 
 export type Row = { Name: string, Value: number, Effect: string }
-export type View = { Level: number, StatPoints: number, Power: number?, Rows: { Row } }
+-- Rank (P4-M2) is the Hunter rank's display name, for example "Rank Zero"; nil hides it.
+export type View = { Level: number, StatPoints: number, Power: number?, Rank: string?, Rows: { Row } }
 
 export type Callbacks = {
 	onMenuButton: (input: InputObject) -> (),
@@ -252,16 +253,18 @@ function StatsPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 			local points = view.StatPoints
 			badge.Visible = points > 0
 			badge.Text = tostring(points)
+			local rankPrefix = if view.Rank then view.Rank .. "  ·  " else ""
 			if points > 0 then
-				info.Text = string.format(
-					"Level %d  ·  %d point%s to spend",
-					view.Level,
-					points,
-					if points == 1 then "" else "s"
-				)
+				info.Text = rankPrefix
+					.. string.format(
+						"Level %d  ·  %d point%s to spend",
+						view.Level,
+						points,
+						if points == 1 then "" else "s"
+					)
 				info.TextColor3 = POINTS_COLOR
 			else
-				info.Text = string.format("Level %d  ·  no points to spend", view.Level)
+				info.Text = rankPrefix .. string.format("Level %d  ·  no points to spend", view.Level)
 				info.TextColor3 = DIM_TEXT_COLOR
 			end
 			for index, rowView in rowViews do
