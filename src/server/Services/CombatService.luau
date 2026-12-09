@@ -21,6 +21,8 @@
 	                    (UnknownTarget, TargetDead, WrongContext, TargetOutOfRange)
 	       Dodge:       UnexpectedTarget, OnCooldown
 	       Skill1:      UnexpectedTarget, OnCooldown, NotEnoughMana
+	       Skill2:      NoSkill (the class has no Skill 2), OnCooldown, NotEnoughMana, then the
+	                    target checks if a target was sent (P6-M4)
 	Then the server finds hits itself (HitQuery) and EnemyService applies the damage.
 
 	Actions:
@@ -28,8 +30,14 @@
 	  Dodge (M6)        the dash is client movement; the server opens the invulnerability window
 	                    (i-frames, PlayerCombatState), sets the cooldown, and ends the combo.
 	  Skill1 (M6)       Spin Slash: costs mana, has a cooldown, hits everything around the player.
+	  Skill2 (P6-M4)    the class's Skill 2 (ClassConfig). The Duelist's Lunge: costs mana, has a
+	                    cooldown, and hits every enemy in a line in front of the player (towards
+	                    the aim target if one was sent); a wall cuts the line short
+	                    (Shared.Combat.LungeRules). The dash itself is client movement, like the
+	                    dodge; MovementService allows the extra distance. Ends the combo.
 	Mana and cooldowns are server-owned. Clients see them as player attributes:
-	  Mana, MaxMana, DodgeReadyAt, Skill1ReadyAt (ReadyAt = workspace:GetServerTimeNow() time).
+	  Mana, MaxMana, DodgeReadyAt, Skill1ReadyAt, Skill2ReadyAt (ReadyAt = workspace:GetServerTimeNow()
+	  time).
 	Attributes (P2-M3, set by ProgressionService): STR raises sword damage, INT skill damage,
 	AGI shortens the dodge cooldown (Shared.Progression.AttributeRules).
 	Equipment (P2-M4, set by InventoryService): the weapon's Attack is added to each sword hit
@@ -72,6 +80,7 @@ local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
 local RiposteRules = require(ReplicatedStorage.Shared.Combat.RiposteRules)
+local LungeRules = require(ReplicatedStorage.Shared.Combat.LungeRules)
 local ClassRules = require(ReplicatedStorage.Shared.Progression.ClassRules)
 local CoreRules = require(ReplicatedStorage.Shared.Inventory.CoreRules)
 local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
@@ -95,6 +104,8 @@ local LOG_INTERVAL_SECONDS = 1
 local GROUND_RAY_LENGTH = 12
 local BURN_QUERY_HEIGHT = 2.5
 local MIN_SHOCKWAVE_LENGTH = 1
+-- P6-M4: a Lunge hit line shorter than this (a wall right in front) hits nothing (studs).
+local MIN_LUNGE_HIT_LENGTH = 1
 
 type PlayerState = {
 	combo: ComboRules.State,
@@ -119,6 +130,7 @@ local manaTimer = 0
 local coreCatalog: CoreRules.Catalog = CoreConfig.Cores :: any
 local classes: ClassRules.Classes = ClassConfig.Classes :: any
 local riposteConfig: RiposteRules.Config = ClassConfig.Riposte :: any
+local lungeConfig: LungeRules.Config = CombatConfig.Lunge :: any
 local effectsFolder: Folder
 
 local CombatService = {}
@@ -368,6 +380,19 @@ local function shockwave(
 	end
 end
 
+-- `direction` made horizontal and one stud long; where the character faces if it is too
+-- short, and -Z if that is too.
+local function flatDirection(root: BasePart, direction: Vector3): Vector3
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	end
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(0, 0, -1)
+	end
+	return flat.Unit
+end
+
 local function basicAttack(player: Player, root: BasePart, targetId: string?)
 	local config = CombatConfig.BasicAttack
 	local state = getState(player)
@@ -395,14 +420,7 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 		end
 		direction = target.Model:GetPivot().Position - rootPosition
 	end
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if flat.Magnitude < 0.01 then
-		flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-	end
-	if flat.Magnitude < 0.01 then
-		flat = Vector3.new(0, 0, -1)
-	end
-	flat = flat.Unit
+	local flat = flatDirection(root, direction)
 
 	-- Accepted: remember this hit for the combo timing.
 	state.combo = newCombo
@@ -518,6 +536,80 @@ local function spinSlash(player: Player, root: BasePart, targetId: string?)
 	end
 end
 
+-- P6-M4: the Duelist's Lunge (Skill 2).
+local function lunge(player: Player, root: BasePart, targetId: string?)
+	local config = lungeConfig
+	local state = getState(player)
+	local now = os.clock()
+	if not isReady(state, "Skill2", now) then
+		reject(player, "OnCooldown", " action=Skill2")
+		return
+	end
+	local mana = PlayerCombatState.getMana(player)
+	if mana < config.ManaCost then
+		reject(player, "NotEnoughMana", string.format(" mana=%d", math.floor(mana)))
+		return
+	end
+
+	-- Towards the aim target if one was sent and is valid, else where the character faces.
+	local contextId = contextOf(player)
+	local rootPosition = root.Position
+	local direction = root.CFrame.LookVector
+	if targetId ~= nil then
+		local target, reason = TargetValidator.check(
+			targetId,
+			contextId,
+			rootPosition,
+			LungeRules.rayLength(config) + CombatConfig.RangeToleranceStuds
+		)
+		if not target then
+			reject(player, reason or "BadTarget", string.format(" action=Skill2 target=%q", targetId))
+			return
+		end
+		direction = target.Model:GetPivot().Position - rootPosition
+	end
+	local flat = flatDirection(root, direction)
+
+	-- Accepted.
+	PlayerCombatState.setMana(player, mana - config.ManaCost)
+	startCooldown(player, state, "Skill2", config.CooldownSeconds, now)
+	state.combo = ComboRules.newState()
+
+	-- A wall cuts the dash and the hit line short, so the Lunge never hits through walls.
+	local wall = workspace:Raycast(rootPosition, flat * LungeRules.rayLength(config), wallRayParams())
+	local wallDistance = if wall then wall.Distance else nil
+	local dashLength = LungeRules.dashLength(config, wallDistance)
+	local hitLength = LungeRules.hitLength(config, dashLength, wallDistance)
+	MovementService:AllowDash(player, dashLength)
+
+	local hits: { { TargetId: string, Model: Model, Damage: number } } = {}
+	if hitLength >= MIN_LUNGE_HIT_LENGTH then
+		local cframe = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -hitLength / 2)
+		local size = Vector3.new(config.Width, CombatConfig.BasicAttack.HitboxSize.Y, hitLength)
+		local damage = AttributeRules.skillDamage(
+			config.Damage,
+			PlayerCombatState.getAttributePoints(player, "INT"),
+			attributeConfig
+		)
+		hits = hitAll(player, HitQuery.box(cframe, size, contextId), damage, nil)
+	end
+	combatFeedback:FireClient(player, "AttackResult", { Action = "Skill2", Step = 0, Hits = hits })
+end
+
+-- P6-M4: Skill 2 is whatever the player's class has (ClassConfig); none for the Hunter.
+local function skill2(player: Player, root: BasePart, targetId: string?)
+	local skill = ClassRules.skill2(classes, PlayerCombatState.getClass(player))
+	if skill == "Lunge" then
+		lunge(player, root, targetId)
+	else
+		reject(
+			player,
+			"NoSkill",
+			string.format(" action=Skill2 class=%s", tostring(PlayerCombatState.getClass(player)))
+		)
+	end
+end
+
 local function setUpPlayer(player: Player)
 	PlayerCombatState.setContext(player, CombatConfig.DefaultContextId)
 	-- ProgressionService may already have set MaxMana from the player's level (P2-M2).
@@ -529,6 +621,7 @@ local function setUpPlayer(player: Player)
 	end
 	player:SetAttribute("DodgeReadyAt", 0)
 	player:SetAttribute("Skill1ReadyAt", 0)
+	player:SetAttribute("Skill2ReadyAt", 0) -- P6-M4
 	player:SetAttribute("RiposteUntil", 0) -- P6-M3
 end
 
@@ -605,6 +698,8 @@ local function onCombatAction(player: Player, ...: unknown)
 		dodge(player, targetId :: string?)
 	elseif actionName == "Skill1" then
 		spinSlash(player, root, targetId :: string?)
+	elseif actionName == "Skill2" then
+		skill2(player, root, targetId :: string?)
 	else
 		reject(player, "NotImplemented", string.format(" action=%q", actionName :: string))
 	end
@@ -642,6 +737,9 @@ function CombatService:Start()
 	EnemyService.PlayerEvaded:Connect(onPlayerEvaded)
 	for _, problem in RiposteRules.checkConfig(riposteConfig) do
 		warn(`[VOIDRA][Combat] ClassConfig: {problem}`)
+	end
+	for _, problem in LungeRules.checkConfig(lungeConfig) do
+		warn(`[VOIDRA][Combat] CombatConfig: {problem}`)
 	end
 end
 

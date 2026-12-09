@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M4 Skill 2 and Lunge (Duelist)
+- New **Skill 2** button: `R`, the right trigger, and a phone button left of Attack. It shows
+  only for a class that has a Skill 2; the Hunter has none.
+- The Duelist's Skill 2 is **Lunge**: dash 14 studs forward (towards the locked target if it is
+  close) and hit every enemy in the line. 25 mana, 8 s cooldown, 30 damage raised by INT. Walls
+  stop the dash and the hits.
+- The server decides everything (class, cooldown, mana, target, walls, hits); the movement
+  check allows the dash only after the server accepts the skill.
+- HUD: a Lunge slot left of Dodge with its cooldown.
+- New `LungeRules` module. 8 new unit tests (401 in total).
+
 ### Added: P6-M3 Riposte (Duelist)
 - A Duelist who dodges through an enemy hit gets 1.5 s of **Riposte**: the next sword swing
   that hits deals +50% damage. A swing that misses keeps it; Spin Slash does not use it.

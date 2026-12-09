@@ -39,6 +39,9 @@
 	    burn (small) and the Quake Core's shockwave (big).
 	P6-M1:
 	  - The class (the server's "Class" player attribute) above the panel's right end.
+	P6-M4:
+	  - The class's Skill 2 slot (the Duelist's "Lunge", R) left of Dodge, only for a class
+	    that has one; "Skill 2 is not ready" and "Your class has no Skill 2" messages.
 	P6-M3:
 	  - Riposte (Duelist): "Dodged! Riposte ready" after an evaded hit, a "Riposte" timer above
 	    the class while the server's "RiposteUntil" window is open, and a "Riposte!" message
@@ -87,6 +90,8 @@ local COMBAT_MESSAGES: { [string]: string } = {
 	NotEnoughMana = "Not enough mana",
 	DodgeCooldown = "Dodge is not ready",
 	Skill1Cooldown = "Skill is not ready",
+	Skill2Cooldown = "Skill 2 is not ready", -- P6-M4
+	NoSkill = "Your class has no Skill 2 (change class at the Trainer)", -- P6-M4
 	SafeZone = "No fighting in a safe zone", -- P4-M1: the client or the server refused
 }
 
@@ -106,6 +111,7 @@ local ACTION_LABELS: { [string]: string } = {
 	BasicAttack = "Attack",
 	Dodge = "Dodge",
 	Skill1 = "Skill",
+	Skill2 = "Skill 2",
 	LockTarget = "Lock target",
 	CycleTarget = "Next target",
 	ToggleStats = "Stats",
@@ -243,7 +249,8 @@ end
 local function onAttackResult(action: string, step: number, hits: { CombatController.Hit }, riposte: boolean)
 	-- Big orange numbers for the combo finisher and for the skill; bigger cyan ones for a
 	-- Riposte hit (P6-M3).
-	local isBig = action ~= "CoreBurn" and (action == "Skill1" or step == CombatConfig.BasicAttack.Combo.HitCount)
+	local isBig = action ~= "CoreBurn"
+		and (action == "Skill1" or action == "Skill2" or step == CombatConfig.BasicAttack.Combo.HitCount)
 	local parts = {}
 	for _, hit in hits do
 		if typeof(hit.Model) == "Instance" and hit.Model:IsA("Model") and type(hit.Damage) == "number" then
@@ -254,6 +261,8 @@ local function onAttackResult(action: string, step: number, hits: { CombatContro
 	local summary = if #parts > 0 then table.concat(parts, ", ") else "no hit"
 	if action == "Skill1" then
 		lastCombatLine = "Spin Slash: " .. summary
+	elseif action == "Skill2" then
+		lastCombatLine = `{CombatController:GetSkill2Name() or "Skill 2"}: {summary}`
 	elseif action == "CoreBurn" then
 		lastCombatLine = "Ember burn: " .. summary
 	elseif action == "CoreShockwave" then
@@ -371,6 +380,11 @@ local function refreshCooldowns()
 		"Skill1",
 		CombatController:GetReadyAt("Skill1") - now,
 		CombatController:GetCooldownSeconds("Skill1")
+	)
+	bars.setCooldown(
+		"Skill2",
+		CombatController:GetReadyAt("Skill2") - now,
+		CombatController:GetCooldownSeconds("Skill2")
 	)
 	-- P6-M3: the Duelist's Riposte window (server time; 0 = closed).
 	local riposteUntil = localPlayer:GetAttribute("RiposteUntil")
@@ -577,6 +591,7 @@ function HudController:Start()
 	local function refreshClass()
 		local class = localPlayer:GetAttribute("Class")
 		bars.setClass(if type(class) == "string" then ClassRules.displayName(classes, class) else nil)
+		bars.setSkill2(CombatController:GetSkill2Name()) -- P6-M4
 	end
 	refreshRank()
 	refreshClass()

@@ -15,6 +15,7 @@
 	    only: nobody is kicked or banned.
 	  - Normal play is never flagged:
 	      dodge      CombatService calls GrantDistance when the server accepts a dodge
+	                 (P6-M4: AllowDash for the Lunge too)
 	      teleports  server code moves players with MovementService:Teleport (DungeonService:
 	                 into a run, back to the Gate, into the boss arena), which starts a new
 	                 allowance at the new spot and, for TeleportGraceSeconds, ignores positions
@@ -219,9 +220,16 @@ function MovementService:GrantDistance(player: Player, studs: number)
 	end
 end
 
+-- A dash the server accepted (CombatService): `studs`, with slack. P6-M4: the Lunge.
+function MovementService:AllowDash(player: Player, studs: number)
+	if type(studs) == "number" and studs > 0 then
+		MovementService:GrantDistance(player, studs * config.DashSlack)
+	end
+end
+
 -- A dodge the server accepted (CombatService): the dash distance, with slack.
 function MovementService:AllowDodge(player: Player)
-	MovementService:GrantDistance(player, CombatConfig.Dodge.DashDistance * config.DashSlack)
+	MovementService:AllowDash(player, CombatConfig.Dodge.DashDistance)
 end
 
 -- P5-M9: checks `player` now, before a range check that changes something (a sale, a craft,

@@ -16,6 +16,8 @@ InputConfig.Actions = table.freeze({
 	"BasicAttack",
 	"Dodge",
 	"Skill1",
+	-- The class's Skill 2 (P6-M4: the Duelist's Lunge). Shown only for a class that has one.
+	"Skill2",
 	"LockTarget",
 	"CycleTarget",
 	-- Opens and closes the character screen (P2-M3).
@@ -36,6 +38,7 @@ local keyboardMouse: { [string]: { EnumItem } } = {
 	BasicAttack = { Enum.UserInputType.MouseButton1 },
 	Dodge = { Enum.KeyCode.Q },
 	Skill1 = { Enum.KeyCode.E },
+	Skill2 = { Enum.KeyCode.R }, -- P6-M4
 	LockTarget = { Enum.UserInputType.MouseButton3, Enum.KeyCode.Z },
 	CycleTarget = { Enum.KeyCode.X },
 	ToggleStats = { Enum.KeyCode.C },
@@ -52,6 +55,8 @@ local gamepad: { [string]: { EnumItem } } = {
 	BasicAttack = { Enum.KeyCode.ButtonX },
 	Dodge = { Enum.KeyCode.ButtonB },
 	Skill1 = { Enum.KeyCode.ButtonY },
+	-- P6-M4: the right trigger, the last free button (GDD §17.9).
+	Skill2 = { Enum.KeyCode.ButtonR2 },
 	LockTarget = { Enum.KeyCode.ButtonR1 },
 	CycleTarget = { Enum.KeyCode.ButtonL1 },
 	-- D-pad down (D-pad up may open Roblox's emote menu). Check in the Studio gamepad test.
@@ -70,6 +75,8 @@ export type TouchButton = {
 	Offset: Vector2,
 	-- Button width and height in pixels.
 	Size: number,
+	-- P6-M4: hidden until a controller shows it (TouchControlsController:SetActionButton).
+	Hidden: boolean?,
 }
 
 -- On-screen buttons for phones and tablets (right thumb). Values are for a large screen;
@@ -80,6 +87,9 @@ local touchButtons: { [string]: TouchButton } = {
 	BasicAttack = { Label = "Attack", Offset = Vector2.new(255, 95), Size = 110 },
 	Dodge = { Label = "Dodge", Offset = Vector2.new(230, 230), Size = 80 },
 	Skill1 = { Label = "Skill", Offset = Vector2.new(350, 200), Size = 80 },
+	-- P6-M4: left of Attack. Hidden unless the class has a Skill 2; the label becomes the
+	-- skill's name (TouchControlsController:SetActionButton).
+	Skill2 = { Label = "Skill 2", Offset = Vector2.new(370, 85), Size = 80, Hidden = true },
 	LockTarget = { Label = "Lock", Offset = Vector2.new(120, 275), Size = 64 },
 	CycleTarget = { Label = "Next", Offset = Vector2.new(45, 275), Size = 56 },
 }

@@ -56,6 +56,20 @@ test("P6-M3: passive reads a class's passive; checkConfig refuses an unknown one
 	equal(string.find(problems[1], "unknown Passive Teleport", 1, true) ~= nil, true, problems[1])
 end)
 
+test("P6-M4: skill2 reads a class's Skill 2; checkConfig refuses an unknown one", function()
+	equal(ClassRules.skill2(ClassConfig.Classes, "Duelist"), "Lunge", "real Duelist")
+	equal(ClassRules.skill2(ClassConfig.Classes, "Hunter"), nil, "real Hunter")
+	equal(ClassRules.skill2(ClassConfig.Classes, "Nobody"), nil, "unknown class")
+	equal(ClassRules.skill2(ClassConfig.Classes, nil), nil, "attribute not set")
+	local classes: ClassRules.Classes = {
+		Hunter = { DisplayName = "Hunter", Description = "Base" },
+		Duelist = { DisplayName = "Duelist", Description = "D", UnlockHint = "Trial", Skill2 = "Fireball" },
+	}
+	local problems = ClassRules.checkConfig(classes, { "Hunter", "Duelist" }, "Hunter")
+	equal(#problems, 1, "one problem")
+	equal(string.find(problems[1], "unknown Skill2 Fireball", 1, true) ~= nil, true, problems[1])
+end)
+
 test("repair keeps a valid class and adds the base to the unlocked set", function()
 	local class, unlocked, problems = ClassRules.repair(CLASSES, "Hunter", "Duelist", { Hunter = true, Duelist = true })
 	equal(class, "Duelist", "kept")

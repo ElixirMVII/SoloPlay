@@ -91,6 +91,13 @@ test("getContext falls back to the default for missing, empty or non-string valu
 	equal(PlayerCombatState.getContext(fakePlayer({ ContextId = 5 }), "TestArena"), "TestArena", "number")
 end)
 
+test("P6-M3: getClass reads the server's Class attribute; empty or other values are nil", function()
+	equal(PlayerCombatState.getClass(fakePlayer({ Class = "Duelist" })), "Duelist", "set")
+	equal(PlayerCombatState.getClass(fakePlayer({})), nil, "not loaded yet")
+	equal(PlayerCombatState.getClass(fakePlayer({ Class = "" })), nil, "empty")
+	equal(PlayerCombatState.getClass(fakePlayer({ Class = 3 })), nil, "not a string")
+end)
+
 test("getAttributePoints reads whole numbers and treats anything else as 0", function()
 	equal(PlayerCombatState.getAttributePoints(fakePlayer({ STR = 4 }), "STR"), 4, "set")
 	equal(PlayerCombatState.getAttributePoints(fakePlayer({}), "STR"), 0, "missing")

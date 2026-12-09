@@ -8,8 +8,9 @@ local AnimationConfig = require("../src/shared/Config/AnimationConfig")
 
 local test, equal = Harness.test, Harness.equal
 
--- Names the code plays: CombatController uses "Attack" .. step (3 combo hits), "Dodge", "SpinSlash".
-local EXPECTED = { "Attack1", "Attack2", "Attack3", "Dodge", "SpinSlash" }
+-- Names the code plays: CombatController uses "Attack" .. step (3 combo hits), "Dodge", "SpinSlash",
+-- "Lunge" (P6-M4).
+local EXPECTED = { "Attack1", "Attack2", "Attack3", "Dodge", "SpinSlash", "Lunge" }
 
 print("AnimationConfig")
 

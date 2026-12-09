@@ -14,6 +14,8 @@
 	  Classes       class id → DisplayName, Description (one line for the Trainer screen),
 	                UnlockHint (shown while it is locked) and Passive (P6-M3: the name of the
 	                class's passive ability, one of ClassRules.PASSIVES; none for the Hunter)
+	                and Skill2 (P6-M4: the class's Skill 2, one of ClassRules.SKILLS; its
+	                numbers are in CombatConfig, e.g. CombatConfig.Lunge)
 	  Riposte       P6-M3, the Duelist's passive: an enemy hit that lands during the player's
 	                dodge opens a window of WindowSeconds; the next sword swing that hits deals
 	                DamageBonus more (0.5 = +50%) and closes it (Shared.Combat.RiposteRules)
@@ -29,6 +31,7 @@ export type ClassDef = {
 	Description: string,
 	UnlockHint: string?,
 	Passive: string?,
+	Skill2: string?,
 }
 
 local ClassConfig = {}
@@ -40,12 +43,13 @@ ClassConfig.Classes = table.freeze({
 		DisplayName = "Hunter",
 		Description = "Sword, 3-hit combo, dodge and Spin Slash: every Hunter starts here.",
 	}),
-	-- P6-M3: Riposte. P6-M4 adds Lunge (Skill 2).
+	-- P6-M3: Riposte. P6-M4: Lunge (Skill 2).
 	Duelist = table.freeze({
 		DisplayName = "Duelist",
 		Description = "Riposte: dodge an attack to make your next sword hit stronger. Skill 2: Lunge.",
 		UnlockHint = "Unlocked by the Class Trial (main quest 4).",
 		Passive = "Riposte",
+		Skill2 = "Lunge",
 	}),
 } :: { [string]: ClassDef })
 

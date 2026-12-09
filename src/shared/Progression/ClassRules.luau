@@ -20,6 +20,7 @@ export type ClassDef = {
 	Description: string,
 	UnlockHint: string?,
 	Passive: string?, -- P6-M3
+	Skill2: string?, -- P6-M4
 }
 
 export type Classes = { [string]: ClassDef }
@@ -48,6 +49,18 @@ function ClassRules.passive(classes: Classes, classId: unknown): string?
 	end
 	local def = classes[classId]
 	return if def then def.Passive else nil
+end
+
+-- P6-M4: the Skill 2 abilities the game knows. A class's Skill2 must be one of these.
+ClassRules.SKILLS = table.freeze({ Lunge = true })
+
+-- The class's Skill 2 (P6-M4), or nil (none, or a class the config does not know).
+function ClassRules.skill2(classes: Classes, classId: unknown): string?
+	if type(classId) ~= "string" then
+		return nil
+	end
+	local def = classes[classId]
+	return if def then def.Skill2 else nil
 end
 
 -- The class's display name, or the id itself for a class the config does not know.
@@ -158,6 +171,10 @@ function ClassRules.checkConfig(classes: Classes, order: { string }, base: strin
 		local passive = def.Passive
 		if passive ~= nil and not (type(passive) == "string" and ClassRules.PASSIVES[passive]) then
 			table.insert(problems, `Classes.{classId}: unknown Passive {tostring(passive)}`)
+		end
+		local skill2 = def.Skill2
+		if skill2 ~= nil and not (type(skill2) == "string" and ClassRules.SKILLS[skill2]) then
+			table.insert(problems, `Classes.{classId}: unknown Skill2 {tostring(skill2)}`)
 		end
 	end
 	local listed: { [string]: boolean } = {}

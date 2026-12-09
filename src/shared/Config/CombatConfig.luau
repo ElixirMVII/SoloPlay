@@ -9,6 +9,7 @@
 	M3: basic attack combo, hit box, aim range, request limits.
 	M4: soft target lock.
 	M6: dodge, Spin Slash, mana, cooldowns.
+	P6-M4: Skill 2, the Duelist's Lunge (a class gets its Skill 2 from ClassConfig).
 ]]
 
 local CombatConfig = {}
@@ -22,6 +23,7 @@ CombatConfig.ServerActions = table.freeze({
 	BasicAttack = true,
 	Dodge = true,
 	Skill1 = true,
+	Skill2 = true, -- P6-M4: the class's Skill 2 (the Duelist's Lunge)
 })
 
 -- Player HP at 0 VIT (GDD §6.2). The server sets the character's Humanoid.MaxHealth;
@@ -57,6 +59,25 @@ CombatConfig.Skill1 = table.freeze({
 	CooldownSeconds = 6,
 	Radius = 10,
 	Damage = 25,
+})
+
+-- Skill 2 of the Duelist (P6-M4, GDD §17.9): Lunge, a dash forward that hits every enemy in
+-- the line. Like the dodge, the dash is client movement; the server decides the hits from the
+-- player's position when it accepts the skill.
+CombatConfig.Lunge = table.freeze({
+	DisplayName = "Lunge",
+	ManaCost = 25,
+	CooldownSeconds = 8,
+	-- Raised by INT like Spin Slash (ProgressionConfig.Attributes.SkillDamagePerINT).
+	Damage = 30,
+	-- Dash length (studs) and time. A wall cuts the dash short, WallMargin before the wall.
+	Distance = 14,
+	DashSeconds = 0.25,
+	WallMargin = 1.5,
+	-- The hit box: this wide, from the start to Reach past the end of the dash (never through
+	-- a wall).
+	Width = 5,
+	Reach = 2,
 })
 
 -- Server only: a cooldown may end this much early, for network timing (seconds).

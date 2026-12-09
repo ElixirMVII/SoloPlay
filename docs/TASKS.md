@@ -124,7 +124,7 @@ the Phase 1–5 tests come first.
 | P6-M1 | Class framework and the Trainer | 🧪 | Profile version 6. Test with [tests/P6-M1.md](tests/P6-M1.md) (any time) |
 | P6-M2 | Levels 11–20 | 🧪 | Test with [tests/P6-M2.md](tests/P6-M2.md) (any time) |
 | P6-M3 | Duelist: Riposte | 🧪 | Test with [tests/P6-M3.md](tests/P6-M3.md) after P6-M1 |
-| P6-M4 | Skill 2 and Lunge | ⏳ | |
+| P6-M4 | Skill 2 and Lunge | 🧪 | Test with [tests/P6-M4.md](tests/P6-M4.md) after P6-M1 |
 | P6-M5 | Class trial and main quest 4 | ⏳ | |
 | P6-M6 | Two C enemies | ⏳ | |
 | P6-M7 | C Rank dungeon | ⏳ | C Gate minimum Power 350 |
@@ -139,6 +139,25 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M4 checklist
+
+- [x] Input: `Skill2` on `R`, the right trigger and a phone button left of Attack (hidden unless
+      the class has a Skill 2; `TouchControlsController:SetActionButton`)
+- [x] `ClassConfig` Duelist `Skill2 = "Lunge"`, `ClassRules.skill2` and a Skill2 config check
+- [x] `CombatConfig.Lunge` and pure `Combat/LungeRules` (dash and hit lengths cut by a wall,
+      config check), with tests
+- [x] `CombatService` `Skill2`: NoSkill, cooldown, mana, optional aim target, then the hit line
+      on the server; `Skill2ReadyAt`; ends the combo; `MovementService:AllowDash`
+- [x] Client: dash and a short line, towards the locked target if close enough; HUD Skill 2 slot
+      left of Dodge, messages; `Lunge` animation slot (0 until uploaded)
+- [x] GDD v0.11.4 (§7.7 input table), ANIMATIONS row, test checklist in Thai
+      ([tests/P6-M4.md](tests/P6-M4.md))
+- [ ] Developer: Studio test with tests/P6-M4.md
+
+Known limits:
+- No Lunge animation or sound yet (the developer uploads assets, Phase 7).
+- Low obstacles under the waist may not stop the hit line; walls and doors do.
 
 ## P6-M3 checklist
 

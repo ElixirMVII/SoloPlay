@@ -11,6 +11,9 @@
 	  - Shown only while the player is using touch (UserInputService.PreferredInput).
 	  - Layout and labels come from InputConfig.Touch.
 	  - Smaller on small screens, like Roblox's own jump button.
+	  - P6-M4: a button marked Hidden (Skill 2) shows only when a controller asks:
+	    TouchControlsController:SetActionButton("Skill2", true, "Lunge") (CombatController,
+	    when the class has a Skill 2).
 ]]
 
 local Players = game:GetService("Players")
@@ -30,6 +33,7 @@ local MAX_TEXT_SIZE = 24
 
 local screenGui: ScreenGui
 local uiScale: UIScale
+local buttons: { [string]: TextButton } = {}
 
 local TouchControlsController = {}
 
@@ -122,7 +126,10 @@ function TouchControlsController:Init()
 	for _, actionName in InputConfig.Actions do
 		local layout = InputConfig.Touch.Buttons[actionName]
 		if layout then
-			createButton(actionName, layout).Parent = container
+			local button = createButton(actionName, layout)
+			button.Visible = not layout.Hidden
+			button.Parent = container
+			buttons[actionName] = button
 		elseif not InputConfig.Touch.ScreenButtonActions[actionName] then
 			warn(`[VOIDRA][Touch] {actionName} has no touch button in InputConfig.Touch.Buttons`)
 		end
@@ -131,6 +138,18 @@ function TouchControlsController:Init()
 		if not table.find(InputConfig.Actions, actionName) then
 			warn(`[VOIDRA][Touch] InputConfig.Touch.Buttons has unknown action "{actionName}"`)
 		end
+	end
+end
+
+-- P6-M4: shows or hides an action's button and, if `label` is given, changes its text.
+function TouchControlsController:SetActionButton(actionName: string, visible: boolean, label: string?)
+	local button = buttons[actionName]
+	if not button then
+		return
+	end
+	button.Visible = visible
+	if label then
+		button.Text = label
 	end
 end
 

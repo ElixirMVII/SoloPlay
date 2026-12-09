@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.3
+**Document version:** 0.11.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -115,8 +115,9 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 6 is in progress.** P6-M1 (class framework and the Trainer:
   `ClassService`, profile version 6, everyone starts as Hunter) is
   written; the Duelist can be unlocked only with a Studio test command
-  until P6-M5. P6-M2 (level cap 20) and P6-M3 (the Duelist's Riposte)
-  are written; Lunge (Skill 2) comes in P6-M4.
+  until P6-M5. P6-M2 (level cap 20), P6-M3 (the Duelist's Riposte) and
+  P6-M4 (Skill 2: the Duelist's Lunge) are written: the Duelist's kit
+  is complete.
 
 ------------------------------------------------------------------------
 
@@ -610,6 +611,7 @@ playtest (§20.2). Values live in `CameraConfig`.
 | Basic Attack | Left mouse | `ButtonX` (PS: Square) | Attack |
 | Dodge | `Q` | `ButtonB` (PS: Circle) | Dodge |
 | Skill 1 | `E` | `ButtonY` (PS: Triangle) | Skill |
+| Skill 2 (P6-M4; only for a class that has one) | `R` | right trigger `R2` | the skill's name (left of Attack), hidden otherwise |
 | Lock Target | Middle mouse or `Z` | `R1` | Lock |
 | Cycle Target | `X` | `L1` | Next |
 | Stats screen (P2-M3) | `C` | D-pad down | "Stats" button |
@@ -1134,8 +1136,8 @@ item appears (3a / 3b / 3c are the Phase 3 sub-steps).
 ReplicatedStorage
 ├─ Shared/                               ModuleScripts used by both sides (no secrets, no drop rates)
 │  ├─ Config/
-│  │  ├─ CombatConfig                    [P1] combo, input buffer, dodge, skill, mana, lock-on values
-│  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout
+│  │  ├─ CombatConfig                    [P1] combo, input buffer, dodge, skill, mana, lock-on values; [P6-M4] Lunge
+│  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout; [P6-M4] Skill2 (R, R2, a hidden touch button)
 │  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
 │  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
 │  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound
@@ -1149,11 +1151,12 @@ ReplicatedStorage
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
 │  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards
 │  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range; [P5-M3] re-roll cost
-│  │  └─ ClassConfig                     [P6-M1] classes (name, description, unlock hint), Base class, Trainer order and range; [P6-M3] Passive, Riposte window and bonus
+│  │  └─ ClassConfig                     [P6-M1] classes (name, description, unlock hint), Base class, Trainer order and range; [P6-M3] Passive, Riposte window and bonus; [P6-M4] Skill2
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
 │  ├─ Combat/TargetSelection             [P1] soft lock rules: best target, next target, release
 │  ├─ Combat/RiposteRules                [P6-M3] the Duelist's Riposte window and bonus damage, config check (pure)
+│  ├─ Combat/LungeRules                  [P6-M4] the Duelist's Lunge: dash and hit lengths cut by a wall, config check (pure)
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
@@ -1161,7 +1164,7 @@ ReplicatedStorage
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
-│  ├─ Progression/ClassRules             [P6-M1] class repair, change check, unlock, Trainer rows, config check (pure); [P6-M3] passive
+│  ├─ Progression/ClassRules             [P6-M1] class repair, change check, unlock, Trainer rows, config check (pure); [P6-M3] passive; [P6-M4] skill2
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
 │  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks; [P5-M3] paying for a re-roll (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check; [P5-M5] special rule roll, walk speed, rule text, rule check
@@ -1190,7 +1193,7 @@ ServerScriptService
 │  ├─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
 │  └─ MovementConfig                     [P5-M6] movement check slack, allowance, grace times (server-only)
 ├─ Services/
-│  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave); [P6-M3] Riposte (RiposteUntil attribute)
+│  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave); [P6-M3] Riposte (RiposteUntil attribute); [P6-M4] Skill2: the Lunge (Skill2ReadyAt)
 │  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock; [P4-M5] SaveSoon (early save after a promotion or a once-ever Core)
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
@@ -1203,7 +1206,7 @@ ServerScriptService
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
 │  ├─ RankService                        [P4-M2] Hunter rank in the profile, HunterRank attribute, promotion one step at a time; [P4-M5] trial results
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
-│  ├─ MovementService                    [P5-M6] movement sanity checks (pull back, log), server teleports (Teleport), dodge allowance; [P5-M9] CheckNow before shop and Gate range checks
+│  ├─ MovementService                    [P5-M6] movement sanity checks (pull back, log), server teleports (Teleport), dodge allowance; [P5-M9] CheckNow before shop and Gate range checks; [P6-M4] AllowDash (Lunge)
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
 │  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, stats [P5-M7], call a service method); listed last
 │  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic); [P5-M3] rolled quality, re-roll of the socketed Core
@@ -1239,12 +1242,12 @@ StarterPlayer
 │  ├─ ClientBootstrap (LocalScript)      [P1] requires controllers in a fixed order
 │  ├─ Controllers/
 │  │  ├─ InputController                 [P1] action ↔ device bindings
-│  │  ├─ TouchControlsController         [P1] on-screen buttons → InputController
+│  │  ├─ TouchControlsController         [P1] on-screen buttons → InputController; [P6-M4] SetActionButton (the Skill 2 button)
 │  │  ├─ CameraController                [P1]
 │  │  ├─ TargetLockController            [P1]
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
-│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message; [P6-M3] Riposte timer, "Riposte!" and its damage numbers
+│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message; [P6-M3] Riposte timer, "Riposte!" and its damage numbers; [P6-M4] Skill 2 slot and messages
 │  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3–M5] next goal line (moved to QuestController in P4-M7)
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
@@ -1255,7 +1258,7 @@ StarterPlayer
 │  │  ├─ ShopController                  [P5-M1] Market screen: sell materials, sale results; closes when walking away; [P5-M2] Forge screen
 │  │  └─ ClassController                 [P6-M1] Trainer screen: change class, reset attribute points, "unlocked" message; closes when walking away
 │  └─ Hud/
-│     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController); [P6-M1] class label; [P6-M3] Riposte timer
+│     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController); [P6-M1] class label; [P6-M3] Riposte timer; [P6-M4] Skill 2 slot left of Dodge
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 │     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController); [P4-M4] "Cores" button
 │     ├─ CorePanel                       [P4-M4] Monster Core screen: socket, owned Cores (drawn for InventoryController); [P5-M3] quality and scaled numbers
@@ -2089,6 +2092,21 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.4
+- P6-M4: Skill 2 and the Duelist's **Lunge** (§7.7, §17.9). New action
+  `Skill2` (`R`, right trigger, a phone button left of Attack that is
+  hidden unless the class has a Skill 2); `ClassConfig` `Skill2`,
+  `ClassRules.skill2`. Lunge (`CombatConfig.Lunge`): 25 mana, 8 s, 30
+  damage raised by INT, a 14-stud dash towards the aim target or where
+  the character faces, hitting every enemy in a 5-stud-wide line. Decided
+  under the developer's standing instruction (recommended options): the
+  dash is client movement like the dodge, and `MovementService:AllowDash`
+  allows it once the server accepts the skill; a wall cuts the dash and
+  the hit line short (never through walls); the Lunge ends the combo; it
+  gets no Riposte bonus (sword hits only); the HUD slot sits left of
+  Dodge so the level and Power keep their room. Pure
+  `Combat/LungeRules` (with tests). §1.3, §7.7, §14.2.
 
 ### v0.11.3
 - P6-M3: the Duelist's passive **Riposte** (§17.9). An enemy hit that

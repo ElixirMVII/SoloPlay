@@ -17,6 +17,7 @@
 	  bars.setRank("Rank Zero")            -- Hunter rank above the panel's left end; nil hides it (P4-M2)
 	  bars.setClass("Hunter")              -- class above the panel's right end; nil hides it (P6-M1)
 	  bars.setRiposte(1.2, 1.5)            -- Riposte timer above the class; 0 hides it (P6-M3)
+	  bars.setSkill2("Lunge")              -- the Skill 2 slot, left of Dodge; nil hides it (P6-M4)
 	  bars.showGain("+40 EXP")             -- short text above the panel that fades out
 	  bars.setScale(0.8)                   -- smaller on small screens
 ]]
@@ -34,6 +35,7 @@ export type Bars = {
 	setRank: (rankName: string?) -> (),
 	setClass: (className: string?) -> (),
 	setRiposte: (remaining: number, total: number) -> (),
+	setSkill2: (name: string?) -> (),
 	showGain: (text: string) -> (),
 	setScale: (scale: number) -> (),
 }
@@ -53,10 +55,12 @@ local SLOT_READY_COLOR = Color3.fromRGB(40, 46, 66)
 local SHADE_COLOR = Color3.fromRGB(0, 0, 0)
 local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
 
--- Slots shown, left to right: (action name, label).
-local SLOTS = {
-	{ "Dodge", "Dodge" },
-	{ "Skill1", "Skill" },
+-- Cooldown slots: (action name, label, left edge in pixels). P6-M4: the class's Skill 2 sits
+-- left of the panel, so the level and Power keep their room; it is hidden until setSkill2.
+local SLOTS: { { any } } = {
+	{ "Dodge", "Dodge", 0 },
+	{ "Skill1", "Skill", SLOT_SIZE.X + 8 },
+	{ "Skill2", "Skill 2", -(SLOT_SIZE.X + 8) },
 }
 
 local function corner(parent: GuiObject, radius: number)
@@ -119,17 +123,20 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	local shades: { [string]: Frame } = {}
 	local timers: { [string]: TextLabel } = {}
 	local names: { [string]: TextLabel } = {}
-	for index, slot in SLOTS do
-		local action, text = slot[1], slot[2]
+	local boxes: { [string]: Frame } = {}
+	for _, slot in SLOTS do
+		local action, text, x = slot[1] :: string, slot[2] :: string, slot[3] :: number
 		local box = Instance.new("Frame")
 		box.Name = action
-		box.Position = UDim2.fromOffset((index - 1) * (SLOT_SIZE.X + 8), 0)
+		box.Position = UDim2.fromOffset(x, 0)
 		box.Size = UDim2.fromOffset(SLOT_SIZE.X, SLOT_SIZE.Y)
 		box.BackgroundColor3 = SLOT_READY_COLOR
 		box.BackgroundTransparency = 0.15
 		box.BorderSizePixel = 0
+		box.Visible = action ~= "Skill2"
 		corner(box, 6)
 		box.Parent = panel
+		boxes[action] = box
 
 		local nameLabel = label(box, "Name", 15)
 		nameLabel.Text = text
@@ -312,6 +319,15 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 
 		setClass = function(className: string?)
 			classText.Text = className or ""
+		end,
+
+		setSkill2 = function(name: string?)
+			local box, nameLabel = boxes.Skill2, names.Skill2
+			if not box or not nameLabel then
+				return
+			end
+			box.Visible = name ~= nil
+			nameLabel.Text = name or ""
 		end,
 
 		setRiposte = function(remaining: number, total: number)

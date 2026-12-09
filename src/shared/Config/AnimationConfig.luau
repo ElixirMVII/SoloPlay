@@ -24,6 +24,7 @@ AnimationConfig.Player = table.freeze({
 	Attack3 = 0, -- combo hit 3 (finisher)
 	Dodge = 0,
 	SpinSlash = 0, -- Skill1
+	Lunge = 0, -- Skill2 of the Duelist (P6-M4)
 })
 
 -- Seconds to blend from one animation to the next.
