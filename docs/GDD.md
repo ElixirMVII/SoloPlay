@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.5.3
+**Document version:** 0.5.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -343,6 +343,14 @@ Full class roster, class quests, and advanced class trees are post-MVP
   equipment, socketed Core, and skills. It is used for Gate entry (§29)
   and shown on the HUD. The formula is defined in Phase 2 and must give
   a new character at least the D Rank minimum.
+- P2-M5 formula (weights in `ProgressionConfig.Power`, tuned later):
+  `Power = 100 + 20 × (level − 1) + 5 × spent attribute points
+  + 5 × Attack + 5 × Defense`. Unspent points do not count. A new
+  character has 100 (D minimum); a level-10 character with every point
+  spent and the best Phase 2 items has 455 (above C 250). Monster Cores
+  and skills join the formula when they exist. `PowerService` keeps the
+  result in the server-set `Power` player attribute; the HUD and the
+  character screen show it.
 
 ------------------------------------------------------------------------
 
@@ -773,6 +781,7 @@ ReplicatedStorage
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
+│  ├─ Progression/PowerRules             [P2] the Power formula
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -1370,6 +1379,7 @@ Principles:
 | Death in dungeon | Downed → teammate or bot revive (costs 30% of max mana); all down = fail; true solo = fail |
 | Death in overworld | Respawn at Hub, no penalty |
 | AGI effect (v0.5.2) | Dodge cooldown (§6.2) |
+| Power formula (v0.5.4) | Level, spent attribute points, Attack, Defense (§6.4) |
 | Terminology | Keep Hunter / Gate / letter ranks (§29); shadow summon removed |
 | Name (v0.4) | VOIDRA |
 | Signature system (v0.4) | Monster Cores |
@@ -1394,7 +1404,7 @@ Principles:
 |---|---|---|
 | Exact PC / controller key bindings | Proposed in M2, tuned in playtest | M2 |
 | Attribute reset (respec) for players | None yet; later with a cost or a safe-area rule, together with class respec | Phase 4–6 |
-| Power formula and weights | Level + attributes + equipment + Core + skills; new character ≥ D minimum | Phase 2 |
+| Power weights for Cores and skills | Added when Cores (Phase 4) and more skills exist; base formula in §6.4 | Phase 4 |
 | Enemy scaling per player and per bot | Bot = partial player (value in config) | Phase 3b–3c |
 | Final names and effects of the first three Cores | §24 proposals | Phase 4 |
 | F Rank trial boss design | Reuse the boss arena with a new trial boss | Phase 4 |
@@ -1449,6 +1459,11 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.5.4
+- P2-M5: Power formula decided and implemented (§6.4, §20.1):
+  `PowerService`, `Progression/PowerRules` (§14.2), shown in the HUD and
+  the character screen. Core and skill weights stay open (§20.2).
 
 ### v0.5.3
 - P2-M4: equipment basics (§10): Weapon → Attack, Armor → Defense, four

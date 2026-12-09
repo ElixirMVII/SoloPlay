@@ -21,7 +21,7 @@
 local StatsPanel = {}
 
 export type Row = { Name: string, Value: number, Effect: string }
-export type View = { Level: number, StatPoints: number, Rows: { Row } }
+export type View = { Level: number, StatPoints: number, Power: number?, Rows: { Row } }
 
 export type Callbacks = {
 	onMenuButton: (input: InputObject) -> (),
@@ -55,6 +55,7 @@ local BUTTON_COLOR = Color3.fromRGB(46, 52, 74)
 local PLUS_COLOR = Color3.fromRGB(70, 150, 90)
 local DISABLED_COLOR = Color3.fromRGB(50, 52, 60)
 local POINTS_COLOR = Color3.fromRGB(240, 200, 70)
+local POWER_COLOR = Color3.fromRGB(255, 150, 90)
 local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
 local DIM_TEXT_COLOR = Color3.fromRGB(170, 175, 190)
 
@@ -157,6 +158,14 @@ function StatsPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 	title.Size = UDim2.new(1, -40, 0, TITLE_HEIGHT)
 	title.Text = "Character"
 
+	-- Power (P2-M5), right of the title.
+	local powerLabel = text(inner, "Power", 18, POWER_COLOR)
+	powerLabel.AnchorPoint = Vector2.new(1, 0)
+	powerLabel.Position = UDim2.new(1, -(TITLE_HEIGHT + 14), 0, 0)
+	powerLabel.Size = UDim2.fromOffset(150, TITLE_HEIGHT)
+	powerLabel.TextXAlignment = Enum.TextXAlignment.Right
+	powerLabel.Text = ""
+
 	local close = button(inner, "Close", "X", BUTTON_COLOR)
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.fromScale(1, 0)
@@ -239,6 +248,7 @@ function StatsPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 		end,
 
 		update = function(view: View)
+			powerLabel.Text = if view.Power then string.format("Power %d", view.Power) else ""
 			local points = view.StatPoints
 			badge.Visible = points > 0
 			badge.Text = tostring(points)

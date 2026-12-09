@@ -148,6 +148,7 @@ ServerScriptService
    ├─ EnemyService
    ├─ InventoryService
    ├─ PlayerDataService
+   ├─ PowerService
    └─ ProgressionService
 StarterPlayer
 └─ StarterPlayerScripts
@@ -183,17 +184,19 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/5 PlayerDataService
-[VOIDRA][Server] Init 2/5 EnemyService
-[VOIDRA][Server] Init 3/5 ProgressionService
-[VOIDRA][Server] Init 4/5 InventoryService
-[VOIDRA][Server] Init 5/5 CombatService
-[VOIDRA][Server] Start 1/5 PlayerDataService
-[VOIDRA][Server] Start 2/5 EnemyService
-[VOIDRA][Server] Start 3/5 ProgressionService
-[VOIDRA][Server] Start 4/5 InventoryService
-[VOIDRA][Server] Start 5/5 CombatService
-[VOIDRA][Server] Ready: 5 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/6 PlayerDataService
+[VOIDRA][Server] Init 2/6 EnemyService
+[VOIDRA][Server] Init 3/6 ProgressionService
+[VOIDRA][Server] Init 4/6 InventoryService
+[VOIDRA][Server] Init 5/6 PowerService
+[VOIDRA][Server] Init 6/6 CombatService
+[VOIDRA][Server] Start 1/6 PlayerDataService
+[VOIDRA][Server] Start 2/6 EnemyService
+[VOIDRA][Server] Start 3/6 ProgressionService
+[VOIDRA][Server] Start 4/6 InventoryService
+[VOIDRA][Server] Start 5/6 PowerService
+[VOIDRA][Server] Start 6/6 CombatService
+[VOIDRA][Server] Ready: 6 module(s) in 0.000 s
 [VOIDRA][Client] Init 1/9 InputController
 [VOIDRA][Client] Init 2/9 TouchControlsController
 [VOIDRA][Client] Init 3/9 CameraController

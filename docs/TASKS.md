@@ -30,8 +30,20 @@ Test Phase 2 only after Phase 1 passes.
 | P2-M2 | EXP and levels 1–10 | 🧪 | Test with [tests/P2-M2.md](tests/P2-M2.md) after P2-M1 |
 | P2-M3 | Attributes and stat points | 🧪 | Test with [tests/P2-M3.md](tests/P2-M3.md) after P2-M2 |
 | P2-M4 | Inventory and equipment basics | 🧪 | Test with [tests/P2-M4.md](tests/P2-M4.md) after P2-M3 |
-| P2-M5 | Server-side Power | ⏳ | |
+| P2-M5 | Server-side Power | 🧪 | Test with [tests/P2-M5.md](tests/P2-M5.md) after P2-M4 |
 | P2-M6 | Phase 2 review | ⏳ | |
+
+## P2-M5 checklist
+
+- [x] Decision: Power = 100 + 20 × (level − 1) + 5 × spent points + 5 × Attack + 5 × Defense
+      (GDD §6.4); a new character has the D minimum (100)
+- [x] `ProgressionConfig.Power` weights; pure `Shared.Progression.PowerRules`
+- [x] `PowerService`: recalculates from the server's player attributes when they change,
+      sets the `Power` attribute; `GetPower(player)` for Gates later
+- [x] HUD shows Power next to the level; the character screen shows it by the title
+- [x] Lune tests: PowerRules, including the D minimum for a new character (151 tests pass)
+- [x] Test checklist in Thai ([tests/P2-M5.md](tests/P2-M5.md))
+- [ ] Developer: Tests 1–6 in tests/P2-M5.md
 
 ## P2-M4 checklist
 

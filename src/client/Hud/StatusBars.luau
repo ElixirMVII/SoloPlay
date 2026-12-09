@@ -13,6 +13,7 @@
 	  bars.setMana(40, 100)
 	  bars.setCooldown("Skill1", 2.5, 6)   -- 2.5 s of 6 s left; 0 = ready
 	  bars.setLevel(3, 40, 220)            -- level 3, 40 of 220 EXP; need = nil at max level
+	  bars.setPower(160)                   -- nil hides it (P2-M5)
 	  bars.showGain("+40 EXP")             -- short text above the panel that fades out
 	  bars.setScale(0.8)                   -- smaller on small screens
 ]]
@@ -26,6 +27,7 @@ export type Bars = {
 	setMana: (current: number, max: number) -> (),
 	setCooldown: (slot: string, remaining: number, total: number) -> (),
 	setLevel: (level: number?, exp: number, need: number?) -> (),
+	setPower: (power: number?) -> (),
 	showGain: (text: string) -> (),
 	setScale: (scale: number) -> (),
 }
@@ -35,6 +37,7 @@ local SLOT_SIZE = Vector2.new(64, 34)
 local HEALTH_COLOR = Color3.fromRGB(80, 200, 100)
 local MANA_COLOR = Color3.fromRGB(70, 140, 255)
 local EXP_COLOR = Color3.fromRGB(240, 200, 70)
+local POWER_COLOR = Color3.fromRGB(255, 150, 90)
 local GAIN_SECONDS = 1.2
 local BACK_COLOR = Color3.fromRGB(20, 22, 30)
 local SLOT_READY_COLOR = Color3.fromRGB(40, 46, 66)
@@ -160,6 +163,13 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	expText.Size = UDim2.fromOffset(WIDTH - 2 * (SLOT_SIZE.X + 8), 14)
 	expText.TextXAlignment = Enum.TextXAlignment.Right
 	expText.Text = ""
+	-- Power (P2-M5): left part of the same area, on the level's line.
+	local powerText = label(panel, "Power", 14)
+	powerText.Position = UDim2.fromOffset(2 * (SLOT_SIZE.X + 8), 2)
+	powerText.Size = UDim2.fromOffset(WIDTH - 2 * (SLOT_SIZE.X + 8), 18)
+	powerText.TextXAlignment = Enum.TextXAlignment.Left
+	powerText.TextColor3 = POWER_COLOR
+	powerText.Text = ""
 	local expBack = Instance.new("Frame")
 	expBack.Name = "ExpBar"
 	expBack.Position = UDim2.fromOffset(0, 81)
@@ -236,6 +246,10 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 				expText.Text = "MAX"
 				expFill.Size = UDim2.fromScale(1, 1)
 			end
+		end,
+
+		setPower = function(power: number?)
+			powerText.Text = if power then string.format("Power %d", power) else ""
 		end,
 
 		showGain = function(text: string)

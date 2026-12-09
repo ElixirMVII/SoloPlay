@@ -5,6 +5,14 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P2-M5 Server-side Power
+- `PowerService` calculates Power from level, spent attribute points and equipment
+  (`PowerRules`, weights in `ProgressionConfig.Power`) and keeps it in the `Power` player
+  attribute. A new character has 100, the D Gate minimum.
+- Power shown on the HUD (left of the level) and in the character screen.
+- 4 new unit tests (151 in total).
+- `docs/tests/P2-M5.md`: test checklist (Thai).
+
 ### Added: P2-M4 Inventory and equipment basics
 - Bag screen (`InventoryController`, `Hud/InventoryPanel`): a "Bag" button above "Stats",
   or key B / D-pad right; shows equipped items, Attack / Defense totals and the item list

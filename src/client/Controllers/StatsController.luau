@@ -84,7 +84,12 @@ local function refresh()
 		)
 	end
 	view.setMenuVisible(true)
-	view.update({ Level = level, StatPoints = math.max(0, points - pending), Rows = rows })
+	view.update({
+		Level = level,
+		StatPoints = math.max(0, points - pending),
+		Power = wholeAttribute("Power"),
+		Rows = rows,
+	})
 end
 
 -- Several attributes change together; draw once after they have all arrived.
@@ -186,7 +191,7 @@ function StatsController:Start()
 		onSpend = onSpend,
 	})
 
-	local watched = { "Level", "StatPoints" }
+	local watched = { "Level", "StatPoints", "Power" }
 	for _, name in attributeConfig.Names do
 		table.insert(watched, name)
 	end

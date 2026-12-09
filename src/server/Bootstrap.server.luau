@@ -25,5 +25,6 @@ Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"EnemyService", -- enemies and their health
 	"ProgressionService", -- EXP and levels; uses PlayerDataService and EnemyService
 	"InventoryService", -- items and equipment; uses PlayerDataService
+	"PowerService", -- Power from level, attributes and equipment
 	"CombatService", -- uses EnemyService to apply damage
 })

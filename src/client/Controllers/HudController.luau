@@ -27,6 +27,8 @@
 	P2-M3:
 	  - The HP bar follows max HP changes (VIT); the Dodge cooldown shade uses the AGI cooldown.
 	    The character screen itself is StatsController.
+	P2-M5:
+	  - Power (the server's "Power" player attribute) next to the level.
 ]]
 
 local Players = game:GetService("Players")
@@ -499,6 +501,14 @@ function HudController:Start()
 	refreshProgress()
 	localPlayer:GetAttributeChangedSignal("Level"):Connect(queueProgressRefresh)
 	localPlayer:GetAttributeChangedSignal("Exp"):Connect(queueProgressRefresh)
+
+	-- Power (P2-M5) is calculated by the server; shown next to the level.
+	local function refreshPower()
+		local power = localPlayer:GetAttribute("Power")
+		bars.setPower(if type(power) == "number" then power else nil)
+	end
+	refreshPower()
+	localPlayer:GetAttributeChangedSignal("Power"):Connect(refreshPower)
 
 	-- HP comes from the Humanoid of the current character (a new one after each respawn).
 	localPlayer.CharacterAdded:Connect(watchHealth)

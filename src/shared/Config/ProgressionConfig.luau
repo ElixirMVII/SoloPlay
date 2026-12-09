@@ -41,4 +41,17 @@ ProgressionConfig.Attributes = table.freeze({
 	MaxSpendPerRequest = 10,
 })
 
+-- Power (GDD §6.4, §29, P2-M5): one number the server calculates. Gates need a minimum Power
+-- (D 100, C 250 to start). A new character must already have the D minimum: Base does that.
+--   Power = Base + PerLevel × (level − 1) + PerAttributePoint × spent points
+--           + PerAttack × weapon Attack + PerDefense × armor Defense
+-- Monster Cores and skills join the formula when they exist (Phase 4+).
+ProgressionConfig.Power = table.freeze({
+	Base = 100,
+	PerLevel = 20,
+	PerAttributePoint = 5,
+	PerAttack = 5,
+	PerDefense = 5,
+})
+
 return table.freeze(ProgressionConfig)
