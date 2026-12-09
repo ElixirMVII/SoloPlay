@@ -24,6 +24,7 @@ local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
 local InputController = require(script.Parent.InputController)
 local StatsPanel = require(script.Parent.Parent.Hud.StatsPanel)
+local Windows = require(script.Parent.Parent.Hud.Windows)
 
 local localPlayer = Players.LocalPlayer
 
@@ -100,6 +101,9 @@ local function setOpen(open: boolean, source: InputController.Source?)
 		return
 	end
 	view.setOpen(open)
+	if open then
+		Windows.opened("Stats")
+	end
 	if open and source == "Gamepad" then
 		-- A controller selects the first "+" so it can be pressed with A.
 		GuiService.SelectedObject = view.firstButton()
@@ -153,6 +157,9 @@ function StatsController:Init()
 			return
 		end
 		setOpen(not panel.isOpen(), source)
+	end)
+	Windows.register("Stats", function()
+		setOpen(false, nil)
 	end)
 end
 

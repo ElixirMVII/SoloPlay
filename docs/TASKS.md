@@ -29,9 +29,33 @@ Test Phase 2 only after Phase 1 passes.
 | P2-M1 | Player data: profile, session lock, saving | 🧪 | Test with [tests/P2-M1.md](tests/P2-M1.md); needs the Group and VOIDRA Dev published (SETUP §1.5) |
 | P2-M2 | EXP and levels 1–10 | 🧪 | Test with [tests/P2-M2.md](tests/P2-M2.md) after P2-M1 |
 | P2-M3 | Attributes and stat points | 🧪 | Test with [tests/P2-M3.md](tests/P2-M3.md) after P2-M2 |
-| P2-M4 | Inventory and equipment basics | ⏳ | |
+| P2-M4 | Inventory and equipment basics | 🧪 | Test with [tests/P2-M4.md](tests/P2-M4.md) after P2-M3 |
 | P2-M5 | Server-side Power | ⏳ | |
 | P2-M6 | Phase 2 review | ⏳ | |
+
+## P2-M4 checklist
+
+- [x] Decisions (GDD §10): Weapon main stat Attack (added before STR), Armor main stat Defense
+      (minimum 1 damage per hit); no item sources until loot in Phase 3a
+- [x] `Shared.Config.ItemConfig`: slots, rarities, 60-item bag, four starting items
+- [x] `Shared.Inventory.InventoryRules`: add, equip, unequip, repair, totals, damage taken,
+      sorting, stat text
+- [x] `ProfileSchema`: items need a short Id and Type, unique Ids, at most 200 saved;
+      equipment must point to an owned item; removed item types are kept
+- [x] `InventoryService`: `GrantItem` and `ClearItems` (server only), `InventoryRequest`
+      checks (rate limit, argument count, action, profile, ownership, slot), `PlayerStateSync`
+      to the owner, `Attack` / `Defense` player attributes
+- [x] Effects: `CombatService` adds Attack to sword hits; `EnemyService` takes Defense off
+      enemy hits
+- [x] Bag screen: `InventoryController` + `Hud/InventoryPanel`, "Bag" button, `ToggleInventory`
+      action (B, D-pad right); `Hud/Windows` keeps one screen open at a time
+- [x] Lune tests: InventoryRules, ProfileSchema items (147 tests in total pass)
+- [x] Test checklist in Thai ([tests/P2-M4.md](tests/P2-M4.md))
+- [ ] Developer: Tests 1–8 in tests/P2-M4.md (gamepad part of Test 6 optional)
+
+Known limits:
+- No way to get items in normal play yet (loot is Phase 3a); no selling or dropping items.
+- Bonus stats on Rare+ items and the Accessory slot come later (GDD §10, §27).
 
 ## P2-M3 checklist
 

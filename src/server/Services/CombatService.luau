@@ -31,6 +31,8 @@
 	  Mana, MaxMana, DodgeReadyAt, Skill1ReadyAt (ReadyAt = workspace:GetServerTimeNow() time).
 	Attributes (P2-M3, set by ProgressionService): STR raises sword damage, INT skill damage,
 	AGI shortens the dodge cooldown (Shared.Progression.AttributeRules).
+	Equipment (P2-M4, set by InventoryService): the weapon's Attack is added to each sword hit
+	before the STR bonus: (base + Attack) × (1 + STR bonus).
 	The player's context is the "ContextId" player attribute (GDD §14.5): attacks only find and
 	accept enemies in the same context.
 ]]
@@ -159,11 +161,9 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 	-- Accepted: remember this hit for the combo timing.
 	state.combo = newCombo
 	local step = newCombo.Step
-	local damage = AttributeRules.swordDamage(
-		config.Damage[step],
-		PlayerCombatState.getAttributePoints(player, "STR"),
-		attributeConfig
-	)
+	local base = config.Damage[step] + PlayerCombatState.getAttributePoints(player, "Attack")
+	local damage =
+		AttributeRules.swordDamage(base, PlayerCombatState.getAttributePoints(player, "STR"), attributeConfig)
 
 	local boxCFrame = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -config.HitboxForwardOffset)
 	local hits = {}

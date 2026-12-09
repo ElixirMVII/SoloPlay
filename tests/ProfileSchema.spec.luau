@@ -37,6 +37,7 @@ test("a saved profile keeps its values", function()
 	saved.StatPoints = 2
 	saved.Attributes.AGI = 3
 	saved.Flags.TutorialDone = true
+	table.insert(saved.Items, { Id = "item-1", Type = "TrainingSword" })
 	saved.Equipped.Weapon = "item-1"
 	saved.Stats.Joins = 9
 	local profile, problems = ProfileSchema.normalize(saved, NOW)
@@ -47,6 +48,8 @@ test("a saved profile keeps its values", function()
 	equal(profile.StatPoints, 2, "StatPoints")
 	equal(profile.Attributes.AGI, 3, "AGI")
 	equal(profile.Flags.TutorialDone, true, "flag")
+	equal(#profile.Items, 1, "items")
+	equal(profile.Items[1].Type, "TrainingSword", "item type")
 	equal(profile.Equipped.Weapon, "item-1", "equipped")
 	equal(profile.Stats.Joins, 9, "Joins")
 	equal(profile.Stats.FirstJoinAt, NOW - 100, "FirstJoinAt")
@@ -109,6 +112,49 @@ test("normalize does not share tables with the saved value", function()
 	assert(profile)
 	profile.Attributes.STR = 5
 	equal(saved.Attributes.STR, 0)
+end)
+
+test("bad and duplicate items are dropped and reported; unknown types are kept", function()
+	local saved = ProfileSchema.new(NOW)
+	local items: { any } = {
+		{ Id = "a", Type = "HunterBlade" },
+		{ Id = "a", Type = "ClothVest" }, -- same Id again
+		{ Id = "", Type = "ClothVest" },
+		{ Id = "b" },
+		{ Id = string.rep("x", 65), Type = "ClothVest" },
+		"not a table",
+		{ Id = "c", Type = "RemovedItem" },
+	}
+	saved.Items = items
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(#profile.Items, 2, "kept")
+	equal(profile.Items[1].Id, "a", "first")
+	equal(profile.Items[1].Type, "HunterBlade", "first type")
+	equal(profile.Items[2].Type, "RemovedItem", "unknown type kept")
+	equal(#problems, 5, "problems")
+end)
+
+test("equipped entries must point to an owned item", function()
+	local saved = ProfileSchema.new(NOW)
+	table.insert(saved.Items, { Id = "a", Type = "HunterBlade" })
+	saved.Equipped = { Weapon = "a", Armor = "gone" }
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(profile.Equipped.Weapon, "a", "owned")
+	equal(profile.Equipped.Armor, nil, "not owned")
+	equal(problems[1], "bad equipped item", "problem")
+end)
+
+test("a save keeps at most MAX_ITEMS items", function()
+	local saved = ProfileSchema.new(NOW)
+	for index = 1, ProfileSchema.MAX_ITEMS + 5 do
+		table.insert(saved.Items, { Id = "item" .. index, Type = "ClothVest" })
+	end
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(#profile.Items, ProfileSchema.MAX_ITEMS, "count")
+	equal(problems[1], "too many items", "problem")
 end)
 
 Harness.finish("ProfileSchema")

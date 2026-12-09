@@ -34,4 +34,5 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"CombatController",
 	"HudController",
 	"StatsController", -- character screen; uses InputController
+	"InventoryController", -- bag screen; uses InputController
 })

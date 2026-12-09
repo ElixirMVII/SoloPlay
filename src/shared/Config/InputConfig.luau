@@ -20,6 +20,8 @@ InputConfig.Actions = table.freeze({
 	"CycleTarget",
 	-- Opens and closes the character screen (P2-M3).
 	"ToggleStats",
+	-- Opens and closes the bag (P2-M4).
+	"ToggleInventory",
 })
 
 -- Keyboard and mouse. Keys Roblox already uses are avoided:
@@ -33,6 +35,7 @@ local keyboardMouse: { [string]: { EnumItem } } = {
 	LockTarget = { Enum.UserInputType.MouseButton3, Enum.KeyCode.Z },
 	CycleTarget = { Enum.KeyCode.X },
 	ToggleStats = { Enum.KeyCode.C },
+	ToggleInventory = { Enum.KeyCode.B },
 }
 InputConfig.KeyboardMouse = table.freeze(keyboardMouse)
 
@@ -47,6 +50,7 @@ local gamepad: { [string]: { EnumItem } } = {
 	CycleTarget = { Enum.KeyCode.ButtonL1 },
 	-- D-pad down (D-pad up may open Roblox's emote menu). Check in the Studio gamepad test.
 	ToggleStats = { Enum.KeyCode.DPadDown },
+	ToggleInventory = { Enum.KeyCode.DPadRight },
 }
 InputConfig.Gamepad = table.freeze(gamepad)
 
@@ -74,6 +78,7 @@ local touchButtons: { [string]: TouchButton } = {
 -- so they get no button in the right-thumb group.
 local screenButtonActions: { [string]: boolean } = {
 	ToggleStats = true,
+	ToggleInventory = true,
 }
 
 InputConfig.Touch = table.freeze({

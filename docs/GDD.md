@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.5.2
+**Document version:** 0.5.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -608,6 +608,26 @@ server-only config and are never replicated to clients.
 
 Avoid pay-to-win monetization.
 
+P2-M4 implementation (values in `ItemConfig`, tuned after playtests):
+
+- Main stat by slot: **Weapon → Attack** (added to each sword hit before
+  the STR bonus: `(base + Attack) × (1 + STR bonus)`), **Armor →
+  Defense** (taken off each enemy hit; a hit always does at least 1).
+  Weapons do not raise skill damage; INT does.
+- Starting items: Training Sword (Common, Attack 2), Hunter Blade
+  (Uncommon, Attack 4), Cloth Vest (Common, Defense 2), Leather Coat
+  (Uncommon, Defense 4). Bonus stats on Rare+ items come with loot.
+- Each owned item has a server-made GUID and a type key; the bag holds
+  60 items. The saved profile drops broken entries, keeps item types
+  that were removed from the config (they cannot be equipped), and only
+  keeps equipment that points to an owned item.
+- Players equip and unequip through the `InventoryRequest` remote (rate
+  limit, argument count, action whitelist, profile loaded, ownership,
+  slot). The owner receives the item list through `PlayerStateSync`.
+- No item sources in Phase 2: items are granted by the server only
+  (`InventoryService:GrantItem`, used by the test checklist). Loot and
+  rewards (Phase 3a) will call it.
+
 ------------------------------------------------------------------------
 
 ## 11. Quest System
@@ -752,6 +772,7 @@ ReplicatedStorage
 │  ├─ Combat/TargetSelection             [P1] soft lock rules: best target, next target, release
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
+│  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -760,9 +781,9 @@ ReplicatedStorage
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
    ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
-   ├─ PlayerStateSync   RemoteEvent S→C  [P2] profile, Power, rank, inventory updates
+   ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); later Power, rank
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
-   ├─ InventoryRequest  RemoteEvent C→S  [P2] equip / unequip; [P4] socket / unsocket Core
+   ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4] socket / unsocket Core
    ├─ DungeonRequest    RemoteEvent C→S  [P3a] enter (gate, bot count) / leave
    ├─ PartyRequest      RemoteEvent C→S  [P3b] create / invite / accept / leave / kick
    └─ CraftingRequest   RemoteEvent C→S  [P5] craft Core / sell materials
@@ -817,16 +838,20 @@ StarterPlayer
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
 │  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power
-│  │  └─ StatsController                 [P2] character screen: attributes, spend stat points
+│  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
+│  │  └─ InventoryController             [P2] bag screen: items, equip / unequip
 │  └─ Hud/
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
-│     └─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
+│     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
+│     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController)
+│     └─ Windows                         [P2] one full screen open at a time
 └─ StarterCharacterScripts/
    └─ Health (empty Script)              [P1] disables Roblox's default HP regeneration
 
 PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 ├─ HUD (ScreenGui)                       [P1] HudController
 ├─ Stats (ScreenGui)                     [P2] StatsController
+├─ Bag (ScreenGui)                       [P2] InventoryController
 └─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (geometry lives in the place file, not in Rojo)
@@ -1424,6 +1449,12 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.5.3
+- P2-M4: equipment basics (§10): Weapon → Attack, Armor → Defense, four
+  starting items, 60-item bag, `InventoryRequest` / `PlayerStateSync`
+  in use, no item sources until loot (Phase 3a). `InventoryRules`,
+  `InventoryController`, `InventoryPanel` and `Windows` added (§14.2).
 
 ### v0.5.2
 - P2-M3: attribute effects and values (§6.2). AGI decided: dodge

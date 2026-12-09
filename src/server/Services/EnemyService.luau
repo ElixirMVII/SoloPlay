@@ -31,6 +31,7 @@ local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local InventoryRules = require(ReplicatedStorage.Shared.Inventory.InventoryRules)
 local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyBrain = require(ServerScriptService.ServerModules.EnemyBrain)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
@@ -346,7 +347,9 @@ local function performAttack(enemy: Enemy)
 					-- Dodged through the hit: no damage. Tell the player it worked.
 					combatFeedback:FireClient(player, "Evaded", { EnemyId = enemy.record.Id })
 				else
-					humanoid:TakeDamage(config.Damage)
+					-- Armor's Defense (P2-M4, set by InventoryService) takes some damage off.
+					local defense = PlayerCombatState.getAttributePoints(player, "Defense")
+					humanoid:TakeDamage(InventoryRules.damageTaken(config.Damage, defense))
 				end
 			end
 		end

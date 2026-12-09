@@ -12,6 +12,9 @@
 	  - attributes (P2-M3): STR, VIT, AGI, INT player attributes, set only by
 	    ProgressionService from the saved profile. CombatService reads them for damage and
 	    cooldowns.
+	  - equipment totals (P2-M4): Attack and Defense player attributes, set only by
+	    InventoryService. CombatService adds Attack to sword hits; EnemyService takes Defense
+	    off enemy hits.
 	  - context (GDD §14.5, M7): the player's "ContextId" attribute, set only by the server.
 	    Players act only on enemies in the same context. Phase 1 puts everyone in "TestArena";
 	    the M7 test moves a player to "OtherContext" with the server Command Bar.
@@ -56,8 +59,9 @@ function PlayerCombatState.setMana(player: Player, mana: number)
 	end
 end
 
--- Points in an attribute ("STR", "VIT", "AGI", "INT"); 0 before the profile has loaded or if
--- the value is not a whole number of at least 0.
+-- A whole-number stat the server keeps as a player attribute: "STR", "VIT", "AGI", "INT",
+-- "Attack", "Defense". 0 before the profile has loaded or if the value is not a whole number
+-- of at least 0.
 function PlayerCombatState.getAttributePoints(player: Player, name: string): number
 	local value = player:GetAttribute(name)
 	if type(value) == "number" and value >= 0 and value % 1 == 0 then

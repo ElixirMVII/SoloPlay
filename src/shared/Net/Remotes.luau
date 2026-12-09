@@ -29,6 +29,10 @@ Remotes.Directions = table.freeze({
 	CombatFeedback = "ServerToClient",
 	-- (attributeName: string, amount: number)  spend stat points, GDD §6.2 (P2-M3)
 	AttributeRequest = "ClientToServer",
+	-- ("Equip", itemId) / ("Unequip", slot) / ("Sync")  equipment, GDD §10 (P2-M4)
+	InventoryRequest = "ClientToServer",
+	-- (kind: string, payload: table)  the player's own data, for example ("Inventory", {...})
+	PlayerStateSync = "ServerToClient",
 })
 
 -- Server only. Creates ReplicatedStorage.Remotes and one RemoteEvent per entry above.

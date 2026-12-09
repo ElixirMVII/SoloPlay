@@ -23,6 +23,16 @@ ProfileSchema.CURRENT_VERSION = 1
 
 ProfileSchema.ATTRIBUTE_NAMES = table.freeze({ "STR", "AGI", "VIT", "INT" })
 
+-- Most items a saved profile keeps: a safety limit on the size of the save. The gameplay
+-- limit (ItemConfig.MaxItems) is lower.
+ProfileSchema.MAX_ITEMS = 200
+-- Longest item Id or item type kept (a GUID is 36 characters).
+local MAX_ITEM_TEXT = 64
+
+-- An owned item (P2-M4). Id is a server-made GUID; Type is a key of ItemConfig.Items.
+-- Types that are no longer in the config are kept, so changing the config never deletes items.
+export type Item = { Id: string, Type: string }
+
 export type Profile = {
 	Version: number,
 	Level: number,
@@ -30,7 +40,7 @@ export type Profile = {
 	StatPoints: number,
 	Attributes: { [string]: number },
 	-- Phase 2 inventory (P2-M4) and one-time flags (tutorial done, first Core, ...).
-	Items: { any },
+	Items: { Item },
 	Equipped: { [string]: string },
 	Flags: { [string]: boolean },
 	Stats: {
@@ -122,7 +132,7 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		Exp = whole("Exp", 0, fresh.Exp),
 		StatPoints = whole("StatPoints", 0, fresh.StatPoints),
 		Attributes = fresh.Attributes,
-		Items = if type(data.Items) == "table" then data.Items else fresh.Items,
+		Items = fresh.Items,
 		Equipped = fresh.Equipped,
 		Flags = fresh.Flags,
 		Stats = fresh.Stats,
@@ -137,12 +147,40 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		table.insert(problems, "bad Attributes")
 	end
 
-	if type(data.Equipped) == "table" then
-		for slot, itemId in data.Equipped do
-			if type(slot) == "string" and type(itemId) == "string" then
-				profile.Equipped[slot] = itemId
+	-- Items: each needs a short text Id and Type; Ids must be unique.
+	local owned: { [string]: boolean } = {}
+	local function isItemText(value: unknown): boolean
+		return type(value) == "string" and #value > 0 and #value <= MAX_ITEM_TEXT
+	end
+	local items = data.Items
+	if type(items) == "table" then
+		for _, entry in items do
+			if #profile.Items >= ProfileSchema.MAX_ITEMS then
+				table.insert(problems, "too many items")
+				break
+			end
+			if type(entry) == "table" and isItemText(entry.Id) and isItemText(entry.Type) and not owned[entry.Id] then
+				owned[entry.Id] = true
+				table.insert(profile.Items, { Id = entry.Id, Type = entry.Type })
+			else
+				table.insert(problems, "bad item")
 			end
 		end
+	elseif items ~= nil then
+		table.insert(problems, "bad Items")
+	end
+
+	-- Equipped: slot → Id of an item the player still owns.
+	if type(data.Equipped) == "table" then
+		for slot, itemId in data.Equipped do
+			if type(slot) == "string" and type(itemId) == "string" and owned[itemId] then
+				profile.Equipped[slot] = itemId
+			else
+				table.insert(problems, "bad equipped item")
+			end
+		end
+	elseif data.Equipped ~= nil then
+		table.insert(problems, "bad Equipped")
 	end
 
 	if type(data.Flags) == "table" then

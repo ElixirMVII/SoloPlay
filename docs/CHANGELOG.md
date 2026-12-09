@@ -5,6 +5,20 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P2-M4 Inventory and equipment basics
+- Bag screen (`InventoryController`, `Hud/InventoryPanel`): a "Bag" button above "Stats",
+  or key B / D-pad right; shows equipped items, Attack / Defense totals and the item list
+  with Equip and Remove.
+- `InventoryService`: items in the player profile, equip / unequip through the
+  `InventoryRequest` remote (checked on the server), the owner's list sent through
+  `PlayerStateSync`; server-only `GrantItem` and `ClearItems` for testing.
+- Weapon Attack is added to sword hits; armor Defense is taken off enemy hits (at least 1).
+- `ItemConfig` with four starting items; pure, Lune-tested `InventoryRules`.
+- `ProfileSchema` checks saved items and equipment.
+- `Hud/Windows`: the character screen and the bag close each other.
+- 15 new unit tests (147 in total).
+- `docs/tests/P2-M4.md`: test checklist (Thai).
+
 ### Added: P2-M3 Attributes and stat points
 - Character screen (`StatsController`, `Hud/StatsPanel`): a "Stats" button on the right
   edge (with the number of unspent points) or key C / D-pad down opens it; `+` spends one
