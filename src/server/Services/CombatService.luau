@@ -71,6 +71,7 @@ local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombat
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
 local TargetValidator = require(ServerScriptService.ServerModules.TargetValidator)
 local EnemyService = require(script.Parent.EnemyService)
+local MovementService = require(script.Parent.MovementService)
 local WorldService = require(script.Parent.WorldService)
 
 local MAX_ACTION_NAME_LENGTH = 32
@@ -427,6 +428,8 @@ local function dodge(player: Player, targetId: string?)
 	state.combo = ComboRules.newState()
 	-- P4-M4: a new dodge the Echo Core can pay for once.
 	state.dodges += 1
+	-- P5-M6: the dash is a fast move the server allowed.
+	MovementService:AllowDodge(player)
 end
 
 local function spinSlash(player: Player, root: BasePart, targetId: string?)

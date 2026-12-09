@@ -27,8 +27,10 @@
 4. เดินตัวละครทั้งสามไปยืนใกล้ Gate สีม่วง (X 55, Z 5) หรือใช้ Command Bar โหมด **Server**:
 
    ```lua
-   for i, p in game.Players:GetPlayers() do p.Character:PivotTo(CFrame.new(45, 5, 5 + i * 4)) end
+   for i, p in game.Players:GetPlayers() do game.ServerStorage.DevCommands:Invoke("MovementService", "Teleport", p, CFrame.new(45, 5, 5 + i * 4)) end
    ```
+
+   (ตั้งแต่ P5-M6 ย้ายผู้เล่นผ่าน DevCommands ถ้าใช้ `PivotTo` ตรง ๆ ระบบตรวจการเคลื่อนที่จะดึงตัวกลับ)
 
 **คำสั่งช่วยดู** (Command Bar โหมด **Server**):
 

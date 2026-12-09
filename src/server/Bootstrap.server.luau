@@ -23,6 +23,7 @@ Remotes.createAll()
 Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"PlayerDataService", -- loads and saves player profiles (Phase 2)
 	"WorldService", -- overworld areas, safe zone and Hub spawn (Phase 4)
+	"MovementService", -- movement sanity checks and server teleports (Phase 5)
 	"EnemyService", -- enemies and their health; uses WorldService (no fighting in safe zones)
 	"ProgressionService", -- EXP and levels; uses PlayerDataService and EnemyService
 	"RankService", -- Hunter rank (Phase 4); uses PlayerDataService

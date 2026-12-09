@@ -34,8 +34,10 @@ print("runs", #workspace.Runtime.DungeonSessions:GetChildren(), "enemies", #work
 
 ```lua
 local p1, p2 = game.Players:GetPlayers()[1], game.Players:GetPlayers()[2]
-p2.Character:PivotTo(p1.Character:GetPivot() * CFrame.new(6, 0, 0))
+game.ServerStorage.DevCommands:Invoke("MovementService", "Teleport", p2, p1.Character:GetPivot() * CFrame.new(6, 0, 0))
 ```
+
+   (ตั้งแต่ P5-M6 ใช้ `MovementService.Teleport` ผ่าน DevCommands ถ้าใช้ `PivotTo` ตรง ๆ ระบบตรวจการเคลื่อนที่จะดึงตัวกลับ)
 
    - [ ] Grunt ในห้อง **ไม่สนใจ** Player2 (ไม่วิ่งเข้าหา ไม่ตี)
    - [ ] Player2 ตี / Spin Slash ใส่ Grunt → **ไม่มีดาเมจ** และล็อกเป้า Grunt ไม่ได้

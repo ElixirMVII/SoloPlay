@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.4
+**Document version:** 0.10.5
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -99,7 +99,8 @@ original worldbuilding, enemies, quests, and visual identity.
   tests wait (§17.8). P5-M1 (Gold and selling at the Market, profile
   version 4), P5-M2 (Core crafting at the Forge), P5-M3 (Core quality
   and re-rolls, profile version 5), P5-M4 (random room order and enemy
-  groups in D runs) and P5-M5 (the Frenzy special dungeon) are written.
+  groups in D runs), P5-M5 (the Frenzy special dungeon) and P5-M6
+  (movement sanity checks, `MovementService`) are written.
 
 ------------------------------------------------------------------------
 
@@ -1141,7 +1142,8 @@ ReplicatedStorage
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
 ├─ ServerConfig/
-│  └─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
+│  ├─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
+│  └─ MovementConfig                     [P5-M6] movement check slack, allowance, grace times (server-only)
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave)
 │  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs
@@ -1156,6 +1158,7 @@ ServerScriptService
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
 │  ├─ RankService                        [P4-M2] Hunter rank in the profile, HunterRank attribute, promotion one step at a time; [P4-M5] trial results
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
+│  ├─ MovementService                    [P5-M6] movement sanity checks (pull back, log), server teleports (Teleport), dodge allowance
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
 │  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, call a service method); listed last
 │  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic); [P5-M3] rolled quality, re-roll of the socketed Core
@@ -1169,6 +1172,7 @@ ServerScriptService
    ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks; [P5-M5] material bonus (pure)
+   ├─ MovementRules                      [P5-M6] movement allowance: step, grace, grant, config check (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines (pure)
@@ -1297,6 +1301,8 @@ SoloPlay/                    (Git repository; game name: VOIDRA)
   including one-time grants (tutorial Core) and quest reward claims.
 - `WorldService`: overworld areas, safe zones, spawn rules (P4-M1);
   later world interactions.
+- `MovementService`: movement sanity checks; every server teleport of a
+  player goes through `MovementService:Teleport` (P5-M6).
 - `QuestService`: quest progress and completion validation.
 - `PartyService`: party ownership, membership, capacity.
 - `ReviveService`: downed state, revive interaction (mana cost),
@@ -1792,6 +1798,7 @@ placeholder to tune in playtests.
 | Special dungeons, details (P5-M5) | Each D **Gate** rolls its rule every **5 minutes** (10% Frenzy) instead of each run; the Gate shows it on an orange sign and on the Gate card; a run keeps the rule it opened with. Frenzy enemies (the boss too) walk 20% faster but **never above 15** (players walk at 16); attack timings stay the same. +50% applies to the run's rolled materials (rounded half up), not to items or the bag-full swap | A timer stops "leave and enter again" fishing for Frenzy; players see the rule before they choose; walking away must stay possible |
 | Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
 | Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
+| Movement checks, details (P5-M6) | Every 0.25 s each character spends its horizontal distance from an allowance that grows at the **server's** WalkSpeed × 1.25 + 4 studs/s, kept up to 1.5 s' worth (lag spikes); an accepted dodge adds 18 studs; server teleports go through `MovementService:Teleport` (1 s grace); height is never checked. Too far = pulled back to the last good spot and logged (one line per player per 2 s); no kick or ban. The numbers live in server-only `ServerConfig/MovementConfig` | Catches speed and teleport cheats without flagging dodge, lag, falls or server teleports; flying and noclip are later work |
 | Load tests | A Studio-only server stats readout and a 12-player test checklist (Studio Local Server with players) | Server size question (§20.2) |
 
 | # | Milestone | Done when |
@@ -1928,7 +1935,7 @@ Principles:
 | Risk | Mitigation |
 |---|---|
 | Latency makes combat feel delayed; dodges feel unfair | Local animation/VFX first; telegraphs ≥ ~0.4–0.6 s; capped ping allowance for i-frames; test with simulated lag |
-| Client-owned character movement (teleport/speed exploits) | Range checks with tolerance; movement sanity checks before public release; session access from membership, never from position or `Touched` |
+| Client-owned character movement (teleport/speed exploits) | Range checks with tolerance; movement sanity checks (P5-M6: `MovementService` pulls back and logs impossible horizontal moves); session access from membership, never from position or `Touched` |
 | Enemies controlled by a client | `SetNetworkOwner(nil)` on enemy parts |
 | Remote abuse (spam, NaN, fake references, huge payloads) | `Validate` + `RateLimiter` on every remote; action whitelist; ID lookup in server registry |
 | `StreamingEnabled` removes instances from clients | Nil-safe client code from Phase 1; atomic enemy models; `RequestStreamAroundAsync` before moving players |
@@ -1963,6 +1970,17 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.10.5
+- P5-M6: movement sanity checks (§17.8, §21): `MovementService` (after
+  `WorldService` in the start order), server-only
+  `ServerConfig/MovementConfig`, pure `ServerModules/MovementRules`. An
+  allowance from the server's WalkSpeed (with slack, kept 1.5 s for lag)
+  is spent by horizontal moves; impossible moves are pulled back and
+  logged, nobody is kicked. Dodges add allowance (`CombatService`); every
+  server teleport uses `MovementService:Teleport` (`DungeonService`); test
+  checklists use it through DevCommands instead of Command Bar `PivotTo`
+  (decision details added to the §17.8 table). §1.3, §14.2, §14.4.
 
 ### v0.10.4
 - P5-M5: special dungeon (§9, §17.8): `DungeonConfig.SpecialRules`

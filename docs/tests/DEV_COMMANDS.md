@@ -57,6 +57,8 @@
 | ดูข้อมูลทั้งหมด (profile) | `"PlayerDataService", "GetProfile", p` |
 | ดันเจียน D Rank ได้ผังแบบเดิมทุกรอบ (P5-M4; `false` = กลับไปสุ่ม) | `"DungeonService", "SetFixedLayouts", true` |
 | Gate D Rank เป็น Frenzy ค้างไว้ (P5-M5; `nil` แทน `"Frenzy"` = กลับไปสุ่ม) | `"DungeonService", "SetGateRule", "GrayboxD", "Frenzy"` |
+| วาร์ปผู้เล่น (P5-M6; ห้ามใช้ `PivotTo` ตรง ๆ ระบบจะดึงตัวกลับ) | `"MovementService", "Teleport", p, CFrame.new(0, 5, 0)` |
+| ดูว่าโดนดึงตัวกลับกี่ครั้ง (P5-M6; ไม่ใส่ `p` = ทุกคนรวมกัน) | `"MovementService", "GetPullBacks", p` |
 
 ตัวอย่างเต็ม:
 

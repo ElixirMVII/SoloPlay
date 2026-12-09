@@ -135,6 +135,7 @@ local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombat
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local EnemyService = require(script.Parent.EnemyService)
+local MovementService = require(script.Parent.MovementService)
 local PartyService = require(script.Parent.PartyService)
 local PowerService = require(script.Parent.PowerService)
 
@@ -351,7 +352,8 @@ local function endRun(session: Session, outcome: DungeonRules.Outcome)
 			local character = livingParts(player)
 			if character then
 				-- Living players go back to the Gate. A dead player respawns at the spawn.
-				character:PivotTo(session.Gate.Built.ReturnCFrame)
+				-- P5-M6: through MovementService, so the move is not flagged.
+				MovementService:Teleport(player, session.Gate.Built.ReturnCFrame)
 			end
 		end
 	end
@@ -404,7 +406,7 @@ local function leaveRun(session: Session, player: Player, outcome: DungeonRules.
 		PlayerCombatState.setContext(player, CombatConfig.DefaultContextId)
 		local character = livingParts(player)
 		if character then
-			character:PivotTo(session.Gate.Built.ReturnCFrame)
+			MovementService:Teleport(player, session.Gate.Built.ReturnCFrame)
 		end
 		local view = runView(session, shown)
 		view.Active = false
@@ -469,7 +471,7 @@ local function moveIn(session: Session, player: Player)
 	PlayerCombatState.setContext(player, session.Id)
 	humanoid.Health = humanoid.MaxHealth
 	PlayerCombatState.setMana(player, PlayerCombatState.getMaxMana(player))
-	character:PivotTo(entry)
+	MovementService:Teleport(player, entry)
 	watchCharacter(session, player, humanoid)
 
 	-- The first player in makes the run Active; the others join it while it is Active.
@@ -556,7 +558,7 @@ local function bringIntoRoom(session: Session, area: DungeonBuilder.Area, index:
 		if character and root and player:GetAttribute("ContextId") == session.Id then
 			local offset = root.Position - room.Centre
 			if not DungeonRules.isInsideRoom(size, offset.X, offset.Z, 0) then
-				character:PivotTo(target)
+				MovementService:Teleport(player, target)
 				print(`[VOIDRA][Dungeon] {player.Name} brought into the boss arena of {session.Id}`)
 			end
 		end

@@ -147,7 +147,8 @@ Workspace
 ServerScriptService
 ├─ Bootstrap
 ├─ ServerConfig
-│  └─ LootConfig
+│  ├─ LootConfig
+│  └─ MovementConfig  (ค่าระบบตรวจการเคลื่อนที่ — P5-M6)
 └─ Services
    ├─ BotService
    ├─ CombatService
@@ -156,6 +157,7 @@ ServerScriptService
    ├─ DungeonService
    ├─ EnemyService
    ├─ InventoryService
+   ├─ MovementService  (ตรวจความเร็วการเคลื่อนที่ และย้ายผู้เล่นโดย server — P5-M6)
    ├─ PartyService
    ├─ PlayerDataService
    ├─ PowerService
@@ -216,40 +218,42 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/16 PlayerDataService
-[VOIDRA][Server] Init 2/16 WorldService
-[VOIDRA][Server] Init 3/16 EnemyService
-[VOIDRA][Server] Init 4/16 ProgressionService
-[VOIDRA][Server] Init 5/16 RankService
-[VOIDRA][Server] Init 6/16 InventoryService
-[VOIDRA][Server] Init 7/16 PowerService
-[VOIDRA][Server] Init 8/16 CombatService
-[VOIDRA][Server] Init 9/16 PartyService
-[VOIDRA][Server] Init 10/16 DungeonService
-[VOIDRA][Server] Init 11/16 BotService
-[VOIDRA][Server] Init 12/16 ReviveService
-[VOIDRA][Server] Init 13/16 RewardService
-[VOIDRA][Server] Init 14/16 QuestService
-[VOIDRA][Server] Init 15/16 CraftingService
-[VOIDRA][Server] Init 16/16 DevService
-[VOIDRA][Server] Start 1/16 PlayerDataService
-[VOIDRA][Server] Start 2/16 WorldService
-[VOIDRA][Server] Start 3/16 EnemyService
-[VOIDRA][Server] Start 4/16 ProgressionService
-[VOIDRA][Server] Start 5/16 RankService
-[VOIDRA][Server] Start 6/16 InventoryService
-[VOIDRA][Server] Start 7/16 PowerService
-[VOIDRA][Server] Start 8/16 CombatService
-[VOIDRA][Server] Start 9/16 PartyService
-[VOIDRA][Server] Start 10/16 DungeonService
-[VOIDRA][Server] Start 11/16 BotService
-[VOIDRA][Server] Start 12/16 ReviveService
-[VOIDRA][Server] Start 13/16 RewardService
-[VOIDRA][Server] Start 14/16 QuestService
-[VOIDRA][Server] Start 15/16 CraftingService
-[VOIDRA][Server] Start 16/16 DevService
+[VOIDRA][Server] Init 1/17 PlayerDataService
+[VOIDRA][Server] Init 2/17 WorldService
+[VOIDRA][Server] Init 3/17 MovementService
+[VOIDRA][Server] Init 4/17 EnemyService
+[VOIDRA][Server] Init 5/17 ProgressionService
+[VOIDRA][Server] Init 6/17 RankService
+[VOIDRA][Server] Init 7/17 InventoryService
+[VOIDRA][Server] Init 8/17 PowerService
+[VOIDRA][Server] Init 9/17 CombatService
+[VOIDRA][Server] Init 10/17 PartyService
+[VOIDRA][Server] Init 11/17 DungeonService
+[VOIDRA][Server] Init 12/17 BotService
+[VOIDRA][Server] Init 13/17 ReviveService
+[VOIDRA][Server] Init 14/17 RewardService
+[VOIDRA][Server] Init 15/17 QuestService
+[VOIDRA][Server] Init 16/17 CraftingService
+[VOIDRA][Server] Init 17/17 DevService
+[VOIDRA][Server] Start 1/17 PlayerDataService
+[VOIDRA][Server] Start 2/17 WorldService
+[VOIDRA][Server] Start 3/17 MovementService
+[VOIDRA][Server] Start 4/17 EnemyService
+[VOIDRA][Server] Start 5/17 ProgressionService
+[VOIDRA][Server] Start 6/17 RankService
+[VOIDRA][Server] Start 7/17 InventoryService
+[VOIDRA][Server] Start 8/17 PowerService
+[VOIDRA][Server] Start 9/17 CombatService
+[VOIDRA][Server] Start 10/17 PartyService
+[VOIDRA][Server] Start 11/17 DungeonService
+[VOIDRA][Server] Start 12/17 BotService
+[VOIDRA][Server] Start 13/17 ReviveService
+[VOIDRA][Server] Start 14/17 RewardService
+[VOIDRA][Server] Start 15/17 QuestService
+[VOIDRA][Server] Start 16/17 CraftingService
+[VOIDRA][Server] Start 17/17 DevService
 [VOIDRA][Dev] Studio test commands ready: game.ServerStorage.DevCommands:Invoke("help")
-[VOIDRA][Server] Ready: 16 module(s) in 0.000 s
+[VOIDRA][Server] Ready: 17 module(s) in 0.000 s
 [VOIDRA][Client] Init 1/15 InputController
 [VOIDRA][Client] Init 2/15 TouchControlsController
 [VOIDRA][Client] Init 3/15 CameraController

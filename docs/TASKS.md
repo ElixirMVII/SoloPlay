@@ -107,10 +107,31 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M3 | Random Core values | 🧪 | Profile version 5. Test with [tests/P5-M3.md](tests/P5-M3.md) after P5-M2 |
 | P5-M4 | Random room order and enemy groups | 🧪 | Test with [tests/P5-M4.md](tests/P5-M4.md) after P4-M6 |
 | P5-M5 | Special dungeon (Frenzy) | 🧪 | Test with [tests/P5-M5.md](tests/P5-M5.md) after P5-M4 |
-| P5-M6 | Movement sanity checks | ⏳ | |
+| P5-M6 | Movement sanity checks | 🧪 | Test with [tests/P5-M6.md](tests/P5-M6.md) (any time) |
 | P5-M7 | Load test tools | ⏳ | |
 | P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
 | P5-M9 | Phase 5 review | ⏳ | |
+
+## P5-M6 checklist
+
+- [x] Server-only `ServerConfig/MovementConfig` and pure `ServerModules/MovementRules`
+      (allowance from the server's WalkSpeed with slack, kept 1.5 s for lag; grace after a
+      teleport, new character or pull back; dodge grant; config check), with tests
+- [x] `MovementService` (after `WorldService`): checks every character 4 times a second,
+      pulls back impossible horizontal moves and logs them (rate-limited); no kick or ban
+- [x] `MovementService:Teleport` for every server teleport (`DungeonService`: into a run,
+      back to the Gate, into the boss arena); `AllowDodge` from `CombatService`;
+      `GetPullBacks` for counts
+- [x] Test checklists that moved players with Command Bar `PivotTo` use DevCommands
+      `MovementService.Teleport` now; older "Ready: 16" lines have a note
+- [x] SETUP (Output list, Explorer tree), GDD v0.10.5 (decision details in §17.8, §21),
+      test checklist in Thai ([tests/P5-M6.md](tests/P5-M6.md))
+- [ ] Developer: Studio test with tests/P5-M6.md
+
+Known limits:
+- Only horizontal distance: flying and walking through walls are not caught yet.
+- A short jump within the 1.5 s allowance (about 36 studs at walk speed 16) is not caught.
+- Logs only; there is no kick, ban or saved record.
 
 ## P5-M5 checklist
 

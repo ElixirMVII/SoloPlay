@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M6 movement sanity checks
+- New `MovementService` (server): 4 times a second it checks how far each character moved
+  (left/right and forward/back) against what the server's walk speed allows, with slack and
+  a short allowance for lag. Impossible moves (speed or teleport cheats) are pulled back to
+  the last good spot and logged as `[VOIDRA][Movement] Pulled back ...`. Nobody is kicked.
+- Dodges, falls, jumps, respawns and server teleports (into and out of dungeons, into the boss
+  arena) are never flagged: server teleports now go through `MovementService:Teleport`.
+- Test checklists move players with `DevCommands:Invoke("MovementService", "Teleport", ...)`
+  instead of `PivotTo` in the Command Bar (which would now be pulled back).
+- Server modules: 17. 11 new unit tests (366 in total). Test with `docs/tests/P5-M6.md` (Thai).
+
 ### Added: P5-M5 special dungeon (Frenzy)
 - Every 5 minutes, each D Rank Gate has a 10% chance to become a **Frenzy** Gate until the
   next roll. It shows an orange `FRENZY` sign, and its Gate card says what the rule does.
