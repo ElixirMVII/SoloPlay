@@ -484,6 +484,14 @@ test("bot settings are sensible", function()
 	-- A bot's spot must be closer than the distance at which it is moved.
 	local slot = math.sqrt(follow.SlotBack ^ 2 + follow.SlotSide ^ 2)
 	equal(slot + follow.StartDistance < follow.TeleportDistance, true, "spot well inside teleport range")
+	-- P3c-M3: bots revive by the players' rules.
+	local revive = BotConfig.Revive
+	local rules = DungeonConfig.Revive
+	local cost = math.ceil(revive.MaxMana * rules.ManaCostFraction)
+	equal(revive.MaxMana >= cost and cost > 0, true, "a bot with full mana can revive")
+	equal(revive.ManaRegenPerSecond > 0, true, "bot mana comes back")
+	equal(revive.ReachDistance < rules.Distance, true, "a bot holds a revive inside the players' distance")
+	equal(revive.MaxDistanceFromOwner < follow.TeleportDistance, true, "revives inside follow range")
 end)
 
 Harness.finish("DungeonRules")

@@ -8,21 +8,23 @@
 	Shared/Dungeon/ReviveRules and facts the server measures itself.
 
 	  - Downed: an enemy hit that would bring a player to 0 HP in an active run with two or
-	    more players downs them instead (EnemyService asks through SetLethalHitHandler). A
-	    downed player has 1 HP, cannot move or act, and enemies ignore them. Their "Downed"
-	    and "DownedUntil" (server time) attributes tell every client. Alone, HP 0 still fails
-	    the run, as in Phase 3a.
-	  - Revive: a ProximityPrompt on the downed character. Roblox tells the server who holds
-	    it (PromptButtonHoldBegan / PromptButtonHoldEnded / Triggered), so no custom remote is
-	    needed. The server checks when the hold starts (ReviveRules.checkStart) and again when
-	    it completes (checkFinish), measuring the hold time itself: a client that fires
-	    Triggered without holding is refused. The reviver pays DungeonConfig.Revive
+	    more players, or (P3c-M3) with a bot companion still standing, downs them instead
+	    (EnemyService asks through SetLethalHitHandler). A downed player has 1 HP, cannot move
+	    or act, and enemies ignore them. Their "Downed" and "DownedUntil" (server time)
+	    attributes tell every client. Truly alone, HP 0 still fails the run, as in Phase 3a.
+	  - Revive: a ProximityPrompt on the downed character (ServerModules/RevivePrompt, which
+	    measures the hold on the server). The server checks when the hold starts
+	    (ReviveRules.checkStart) and again when it completes (checkFinish): a client that
+	    fires Triggered without holding is refused. The reviver pays DungeonConfig.Revive
 	    ManaCostFraction of their max mana only on success; the revived player gets
 	    HealthFraction of their max HP.
+	  - Bots (P3c-M3): a bot companion revives its player by the same checks with its own
+	    mana (BotService), then calls the handler this service gives it.
 	  - Bleed-out: after BleedOutSeconds a downed player is defeated and leaves the run
 	    (DungeonService treats it like any other defeat; the others go on).
-	  - Everyone down: when every player still in a run is down, the run fails
-	    (DungeonService:FailRun) and the downed players are defeated, as in a solo failure.
+	  - Everyone down: when every player still in a run is down and no bot is standing, the
+	    run fails (DungeonService:FailRun) and the downed players are defeated, as in a solo
+	    failure. BotService.TeamChanged says when a bot went down or out.
 	  - A cleared run stands every downed player back up for free.
 	  - Messages go to players as PlayerStateSync("DungeonNotice", { Reason, Name, ... }).
 ]]
@@ -36,33 +38,23 @@ local ReviveRules = require(ReplicatedStorage.Shared.Dungeon.ReviveRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
+local RevivePrompt = require(ServerScriptService.ServerModules.RevivePrompt)
+local BotService = require(script.Parent.BotService)
 local DungeonService = require(script.Parent.DungeonService)
 local EnemyService = require(script.Parent.EnemyService)
-
-type Hold = {
-	Reviver: Player,
-	StartedAt: number, -- os.clock()
-	EndedAt: number?, -- set when the button is released
-}
 
 type Downed = {
 	Player: Player,
 	Humanoid: Humanoid,
 	SessionId: string,
-	Prompt: ProximityPrompt,
+	Prompt: RevivePrompt.Handle,
 	Marker: BillboardGui,
 	Token: number,
 	WalkSpeed: number,
 	JumpPower: number,
 	JumpHeight: number,
-	Hold: Hold?,
-	Connections: { RBXScriptConnection },
 }
 
-local PROMPT_NAME = "RevivePrompt"
--- A released hold still counts for a Triggered that arrives this soon after (the two events
--- can arrive in either order when the hold completes).
-local HOLD_GRACE_SECONDS = 1
 local LOG_INTERVAL_SECONDS = 1
 
 local REVIVE = DungeonConfig.Revive
@@ -113,13 +105,6 @@ local function logRefusal(player: Player, reason: string, detail: string?)
 	end
 end
 
-local function keyCode(name: string): Enum.KeyCode
-	local ok, value = pcall(function()
-		return (Enum.KeyCode :: any)[name]
-	end)
-	return if ok and typeof(value) == "EnumItem" then value :: Enum.KeyCode else Enum.KeyCode.F
-end
-
 -- The player's living character parts (alive means HP above 0; a downed player has 1).
 local function livingParts(player: Player): (Humanoid?, BasePart?)
 	if player.Parent ~= Players then
@@ -160,30 +145,13 @@ local function makeMarker(character: Model): BillboardGui
 	return marker
 end
 
-local function makePrompt(player: Player, root: BasePart): ProximityPrompt
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = PROMPT_NAME
-	prompt.ActionText = "Revive"
-	prompt.ObjectText = player.DisplayName
-	prompt.HoldDuration = REVIVE.HoldSeconds
-	prompt.MaxActivationDistance = REVIVE.Distance
-	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode = keyCode(DungeonConfig.Gate.KeyboardKey)
-	prompt.GamepadKeyCode = keyCode(DungeonConfig.Gate.GamepadKey)
-	prompt.Parent = root
-	return prompt
-end
-
 -- Takes the downed state away (revived, bled out or out of the run). Does not change HP.
 local function standUp(entry: Downed)
 	if downed[entry.Player] ~= entry then
 		return
 	end
 	downed[entry.Player] = nil
-	for _, connection in entry.Connections do
-		connection:Disconnect()
-	end
-	entry.Prompt:Destroy()
+	entry.Prompt.Destroy()
 	entry.Marker:Destroy()
 	local humanoid = entry.Humanoid
 	if humanoid.Parent then
@@ -197,15 +165,19 @@ local function standUp(entry: Downed)
 	end
 end
 
--- Revives a downed player with part of their HP. `reviver` is nil for a free revive.
-local function revive(entry: Downed, reviver: Player?)
+-- Revives a downed player with part of their HP. `reviver` is the player who revived them,
+-- `botName` the bot that did (P3c-M3); both nil for a free revive.
+local function revive(entry: Downed, reviver: Player?, botName: string?)
 	local player = entry.Player
 	standUp(entry)
 	local humanoid = entry.Humanoid
 	if humanoid.Parent and humanoid.Health > 0 then
 		humanoid.Health = math.max(humanoid.Health, ReviveRules.reviveHealth(humanoid.MaxHealth, REVIVE.HealthFraction))
 	end
-	if reviver then
+	if botName then
+		print(`[VOIDRA][Revive] Bot {botName} revived {player.Name} in {entry.SessionId}`)
+		notice(player, "BotRevivedYou", { Name = botName })
+	elseif reviver then
 		print(`[VOIDRA][Revive] {reviver.Name} revived {player.Name} in {entry.SessionId}`)
 		notice(player, "Revived", { Name = reviver.DisplayName })
 		notice(reviver, "YouRevived", { Name = player.DisplayName })
@@ -220,14 +192,15 @@ local function revive(entry: Downed, reviver: Player?)
 	end
 end
 
--- Fails the run if every player still in it is down. Returns true if it did.
+-- Fails the run if every player still in it is down and no bot is standing. Returns true if
+-- it did.
 local function failIfEveryoneDown(sessionId: string): boolean
 	local players = DungeonService:GetRunPlayers(sessionId)
 	local flags = {}
 	for _, player in players do
 		table.insert(flags, downed[player] ~= nil)
 	end
-	if not ReviveRules.everyoneDown(flags) then
+	if not ReviveRules.everyoneDown(flags, BotService:CountStanding(sessionId)) then
 		return false
 	end
 	print(`[VOIDRA][Revive] Everyone is down in {sessionId}; the run fails`)
@@ -247,17 +220,12 @@ local function bleedOut(entry: Downed)
 	end
 end
 
-local function measure(entry: Downed, reviver: Player, held: number?): ReviveRules.ReviveFacts
+local function measure(entry: Downed, reviver: Player, held: number?, other: boolean): ReviveRules.ReviveFacts
 	local reviverHumanoid, reviverRoot = livingParts(reviver)
 	local _, targetRoot = livingParts(entry.Player)
 	local distance = if reviverRoot and targetRoot
 		then (reviverRoot.Position - targetRoot.Position).Magnitude
 		else math.huge
-	local hold = entry.Hold
-	local other = hold ~= nil
-		and hold.Reviver ~= reviver
-		and hold.EndedAt == nil
-		and os.clock() - hold.StartedAt < REVIVE.HoldSeconds + HOLD_GRACE_SECONDS
 	return {
 		Self = reviver == entry.Player,
 		TargetDowned = downed[entry.Player] == entry,
@@ -284,46 +252,26 @@ local function refuse(reviver: Player, problem: ReviveRules.Problem, facts: Revi
 	end
 end
 
-local function onHoldBegan(entry: Downed, reviver: Player)
-	if not limiter:allow(reviver) then
-		logRefusal(reviver, "RateLimited")
-		return
+local function allow(reviver: Player): boolean
+	if limiter:allow(reviver) then
+		return true
 	end
-	local facts = measure(entry, reviver, nil)
+	logRefusal(reviver, "RateLimited")
+	return false
+end
+
+local function onHoldBegan(entry: Downed, reviver: Player, other: boolean): boolean
+	local facts = measure(entry, reviver, nil, other)
 	local ok, problem = ReviveRules.checkStart(facts, LIMITS)
 	if not ok then
 		refuse(reviver, problem or "NotStarted", facts)
-		return
+		return false
 	end
-	entry.Hold = { Reviver = reviver, StartedAt = os.clock(), EndedAt = nil }
+	return true
 end
 
-local function onHoldEnded(entry: Downed, reviver: Player)
-	local hold = entry.Hold
-	if hold and hold.Reviver == reviver and hold.EndedAt == nil then
-		hold.EndedAt = os.clock()
-	end
-end
-
-local function onTriggered(entry: Downed, reviver: Player)
-	if not limiter:allow(reviver) then
-		logRefusal(reviver, "RateLimited")
-		return
-	end
-	-- How long this reviver held, as the server saw it.
-	local hold = entry.Hold
-	local held: number? = nil
-	if hold and hold.Reviver == reviver then
-		local clock = os.clock()
-		local endedAt = hold.EndedAt
-		if endedAt == nil then
-			held = clock - hold.StartedAt
-		elseif clock - endedAt <= HOLD_GRACE_SECONDS then
-			held = endedAt - hold.StartedAt
-		end
-		entry.Hold = nil
-	end
-	local facts = measure(entry, reviver, held)
+local function onHoldFinished(entry: Downed, reviver: Player, held: number?)
+	local facts = measure(entry, reviver, held, false)
 	local ok, problem = ReviveRules.checkFinish(facts, LIMITS)
 	if not ok then
 		refuse(reviver, problem or "NotStarted", facts)
@@ -338,18 +286,25 @@ local function goDown(player: Player, humanoid: Humanoid, sessionId: string)
 	local character = player.Character :: Model
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart
 	nextToken += 1
-	local entry: Downed = {
+	local entry: Downed
+	entry = {
 		Player = player,
 		Humanoid = humanoid,
 		SessionId = sessionId,
-		Prompt = makePrompt(player, root),
+		Prompt = RevivePrompt.create(root, player.DisplayName, {
+			Allow = allow,
+			Start = function(reviver: Player, other: boolean): boolean
+				return onHoldBegan(entry, reviver, other)
+			end,
+			Finish = function(reviver: Player, held: number?)
+				onHoldFinished(entry, reviver, held)
+			end,
+		}),
 		Marker = makeMarker(character),
 		Token = nextToken,
 		WalkSpeed = humanoid.WalkSpeed,
 		JumpPower = humanoid.JumpPower,
 		JumpHeight = humanoid.JumpHeight,
-		Hold = nil,
-		Connections = {},
 	}
 	downed[player] = entry
 	humanoid.Health = 1
@@ -361,25 +316,6 @@ local function goDown(player: Player, humanoid: Humanoid, sessionId: string)
 	PlayerCombatState.setDowned(player, true)
 	player:SetAttribute("DownedUntil", now() + REVIVE.BleedOutSeconds)
 
-	local prompt = entry.Prompt
-	table.insert(
-		entry.Connections,
-		prompt.PromptButtonHoldBegan:Connect(function(who: Player)
-			onHoldBegan(entry, who)
-		end)
-	)
-	table.insert(
-		entry.Connections,
-		prompt.PromptButtonHoldEnded:Connect(function(who: Player)
-			onHoldEnded(entry, who)
-		end)
-	)
-	table.insert(
-		entry.Connections,
-		prompt.Triggered:Connect(function(who: Player)
-			onTriggered(entry, who)
-		end)
-	)
 	local token = entry.Token
 	task.delay(REVIVE.BleedOutSeconds, function()
 		if downed[player] == entry and entry.Token == token then
@@ -408,6 +344,7 @@ local function onLethalHit(player: Player, humanoid: Humanoid): boolean
 		InRun = run ~= nil,
 		RunActive = run ~= nil and run.State == "Active",
 		PlayersInRun = #players,
+		BotsStanding = if run then BotService:CountStanding(run.Id) else 0,
 	})
 	local _, root = livingParts(player)
 	if not canDown or not run or not root or player:GetAttribute("ContextId") ~= run.Id then
@@ -434,13 +371,21 @@ local function onPlayerLeftRun(player: Player, sessionId: string, outcome: strin
 	end
 	-- Holds this player had started on others end with them.
 	for _, other in downed do
-		local hold = other.Hold
-		if hold and hold.Reviver == player then
-			other.Hold = nil
-		end
+		other.Prompt.Forget(player)
 	end
 	-- The players still in that run may all be down now.
 	failIfEveryoneDown(sessionId)
+end
+
+-- A bot companion finished reviving its player (BotService checked the hold and the bot's
+-- mana with ReviveRules). True if the player was downed in that run and is now back up.
+local function reviveByBot(player: Player, sessionId: string, botName: string): boolean
+	local entry = downed[player]
+	if not entry or entry.SessionId ~= sessionId or runIdOf(player) ~= sessionId then
+		return false
+	end
+	revive(entry, nil, botName)
+	return true
 end
 
 local function onRunCleared(_sessionId: string, _runId: string, _dungeonId: string, players: { Player })
@@ -474,6 +419,10 @@ end
 -- Runs once after every service has finished Init().
 function ReviveService:Start()
 	EnemyService:SetLethalHitHandler(onLethalHit)
+	BotService:SetReviveHandler(reviveByBot)
+	BotService.TeamChanged:Connect(function(sessionId: string)
+		failIfEveryoneDown(sessionId)
+	end)
 	DungeonService.PlayerLeftRun:Connect(onPlayerLeftRun)
 	DungeonService.RunCleared:Connect(onRunCleared)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)

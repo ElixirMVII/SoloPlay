@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.8.1
+**Document version:** 0.8.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -662,7 +662,7 @@ four rooms in a straight line joined by short corridors:
 | Teammate with enough mana holds the revive interaction near a downed player (~3 s, within ~6 studs) | Mana is deducted on success; player is revived with partial HP |
 | Teammate does not have enough mana | Revive cannot start |
 | Bleed-out timer ends | Player is out for the rest of the run (spectates or waits at the dungeon entrance) |
-| Every party member is downed or out | **Run failed** |
+| Every party member (and every bot) is downed or out | **Run failed** |
 | Solo player without bots reaches 0 HP | **Run failed** |
 | Player with bot companions reaches 0 HP | Downed; a bot may revive (same rules) |
 | Run failed | No dungeon completion rewards; players return to the gate area and can retry |
@@ -680,6 +680,13 @@ mana only on success. Bleed-out takes the player out of the run like a
 defeat. When everyone still in a run is down, the run fails. A cleared run
 stands every downed player back up. Other ways to reach 0 HP (resetting,
 falling out) still defeat the player.
+
+**P3c-M3 implementation (v0.8.2):** a solo player with at least one bot
+still standing is downed instead of failing (`ReviveRules.canBeDowned`
+counts standing bots), and a bot revives them by the same checks with its
+own mana (§25). The run fails when the player and every bot are down or
+out. The prompt and the server-measured hold moved to
+`ServerModules/RevivePrompt`, shared by players and bots.
 
 All timers and values are in `DungeonConfig`. Downed/revive state is
 server-owned. Build order: Phase 3a solo run (HP 0 = run failed),
@@ -966,8 +973,8 @@ ServerScriptService
 │  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup
 │  ├─ RewardService                      [P3a] exactly-once grants, one-time grants (tutorial Core)
 │  ├─ PartyService                       [P3b]
-│  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out
-│  ├─ BotService                         [P3c] bot companions: spawn, follow, fight (one loop for all bots); revive later
+│  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
+│  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
 │  ├─ RankService                        [P4] Hunter rank, trial results, promotion
 │  ├─ WorldService                       [P4]
 │  ├─ QuestService                       [P4] main quests; [P5+] daily / weekly
@@ -979,7 +986,8 @@ ServerScriptService
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
    ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure)
-   ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage (pure)
+   ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
+   ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
@@ -1628,7 +1636,7 @@ Principles:
 | Exact PC / controller key bindings | Proposed in M2, tuned in playtest | M2 |
 | Attribute reset (respec) for players | None yet; later with a cost or a safe-area rule, together with class respec | Phase 4–6 |
 | Power weights for Cores and skills | Added when Cores (Phase 4) and more skills exist; base formula in §6.4 | Phase 4 |
-| Enemy scaling per player and per bot | +60% health and +10% damage per extra player; bot = 0.5 player (P3b-M4, tune in playtest) | Phase 3b–3c |
+| Enemy scaling per player and per bot | +60% health and +10% damage per extra player; bot = 0.5 player (P3b-M4, P3c-M3; tune in playtest) | Phase 3b–3c |
 | Final names and effects of the first three Cores | §24 proposals | Phase 4 |
 | F Rank trial boss design | Reuse the boss arena with a new trial boss | Phase 4 |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
@@ -1681,6 +1689,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.8.2
+- P3c-M3: bot revive and downed bots (§9.1, §25): a solo player with a
+  bot standing is downed instead of failing; bots revive the player and
+  each other with their own mana by the players' rules; the player
+  revives downed bots; downed bots bleed out after 20 s; the run fails
+  when the player and every bot are down or out; each bot counts as half
+  a player for enemy scaling. `ServerModules/RevivePrompt` (§14.2).
 
 ### v0.8.1
 - P3c-M2: bot combat (§25): bots are enemy targets with 100 HP and are
@@ -1976,6 +1992,26 @@ damage per second, with their Attack and STR (`BotBrain.hitDamage`: 14 at
 the start). The hit goes through `EnemyService:ApplyDamage` with the
 player as the attacker, so it counts for the player's EXP, and the enemy
 turns on the bot. Bots get no rewards.
+
+**P3c-M3 implementation (v0.8.2):** downed bots and revives use the
+players' rules (`DungeonConfig.Revive`, `ReviveRules`). A downed bot shows
+its bleed-out time (20 s) and is out of the run when it ends. The player
+revives a downed bot like a teammate: the same prompt (F, 3 s, within
+6 studs) and 30% of their own max mana (`ServerModules/RevivePrompt`).
+Each update a bot steps out of red areas first, then revives
+(`BotBrain.chooseRevive`, `reviveAction`): its player first, otherwise a
+downed bot within 30 studs of the player; never the one another bot is
+reviving. It holds for 3 s within 4 studs, and `ReviveRules` checks the
+start and the finish with the bot's own mana (`BotConfig.Revive`: 100,
+back at 5 per second; a revive costs 30), paid only on success. A bot that
+is holding a revive no longer dodges and takes the hit (a Grunt attacks
+about every 2 s, faster than the hold); before that it dodges as usual. A solo player with a bot standing is downed
+instead of failing, and the run fails when the player and every bot are
+down or out (`BotService:CountStanding`, `TeamChanged`). A cleared run
+stands downed bots back up. Each bot makes enemies stronger as half a
+player (`DungeonRules.enemyScale`: 1 bot = health x1.3, damage x1.05;
+2 bots = x1.6, x1.1). Bots never count for the Power check and get no
+rewards.
 
 ## 26. Combat Feel (starting proposals)
 - Combo continues if the next attack is pressed within ~0.6 s after the

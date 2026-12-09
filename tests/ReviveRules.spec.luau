@@ -34,6 +34,22 @@ test("only an active run with two or more players downs instead of failing", fun
 	equal(ReviveRules.canBeDowned({ InRun = false, RunActive = false, PlayersInRun = 0 }), false, "arena")
 end)
 
+test("a solo player with a bot still standing is downed instead of failing (P3c-M3)", function()
+	local function facts(bots: number?): ReviveRules.DownFacts
+		return { InRun = true, RunActive = true, PlayersInRun = 1, BotsStanding = bots }
+	end
+	equal(ReviveRules.canBeDowned(facts(1)), true, "one bot standing")
+	equal(ReviveRules.canBeDowned(facts(2)), true, "two bots standing")
+	equal(ReviveRules.canBeDowned(facts(0)), false, "every bot down: the run fails")
+	equal(ReviveRules.canBeDowned(facts(nil)), false, "no bots")
+	equal(ReviveRules.canBeDowned(facts(0 / 0)), false, "NaN")
+	equal(
+		ReviveRules.canBeDowned({ InRun = true, RunActive = false, PlayersInRun = 1, BotsStanding = 2 }),
+		false,
+		"not active"
+	)
+end)
+
 test("revive cost is a share of max mana, rounded up, at least 1", function()
 	equal(ReviveRules.reviveCost(100, 0.3), 30, "100 x 0.3 is exactly 30")
 	equal(ReviveRules.reviveCost(110, 0.3), 33)
@@ -163,6 +179,9 @@ test("the run fails only when everyone still in it is down", function()
 	equal(ReviveRules.everyoneDown({ true, true }), true)
 	equal(ReviveRules.everyoneDown({ true, false, true }), false)
 	equal(ReviveRules.everyoneDown({}), false, "nobody left is not 'everyone down'")
+	equal(ReviveRules.everyoneDown({ true }, 1), false, "a bot is still standing")
+	equal(ReviveRules.everyoneDown({ true }, 0), true, "the player and every bot are down")
+	equal(ReviveRules.everyoneDown({ true }, 0 / 0), true, "NaN counts as no bots")
 end)
 
 test("bleed-out time left", function()

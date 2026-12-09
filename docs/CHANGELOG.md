@@ -5,6 +5,20 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3c-M3 Bot revive, downed bots, scaling with bots
+- Playing solo with bots, a hit that would bring you to 0 HP downs you instead while at least one
+  bot is standing; a bot comes and revives you (3 s, with its own mana: 100, 30 a revive, back at
+  5 per second), by the same rules as a teammate.
+- Bots revive each other, and you can revive a downed bot like a teammate (hold F for 3 s, 30
+  of your mana). A downed bot shows its time left and is out of the run after 20 s.
+- The run fails when you and every bot are down or out. Clearing the dungeon stands downed bots
+  back up.
+- Each bot makes enemies stronger as half a player (1 bot: health x1.3, damage x1.05; 2 bots:
+  x1.6, x1.1). Bots still get no rewards and do not count for the Gate's Power check.
+- The revive prompt and its server-measured hold are now one shared module (`RevivePrompt`)
+  for revives of players and bots.
+- 5 new unit tests (263 in total). `docs/tests/P3c-M3.md`: test checklist (Thai).
+
 ### Added: P3c-M2 Bot combat
 - Bots fight: they pick enemies near the player that the player can see (an enemy attacking
   the player first), hit once per second for about half of the player's sword damage per

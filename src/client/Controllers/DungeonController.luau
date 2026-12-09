@@ -100,8 +100,12 @@ local MEMBER_NOTICES: { [string]: string } = {
 	Revived = "{Name} revived you",
 	YouRevived = "You revived {Name}",
 	MemberRevived = "{Name} is back up",
-	-- Bot companions (P3c-M2). {Name} is the bot's name.
-	BotDown = "{Name} (bot) is down",
+	-- Bot companions (P3c-M2, P3c-M3). {Name} is the bot's name.
+	BotDown = "{Name} (bot) is down! Hold F near it to revive",
+	BotOut = "{Name} (bot) is out of the dungeon",
+	BotBackUp = "{Name} (bot) is back up",
+	BotRevivedYou = "{Name} (bot) revived you",
+	YouRevivedBot = "You revived {Name} (bot)",
 }
 
 type RunView = {

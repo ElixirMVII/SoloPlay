@@ -76,4 +76,16 @@ BotConfig.Combat = table.freeze({
 	DodgeMargin = 2,
 })
 
+-- Reviving (P3c-M3). Bots use the players' revive rules (DungeonConfig.Revive): the same
+-- hold, distance, bleed-out, mana share and HP back.
+BotConfig.Revive = table.freeze({
+	-- A bot has mana only for reviving, as much as a player at the start (CombatConfig.Mana).
+	MaxMana = 100,
+	ManaRegenPerSecond = 5,
+	-- A bot starts holding a revive this close to the downed one (players may be 6 away).
+	ReachDistance = 4,
+	-- Bots revive a downed bot only this close to their player, so they never run off.
+	MaxDistanceFromOwner = 30,
+})
+
 return table.freeze(BotConfig)

@@ -28,6 +28,15 @@
 	    ("Approach"). nil means follow the player.
 	  - hitDamage(): a bot deals DamageShare of its player's sword damage per second.
 
+	Reviving (P3c-M3), checked after dodging (but a bot already holding a revive does not
+	dodge) and before fighting:
+	  - chooseRevive(): the downed player first; otherwise the downed bot it is already
+	    reviving, or the closest. Never one another bot is already reviving, and a downed bot
+	    only when this bot has the mana (for the player it goes and waits for its mana).
+	  - reviveAction(): go to the downed one ("Approach"), then wait for mana ("Wait"), start
+	    holding ("Start"), keep holding ("Hold") and finish ("Finish"). BotService checks the
+	    start and the finish with Shared/Dungeon/ReviveRules, the players' rules.
+
 	Pure Luau (no Roblox objects), so tests/BotBrain.spec.luau can test it with Lune.
 ]]
 
@@ -223,6 +232,68 @@ function BotBrain.hitDamage(
 		return 1
 	end
 	return math.max(1, math.floor(value + 0.5))
+end
+
+-- ===== Reviving (P3c-M3) =====
+
+-- Someone downed that a bot could revive, measured by BotService.
+export type ReviveCandidate = {
+	Id: any, -- anything that identifies them
+	IsOwner: boolean, -- the bot's player (otherwise another bot)
+	Distance: number, -- from this bot, studs
+	Taken: boolean, -- another bot is already reviving them
+}
+
+-- BotConfig.Revive plus DungeonConfig.Revive.HoldSeconds
+export type ReviveConfig = {
+	ReachDistance: number,
+	HoldSeconds: number,
+}
+
+export type ReviveAction = "Approach" | "Wait" | "Start" | "Hold" | "Finish"
+
+export type ReviveFacts = {
+	Distance: number, -- to the downed one, studs
+	EnoughMana: boolean, -- the bot has the mana a revive costs
+	HeldSeconds: number?, -- how long the bot has held this revive, nil if not started
+}
+
+-- Whom the bot revives now, or nil. `current` is the one it revived last update.
+function BotBrain.chooseRevive(candidates: { ReviveCandidate }, current: any?, enoughMana: boolean): any?
+	local owner: ReviveCandidate? = nil
+	local kept: ReviveCandidate? = nil
+	local closest: ReviveCandidate? = nil
+	for _, candidate in candidates do
+		if not candidate.Taken and candidate.Distance == candidate.Distance then
+			if candidate.IsOwner then
+				owner = candidate
+			elseif enoughMana then
+				if current ~= nil and candidate.Id == current then
+					kept = candidate
+				end
+				if not closest or candidate.Distance < closest.Distance then
+					closest = candidate
+				end
+			end
+		end
+	end
+	local chosen = owner or kept or closest
+	return if chosen then chosen.Id else nil
+end
+
+-- What a reviving bot does now.
+function BotBrain.reviveAction(facts: ReviveFacts, config: ReviveConfig): ReviveAction
+	if not (facts.Distance <= config.ReachDistance) then
+		return "Approach"
+	end
+	local held = facts.HeldSeconds
+	if held == nil then
+		return if facts.EnoughMana then "Start" else "Wait"
+	end
+	if held >= config.HoldSeconds then
+		return "Finish"
+	end
+	return "Hold"
 end
 
 return table.freeze(BotBrain)

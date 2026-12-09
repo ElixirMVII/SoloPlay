@@ -69,8 +69,24 @@ recommended options. Test Phase 3c only after Phase 3b passes.
 |---|---|---|---|
 | P3c-M1 | Bots: chosen at the Gate, spawn and follow | 🧪 | Test with [tests/P3c-M1.md](tests/P3c-M1.md) after P3b-M5 |
 | P3c-M2 | Bot combat | 🧪 | Test with [tests/P3c-M2.md](tests/P3c-M2.md) after P3c-M1 |
-| P3c-M3 | Bot revive, downed bots, scaling with bots | ⏳ | Same mana rule; player and all bots down = failed; a bot counts as 0.5 player |
+| P3c-M3 | Bot revive, downed bots, scaling with bots | 🧪 | Test with [tests/P3c-M3.md](tests/P3c-M3.md) after P3c-M2 |
 | P3c-M4 | Phase 3c review | ⏳ | Solo with 0, 1 and 2 bots: difficulty, cleanup, no rewards for bots |
+
+## P3c-M3 checklist
+
+- [x] A solo player with a bot standing is downed instead of failing (`ReviveRules.canBeDowned`)
+- [x] Bots revive their player first, then downed bots near the player; never two on one;
+      hold 3 s within 4 studs; checked by `ReviveRules` with the bot's own mana (100, +5/s,
+      30 a revive), paid only on success; no dodging once holding
+- [x] The player revives a downed bot like a teammate (F, 3 s, 30% of their mana)
+- [x] Shared `ServerModules/RevivePrompt`: the prompt and the server-measured hold
+- [x] Downed bots show their bleed-out time and are out after 20 s ("BotOut")
+- [x] Player and every bot down or out = run failed (`CountStanding`, `TeamChanged`)
+- [x] A cleared run stands downed bots back up
+- [x] Enemy scaling counts each bot as half a player; no Power check or rewards for bots
+- [x] Unit tests: 1 ReviveRules, 4 BotBrain (263 in total)
+- [x] Thai test checklist [tests/P3c-M3.md](tests/P3c-M3.md)
+- [ ] Developer: Studio test after P3c-M2
 
 ## P3c-M2 checklist
 

@@ -9,12 +9,14 @@
 	revive prompt. Pure Luau (no Roblox objects), so tests/ReviveRules.spec.luau can test it.
 
 	  - A player whose HP would reach 0 is downed instead only in an active run with at least
-	    one other player (canBeDowned). Alone, HP 0 still fails the run.
+	    one other player, or (P3c-M3) at least one bot companion still standing
+	    (canBeDowned). Truly alone, HP 0 still fails the run.
 	  - A revive is checked when the teammate starts holding the prompt (checkStart) and again
 	    when the hold completes (checkFinish): the server measures the hold itself, so a
 	    client that skips the hold is refused. Mana is checked both times and paid only on
 	    success; an interrupted revive costs nothing.
-	  - The run fails when every player still in it is down (everyoneDown).
+	  - The run fails when every player still in it is down and no bot is standing
+	    (everyoneDown). Bots revive by the same checks, with their own mana (BotService).
 ]]
 
 export type Problem =
@@ -53,6 +55,7 @@ export type DownFacts = {
 	InRun: boolean,
 	RunActive: boolean, -- not starting, cleared or ended
 	PlayersInRun: number, -- including this player
+	BotsStanding: number?, -- bot companions in the run that are not down (P3c-M3)
 }
 
 local ReviveRules = {}
@@ -61,7 +64,10 @@ local ReviveRules = {}
 local EPSILON = 1e-6
 
 function ReviveRules.canBeDowned(facts: DownFacts): boolean
-	return facts.InRun and facts.RunActive and facts.PlayersInRun >= 2
+	if not (facts.InRun and facts.RunActive) then
+		return false
+	end
+	return facts.PlayersInRun >= 2 or (facts.BotsStanding or 0) >= 1
 end
 
 -- Mana a revive costs: a share of the reviver's max mana, rounded up, at least 1.
@@ -137,9 +143,10 @@ function ReviveRules.checkFinish(facts: ReviveFacts, limits: Limits): (boolean, 
 	return true, nil
 end
 
--- True when every player still in the run is down (and there is at least one).
-function ReviveRules.everyoneDown(downed: { boolean }): boolean
-	if #downed == 0 then
+-- True when every player still in the run is down (and there is at least one), and no bot
+-- companion is standing (`botsStanding`, P3c-M3).
+function ReviveRules.everyoneDown(downed: { boolean }, botsStanding: number?): boolean
+	if #downed == 0 or (botsStanding or 0) > 0 then
 		return false
 	end
 	for _, isDown in downed do

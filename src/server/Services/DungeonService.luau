@@ -80,8 +80,9 @@
 	    as their BotChoice attribute and a "BotChoice" notice. A player in a party is refused
 	    ("BotsSoloOnly").
 	  - Bots come only into a one-player run of a player with no party
-	    (DungeonRules.botsForRun); GetRun(player).Bots says how many. They do not change the
-	    Power check or the enemies' strength yet (scaling with bots comes in P3c-M3).
+	    (DungeonRules.botsForRun); GetRun(player).Bots says how many. They never count for
+	    the Power check. Since P3c-M3 each bot makes the enemies stronger by
+	    DungeonConfig.Scaling.BotWeight of a player (set once when the run opens).
 	  - DungeonService.PlayerEnteredRun fires (player, sessionId) once the player is inside;
 	    BotService then brings the bots in next to them, and removes them on PlayerLeftRun.
 ]]
@@ -610,9 +611,9 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: 
 			onExitTriggered(session, who, area.ExitPanel)
 		end)
 	)
-	-- Every enemy belongs to its room, and is stronger with more players (P3b-M4).
-	-- Bots do not count yet; they will once they fight (P3c-M3).
-	local healthScale, damageScale = DungeonRules.enemyScale(#group, 0, DungeonConfig.Scaling)
+	-- Every enemy belongs to its room, and is stronger with more players (P3b-M4); a bot
+	-- counts as part of a player (P3c-M3).
+	local healthScale, damageScale = DungeonRules.enemyScale(#group, bots, DungeonConfig.Scaling)
 	local strength: EnemyService.EnemyScale = { Health = healthScale, Damage = damageScale }
 	local counts = {}
 	local expected, spawned = 0, 0

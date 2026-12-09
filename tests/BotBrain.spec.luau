@@ -179,4 +179,46 @@ test("a bot deals about half of its player's sword damage per second", function(
 	equal(BotBrain.hitDamage({ 1 }, { 1 }, 0.1, 1), 1, "never 0")
 end)
 
+-- ===== Reviving (P3c-M3) =====
+
+local REVIVE: BotBrain.ReviveConfig = { ReachDistance = 4, HoldSeconds = 3 }
+
+local function downed(id: string, isOwner: boolean, distance: number, taken: boolean?): BotBrain.ReviveCandidate
+	return { Id = id, IsOwner = isOwner, Distance = distance, Taken = taken == true }
+end
+
+test("a bot revives its player first, then the closest downed bot", function()
+	local list = { downed("Wren", false, 3), downed("Player", true, 20) }
+	equal(BotBrain.chooseRevive(list, nil, true), "Player", "the player first, even further away")
+	local bots = { downed("Far", false, 15), downed("Near", false, 5) }
+	equal(BotBrain.chooseRevive(bots, nil, true), "Near", "the closest bot")
+	equal(BotBrain.chooseRevive(bots, "Far", true), "Far", "keeps the one it is reviving")
+	equal(BotBrain.chooseRevive({}, nil, true), nil, "nobody is down")
+end)
+
+test("a bot needs mana to revive a bot, but goes to its player anyway", function()
+	equal(BotBrain.chooseRevive({ downed("Wren", false, 3) }, nil, false), nil, "no mana: no bot revive")
+	equal(BotBrain.chooseRevive({ downed("Player", true, 9) }, nil, false), "Player", "waits by the player")
+end)
+
+test("two bots never revive the same one", function()
+	equal(BotBrain.chooseRevive({ downed("Player", true, 4, true) }, nil, true), nil, "the other bot has it")
+	local list = { downed("Player", true, 4, true), downed("Rook", false, 6) }
+	equal(BotBrain.chooseRevive(list, nil, true), "Rook", "takes the next one")
+	equal(BotBrain.chooseRevive({ downed("Bad", false, 0 / 0) }, nil, true), nil, "NaN distance is skipped")
+end)
+
+test("revive actions: approach, wait for mana, start, hold, finish", function()
+	local function act(distance: number, mana: boolean, held: number?): BotBrain.ReviveAction
+		return BotBrain.reviveAction({ Distance = distance, EnoughMana = mana, HeldSeconds = held }, REVIVE)
+	end
+	equal(act(10, true, nil), "Approach", "too far")
+	equal(act(10, true, 2), "Approach", "moved away while holding")
+	equal(act(0 / 0, true, nil), "Approach", "NaN distance never starts")
+	equal(act(3, false, nil), "Wait", "close but no mana")
+	equal(act(3, true, nil), "Start", "close with mana")
+	equal(act(3, true, 1.5), "Hold", "holding")
+	equal(act(3, true, 3), "Finish", "held long enough")
+end)
+
 Harness.finish("BotBrain")

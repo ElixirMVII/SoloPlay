@@ -24,16 +24,32 @@
 	P3c-M2 (combat):
 	  - Every bot is an EnemyService ally: enemies notice, chase and hit it like a player. It has
 	    its own health (BotConfig.Combat.MaxHealth, shown above it); at 0 it is down: it stops,
-	    fades and enemies ignore it. Reviving bots comes in P3c-M3.
-	  - Before following, a bot fights (BotBrain.chooseTarget / combatAction): it steps out of
-	    a red area that has shown for ReactSeconds (with DodgeChance per telegraph), then hits
-	    an enemy within AttackRange every AttackInterval, or goes to it. Only enemies within
-	    EngageRange of the player that the player can see, and none while the player cannot be
-	    followed, so bots never clear rooms ahead of the player or hit a boss alone.
+	    fades and enemies ignore it.
+	  - Each update a bot first steps out of a red area that has shown for ReactSeconds (with
+	    DodgeChance per telegraph). Then it fights (BotBrain.chooseTarget / combatAction): it
+	    hits an enemy within AttackRange every AttackInterval, or goes to it. Only enemies
+	    within EngageRange of the player that the player can see, and none while the player
+	    cannot be followed, so bots never clear rooms ahead of the player or hit a boss alone.
 	  - A hit deals DamageShare of the player's sword damage per second (BotBrain.hitDamage,
 	    with the player's Attack and STR). It goes through EnemyService:ApplyDamage with the
 	    player as the attacker, so it counts for the player's EXP; the enemy turns on the bot.
 	  - Bots never get rewards (RewardService only rewards players in the run).
+
+	P3c-M3 (revive):
+	  - A downed bot has the players' bleed-out time (DungeonConfig.Revive.BleedOutSeconds,
+	    shown above it); then it is out for the rest of the run ("BotOut") and removed.
+	  - The player revives a downed bot with the same prompt and checks as a teammate
+	    (ServerModules/RevivePrompt, ReviveRules), paying their own mana.
+	  - After dodging and before fighting, a bot revives (BotBrain.chooseRevive /
+	    reviveAction): its player first, then a downed bot near the player. It holds for the
+	    same time within the same distance, and ReviveRules checks the start and the finish
+	    with the bot's own mana (BotConfig.Revive: 100, back at 5 per second), paid only on
+	    success. Once holding it no longer dodges (enemies attack faster than the hold).
+	    Its player is stood up through the handler ReviveService gives it
+	    (SetReviveHandler).
+	  - CountStanding tells ReviveService whether a solo player can be downed instead of
+	    failing, and whether everyone is down; TeamChanged fires when a bot goes down or out.
+	  - A cleared run stands every downed bot back up for free.
 ]]
 
 local Debris = game:GetService("Debris")
@@ -45,13 +61,18 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local BotConfig = require(ReplicatedStorage.Shared.Config.BotConfig)
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local ReviveRules = require(ReplicatedStorage.Shared.Dungeon.ReviveRules)
 local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local BotBrain = require(ServerScriptService.ServerModules.BotBrain)
 local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
+local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
+local RevivePrompt = require(ServerScriptService.ServerModules.RevivePrompt)
 local DungeonService = require(script.Parent.DungeonService)
 local EnemyService = require(script.Parent.EnemyService)
 
@@ -79,7 +100,19 @@ type Bot = {
 	NextAttackAt: number,
 	DodgeKey: string?, -- the telegraph the bot last decided about
 	WillDodge: boolean,
+	-- P3c-M3:
+	Mana: number, -- only for reviving
+	MaxMana: number,
+	Looks: { [BasePart]: number }, -- each visible part's own transparency (faded when down)
+	DownToken: number, -- changes every time the bot goes down (for its bleed-out timer)
+	DownedUntil: number, -- os.clock() when a downed bot is out
+	Prompt: RevivePrompt.Handle?, -- on a downed bot, for the player
+	ReviveTarget: any?, -- the Player or Bot it is reviving
+	ReviveStartedAt: number?, -- os.clock() when it started holding that revive
 }
+
+-- ReviveService stands the player up when a bot revives them (P3c-M3).
+type ReviveHandler = (player: Player, sessionId: string, botName: string) -> boolean
 
 local BOT_GROUP = "VoidraBots"
 local CHARACTER_GROUP = "VoidraCharacters"
@@ -91,6 +124,20 @@ local SWING_SECONDS = 0.15
 local BAR_COLOR = Color3.fromRGB(90, 210, 110)
 local BAR_DOWN_COLOR = Color3.fromRGB(120, 120, 130)
 local attributeConfig: AttributeRules.Config = ProgressionConfig.Attributes :: any
+local REVIVE = DungeonConfig.Revive
+local LIMITS: ReviveRules.Limits = {
+	MaxDistance = REVIVE.Distance + REVIVE.DistanceSlack,
+	HoldSeconds = REVIVE.HoldSeconds,
+	HoldSlackSeconds = REVIVE.HoldSlackSeconds,
+}
+-- Problems the player is told about when reviving a bot (as ReviveService does).
+local TOLD: { [string]: string } = {
+	LowMana = "ReviveLowMana",
+	Busy = "ReviveBusy",
+	TooFar = "ReviveTooFar",
+}
+-- Bot actions after which the bot is already standing still.
+local STILL: { [string]: boolean } = { Stand = true, Hold = true, Attack = true, Wait = true, Start = true }
 
 local botsFolder: Folder
 local enemiesFolder: Instance?
@@ -98,8 +145,14 @@ local stateSync: RemoteEvent
 local bots: { Bot } = {}
 local bySession: { [string]: { Bot } } = {}
 local updateTimer = 0
+local reviveHandler: ReviveHandler? = nil
+local reviveLimiter = RateLimiter.new(6, 3)
+local teamChanged: Signal.Signal<string> = Signal.new()
 
 local BotService = {}
+
+-- Fires (sessionId) when a bot in that run goes down or is out (P3c-M3).
+BotService.TeamChanged = teamChanged
 
 local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
@@ -186,12 +239,39 @@ local function setGroup(instance: Instance, group: string)
 	end
 end
 
+-- The line on the bot's health bar: its health, "Reviving" or the bleed-out time left.
+local function refreshText(bot: Bot)
+	local text
+	if bot.Down then
+		text = `Down · {math.ceil(math.max(0, bot.DownedUntil - os.clock()))} s`
+	elseif bot.ReviveStartedAt then
+		text = "Reviving..."
+	else
+		text = string.format("%d / %d", bot.Health, bot.MaxHealth)
+	end
+	if bot.View.HealthText.Text ~= text then
+		bot.View.HealthText.Text = text
+	end
+end
+
+-- The bot's mana and whether it is down, as attributes on its model, so they can be checked
+-- from the Command Bar (display only; the server never reads them back).
+local function showState(bot: Bot)
+	local mana = math.floor(bot.Mana)
+	if bot.Model:GetAttribute("Mana") ~= mana then
+		bot.Model:SetAttribute("Mana", mana)
+	end
+	if bot.Model:GetAttribute("Down") ~= bot.Down then
+		bot.Model:SetAttribute("Down", bot.Down)
+	end
+end
+
 local function refreshDisplay(bot: Bot)
 	local view = bot.View
 	local max = math.max(1, bot.MaxHealth)
 	view.Bar.Size = UDim2.fromScale(math.clamp(bot.Health / max, 0, 1), 1)
 	view.Bar.BackgroundColor3 = if bot.Down then BAR_DOWN_COLOR else BAR_COLOR
-	view.HealthText.Text = if bot.Down then "Down" else string.format("%d / %d", bot.Health, bot.MaxHealth)
+	refreshText(bot)
 end
 
 -- One bot hit: DamageShare of the player's sword damage per second (GDD §25).
@@ -207,24 +287,181 @@ local function hitDamage(owner: Player): number
 	return BotBrain.hitDamage(combo, basic.Combo.HitInterval, combat.DamageShare, combat.AttackInterval)
 end
 
+local function notice(player: Player, reason: string, extra: { [string]: any }?)
+	if player.Parent ~= Players then
+		return
+	end
+	local data: { [string]: any } = { Reason = reason, Power = 0, Required = 0 }
+	if extra then
+		for key, value in extra do
+			data[key] = value
+		end
+	end
+	stateSync:FireClient(player, "DungeonNotice", data)
+end
+
 local function notifyOwner(bot: Bot, reason: string)
-	if bot.Owner.Parent == Players then
-		stateSync:FireClient(bot.Owner, "DungeonNotice", { Reason = reason, Name = bot.Name, Power = 0, Required = 0 })
+	notice(bot.Owner, reason, { Name = bot.Name })
+end
+
+-- ReviveService checks whether everyone is down; a moment later, so a bot going down in the
+-- middle of an enemy's attack never ends the run inside that attack.
+local function teamChangedLater(sessionId: string)
+	task.defer(function()
+		teamChanged:Fire(sessionId)
+	end)
+end
+
+local function stopReviving(bot: Bot)
+	bot.ReviveTarget = nil
+	bot.ReviveStartedAt = nil
+end
+
+local function removeBot(bot: Bot)
+	if bot.Removed then
+		return
+	end
+	bot.Removed = true
+	stopReviving(bot)
+	EnemyService:RemoveAlly(bot.Ally)
+	if bot.Prompt then
+		bot.Prompt.Destroy()
+		bot.Prompt = nil
+	end
+	local index = table.find(bots, bot)
+	if index then
+		table.remove(bots, index)
+	end
+	local group = bySession[bot.SessionId]
+	if group then
+		local at = table.find(group, bot)
+		if at then
+			table.remove(group, at)
+		end
+		if #group == 0 then
+			bySession[bot.SessionId] = nil
+		end
+	end
+	bot.Model:Destroy()
+end
+
+-- Bleed-out: the bot is out for the rest of the run (P3c-M3).
+local function bleedOut(bot: Bot)
+	local sessionId = bot.SessionId
+	print(`[VOIDRA][Bot] {bot.Name} bled out in {sessionId}`)
+	notifyOwner(bot, "BotOut")
+	removeBot(bot)
+	teamChangedLater(sessionId)
+end
+
+-- Back up with `health` (revived, or the run was cleared).
+local function standUpBot(bot: Bot, health: number)
+	if not bot.Down or bot.Removed then
+		return
+	end
+	bot.Down = false
+	bot.DownToken += 1
+	bot.Health = math.clamp(math.floor(health), 1, bot.MaxHealth)
+	if bot.Prompt then
+		bot.Prompt.Destroy()
+		bot.Prompt = nil
+	end
+	for part, transparency in bot.Looks do
+		part.Transparency = transparency
+	end
+	bot.Brain = BotBrain.newState(os.clock())
+	bot.LastPosition = bot.Root.Position
+	bot.LastAction = nil
+	refreshDisplay(bot)
+end
+
+-- What the server measured when the player tries to revive a downed bot.
+local function measurePlayerRevive(bot: Bot, reviver: Player, held: number?, other: boolean): ReviveRules.ReviveFacts
+	local character = reviver.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local alive = reviver.Parent == Players and humanoid ~= nil and humanoid.Health > 0
+	local distance = math.huge
+	if alive and root and root:IsA("BasePart") then
+		distance = (root.Position - bot.Root.Position).Magnitude
+	end
+	local run = DungeonService:GetRun(reviver)
+	return {
+		Self = false,
+		TargetDowned = bot.Down and not bot.Removed,
+		SameRun = run ~= nil and run.Id == bot.SessionId and reviver:GetAttribute("ContextId") == bot.SessionId,
+		ReviverAlive = alive,
+		ReviverDowned = PlayerCombatState.isDowned(reviver),
+		Distance = distance,
+		Mana = PlayerCombatState.getMana(reviver),
+		Cost = ReviveRules.reviveCost(PlayerCombatState.getMaxMana(reviver), REVIVE.ManaCostFraction),
+		OtherReviver = other,
+		HeldSeconds = held,
+	}
+end
+
+local function refusePlayerRevive(reviver: Player, problem: ReviveRules.Problem, facts: ReviveRules.ReviveFacts)
+	print(`[VOIDRA][Bot] Refused {reviver.Name} reviving a bot: {problem}`)
+	local told = TOLD[problem]
+	if told then
+		notice(reviver, told, { Power = math.floor(facts.Mana), Required = facts.Cost })
 	end
 end
 
--- Health 0: the bot stops and fades, and enemies ignore it (revives come in P3c-M3).
+-- The revive prompt on a downed bot: the player holds it like a teammate's.
+local function makeRevivePrompt(bot: Bot): RevivePrompt.Handle
+	return RevivePrompt.create(bot.Root, `{bot.Name} (bot)`, {
+		Allow = function(reviver: Player): boolean
+			return reviveLimiter:allow(reviver)
+		end,
+		Start = function(reviver: Player, other: boolean): boolean
+			local facts = measurePlayerRevive(bot, reviver, nil, other)
+			local ok, problem = ReviveRules.checkStart(facts, LIMITS)
+			if not ok then
+				refusePlayerRevive(reviver, problem or "NotStarted", facts)
+			end
+			return ok
+		end,
+		Finish = function(reviver: Player, held: number?)
+			local facts = measurePlayerRevive(bot, reviver, held, false)
+			local ok, problem = ReviveRules.checkFinish(facts, LIMITS)
+			if not ok then
+				refusePlayerRevive(reviver, problem or "NotStarted", facts)
+				return
+			end
+			-- Checked again just now; paid only on success.
+			PlayerCombatState.setMana(reviver, facts.Mana - facts.Cost)
+			standUpBot(bot, ReviveRules.reviveHealth(bot.MaxHealth, REVIVE.HealthFraction))
+			print(`[VOIDRA][Bot] {reviver.Name} revived {bot.Name} in {bot.SessionId}`)
+			notice(reviver, "YouRevivedBot", { Name = bot.Name })
+		end,
+	})
+end
+
+-- Health 0: the bot stops and fades, and enemies ignore it until someone revives it or it
+-- bleeds out (P3c-M3).
 local function knockDown(bot: Bot)
 	bot.Down = true
 	bot.Target = nil
+	stopReviving(bot)
 	bot.Humanoid:MoveTo(bot.Root.Position)
 	bot.LastAction = "Stand"
-	for _, part in bot.View.Parts do
+	for part in bot.Looks do
 		part.Transparency = DOWN_TRANSPARENCY
 	end
+	bot.DownToken += 1
+	local token = bot.DownToken
+	bot.DownedUntil = os.clock() + REVIVE.BleedOutSeconds
+	bot.Prompt = makeRevivePrompt(bot)
 	refreshDisplay(bot)
 	print(`[VOIDRA][Bot] {bot.Name} is down in {bot.SessionId}`)
 	notifyOwner(bot, "BotDown")
+	task.delay(REVIVE.BleedOutSeconds, function()
+		if bot.Down and not bot.Removed and bot.DownToken == token then
+			bleedOut(bot)
+		end
+	end)
+	teamChangedLater(bot.SessionId)
 end
 
 -- An enemy hit the bot (EnemyService, through the bot's Ally). Damage the server worked out.
@@ -261,6 +498,10 @@ local function buildBot(index: number, owner: Player, sessionId: string, root: B
 	botRoot:SetNetworkOwner(nil)
 
 	local maxHealth = BotConfig.Combat.MaxHealth
+	local looks: { [BasePart]: number } = {}
+	for _, part in view.Parts do
+		looks[part] = part.Transparency
+	end
 	local bot: Bot
 	local ally: EnemyService.Ally = {
 		Name = name,
@@ -294,33 +535,18 @@ local function buildBot(index: number, owner: Player, sessionId: string, root: B
 		NextAttackAt = 0,
 		DodgeKey = nil,
 		WillDodge = false,
+		Mana = BotConfig.Revive.MaxMana,
+		MaxMana = BotConfig.Revive.MaxMana,
+		Looks = looks,
+		DownToken = 0,
+		DownedUntil = 0,
+		Prompt = nil,
+		ReviveTarget = nil,
+		ReviveStartedAt = nil,
 	}
 	refreshDisplay(bot)
 	EnemyService:AddAlly(ally)
 	return bot
-end
-
-local function removeBot(bot: Bot)
-	if bot.Removed then
-		return
-	end
-	bot.Removed = true
-	EnemyService:RemoveAlly(bot.Ally)
-	local index = table.find(bots, bot)
-	if index then
-		table.remove(bots, index)
-	end
-	local group = bySession[bot.SessionId]
-	if group then
-		local at = table.find(group, bot)
-		if at then
-			table.remove(group, at)
-		end
-		if #group == 0 then
-			bySession[bot.SessionId] = nil
-		end
-	end
-	bot.Model:Destroy()
 end
 
 local function removeSession(sessionId: string)
@@ -370,8 +596,17 @@ local function onPlayerLeftRun(player: Player, sessionId: string)
 	end
 end
 
+-- A cleared run stands every downed bot back up for free (as ReviveService does for players).
+local function onRunCleared(sessionId: string)
+	for _, bot in table.clone(bySession[sessionId] or {}) do
+		if bot.Down then
+			standUpBot(bot, ReviveRules.reviveHealth(bot.MaxHealth, REVIVE.HealthFraction))
+		end
+	end
+end
+
 local function stop(bot: Bot)
-	if bot.LastAction ~= "Stand" and bot.LastAction ~= "Hold" and bot.LastAction ~= "Attack" then
+	if not (bot.LastAction and STILL[bot.LastAction]) then
 		bot.Humanoid:MoveTo(bot.Root.Position)
 	end
 end
@@ -406,20 +641,24 @@ local function showSwing(bot: Bot, toward: Vector3)
 	Debris:AddItem(swing, SWING_SECONDS)
 end
 
+-- Is the bot standing in a red area? Decides once per telegraph whether it steps out, and
+-- returns where to step, or nil (P3c-M2).
+local function escapePoint(bot: Bot): Vector3?
+	local combat = BotConfig.Combat
+	local escape, key = EnemyService:DangerAt(bot.SessionId, bot.Root.Position, combat.ReactSeconds, combat.DodgeMargin)
+	if key and key ~= bot.DodgeKey then
+		bot.DodgeKey = key
+		bot.WillDodge = math.random() < combat.DodgeChance
+	end
+	return if escape and bot.WillDodge then escape else nil
+end
+
 -- Fighting (P3c-M2). Returns true if the bot did something, false to follow the player.
 local function fight(bot: Bot, root: BasePart?, now: number): boolean
 	local combat = BotConfig.Combat
 	local position = bot.Root.Position
 
-	-- 1. Is it standing in a red area? Decide once per telegraph whether it steps out.
-	local escape, key = EnemyService:DangerAt(bot.SessionId, position, combat.ReactSeconds, combat.DodgeMargin)
-	if key and key ~= bot.DodgeKey then
-		bot.DodgeKey = key
-		bot.WillDodge = math.random() < combat.DodgeChance
-	end
-	local dodging = escape ~= nil and bot.WillDodge
-
-	-- 2. Which enemy to fight: near the player and visible to them.
+	-- Which enemy to fight: near the player and visible to them.
 	local candidates: { BotBrain.Candidate } = {}
 	local found: { [Combatant]: EnemyService.FighterInfo } = {}
 	local edgeDistance: { [Combatant]: number } = {}
@@ -445,7 +684,7 @@ local function fight(bot: Bot, root: BasePart?, now: number): boolean
 	local info = if target then found[target] else nil
 
 	local action = BotBrain.combatAction({
-		Dodge = dodging,
+		Dodge = false, -- dodging comes first, in updateBot
 		HasTarget = info ~= nil,
 		TargetDistance = if target then edgeDistance[target] or math.huge else math.huge,
 		ReadyToAttack = now >= bot.NextAttackAt,
@@ -456,10 +695,7 @@ local function fight(bot: Bot, root: BasePart?, now: number): boolean
 
 	local humanoid = bot.Humanoid
 	local follow = BotConfig.Follow
-	if action == "Dodge" and escape then
-		humanoid.WalkSpeed = follow.RunSpeed
-		humanoid:MoveTo(escape)
-	elseif action == "Approach" and info then
+	if action == "Approach" and info then
 		local far = (edgeDistance[info.Record] or 0) > follow.CatchUpDistance
 		humanoid.WalkSpeed = if far then follow.RunSpeed else follow.WalkSpeed
 		humanoid:MoveTo(info.Position)
@@ -473,6 +709,148 @@ local function fight(bot: Bot, root: BasePart?, now: number): boolean
 		-- root is set: the player is in the run and can fight, so a boss may be hit (GDD §25).
 		EnemyService:ApplyDamage(info.Record, hitDamage(bot.Owner), bot.Owner, bot.Ally)
 		showSwing(bot, info.Position)
+	end
+	bot.LastAction = action
+	return true
+end
+
+-- ===== Reviving (P3c-M3) =====
+
+-- True if another standing bot in the run is already reviving `id`.
+local function takenByOther(bot: Bot, id: any): boolean
+	for _, other in bySession[bot.SessionId] or {} do
+		if other ~= bot and not other.Down and not other.Removed and other.ReviveTarget == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- Who this bot could revive: its downed player, and downed bots near the player. Also where
+-- each of them lies.
+local function reviveCandidates(bot: Bot): ({ BotBrain.ReviveCandidate }, { [any]: Vector3 })
+	local list: { BotBrain.ReviveCandidate } = {}
+	local where: { [any]: Vector3 } = {}
+	local position = bot.Root.Position
+	local owner = bot.Owner
+	local character = owner.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if owner.Parent ~= Players or owner:GetAttribute("ContextId") ~= bot.SessionId then
+		return list, where
+	end
+	if not (root and root:IsA("BasePart")) then
+		return list, where
+	end
+	local ownerPosition = root.Position
+	if PlayerCombatState.isDowned(owner) then
+		where[owner] = ownerPosition
+		table.insert(list, {
+			Id = owner,
+			IsOwner = true,
+			Distance = flat(ownerPosition - position).Magnitude,
+			Taken = takenByOther(bot, owner),
+		})
+	end
+	for _, other in bySession[bot.SessionId] or {} do
+		local near = (other.Root.Position - ownerPosition).Magnitude <= BotConfig.Revive.MaxDistanceFromOwner
+		if other ~= bot and other.Down and not other.Removed and near then
+			where[other] = other.Root.Position
+			table.insert(list, {
+				Id = other,
+				IsOwner = false,
+				Distance = flat(other.Root.Position - position).Magnitude,
+				Taken = takenByOther(bot, other),
+			})
+		end
+	end
+	return list, where
+end
+
+-- The facts ReviveRules checks when this bot revives `target` (its player or another bot).
+local function botReviveFacts(bot: Bot, target: any, distance: number, held: number?): ReviveRules.ReviveFacts
+	local targetDowned, sameRun
+	if target == bot.Owner then
+		local run = DungeonService:GetRun(bot.Owner)
+		targetDowned = PlayerCombatState.isDowned(bot.Owner)
+		sameRun = run ~= nil and run.Id == bot.SessionId
+	else
+		local other = target :: Bot
+		targetDowned = other.Down and not other.Removed
+		sameRun = other.SessionId == bot.SessionId
+	end
+	return {
+		Self = target == bot,
+		TargetDowned = targetDowned,
+		SameRun = sameRun,
+		ReviverAlive = not bot.Removed,
+		ReviverDowned = bot.Down,
+		Distance = distance,
+		Mana = bot.Mana,
+		Cost = ReviveRules.reviveCost(bot.MaxMana, REVIVE.ManaCostFraction),
+		OtherReviver = false,
+		HeldSeconds = held,
+	}
+end
+
+-- The hold is complete and checked: stand them up, then pay (only on success).
+local function finishRevive(bot: Bot, target: any, facts: ReviveRules.ReviveFacts)
+	if target == bot.Owner then
+		local handler = reviveHandler
+		if handler and handler(bot.Owner, bot.SessionId, bot.Name) then
+			bot.Mana -= facts.Cost
+		end
+	else
+		local other = target :: Bot
+		standUpBot(other, ReviveRules.reviveHealth(other.MaxHealth, REVIVE.HealthFraction))
+		bot.Mana -= facts.Cost
+		print(`[VOIDRA][Bot] {bot.Name} revived {other.Name} in {bot.SessionId}`)
+		notifyOwner(other, "BotBackUp")
+	end
+end
+
+-- Reviving. Returns true if the bot is busy with a revive, false to fight or follow.
+local function reviveSomeone(bot: Bot, now: number): boolean
+	local cost = ReviveRules.reviveCost(bot.MaxMana, REVIVE.ManaCostFraction)
+	local enough = bot.Mana >= cost
+	local candidates, where = reviveCandidates(bot)
+	local chosen = BotBrain.chooseRevive(candidates, bot.ReviveTarget, enough)
+	if chosen ~= bot.ReviveTarget then
+		bot.ReviveTarget = chosen
+		bot.ReviveStartedAt = nil
+	end
+	if chosen == nil then
+		return false
+	end
+
+	local point = where[chosen]
+	local distance = flat(point - bot.Root.Position).Magnitude
+	local startedAt = bot.ReviveStartedAt
+	local held = if startedAt then now - startedAt else nil
+	local action = BotBrain.reviveAction(
+		{ Distance = distance, EnoughMana = enough, HeldSeconds = held },
+		{ ReachDistance = BotConfig.Revive.ReachDistance, HoldSeconds = REVIVE.HoldSeconds }
+	)
+	if action == "Approach" then
+		bot.ReviveStartedAt = nil
+		bot.Humanoid.WalkSpeed = BotConfig.Follow.RunSpeed
+		bot.Humanoid:MoveTo(point)
+	elseif action == "Wait" or action == "Hold" then
+		stop(bot)
+		face(bot, point)
+	elseif action == "Start" then
+		stop(bot)
+		face(bot, point)
+		local ok = ReviveRules.checkStart(botReviveFacts(bot, chosen, distance, nil), LIMITS)
+		if ok then
+			bot.ReviveStartedAt = now
+		end
+	elseif action == "Finish" then
+		local facts = botReviveFacts(bot, chosen, distance, held)
+		local ok = ReviveRules.checkFinish(facts, LIMITS)
+		stopReviving(bot)
+		if ok then
+			finishRevive(bot, chosen, facts)
+		end
 	end
 	bot.LastAction = action
 	return true
@@ -499,14 +877,19 @@ local function act(bot: Bot, action: BotBrain.Action, root: BasePart?)
 	bot.LastAction = action
 end
 
-local function updateBot(bot: Bot, now: number)
+local function updateBot(bot: Bot, now: number, elapsed: number)
 	if not bot.Root.Parent then
 		-- Destroyed under the bot (for example fallen out of the world).
 		warn(`[VOIDRA][Bot] {bot.Name} in {bot.SessionId} was lost`)
+		local sessionId = bot.SessionId
 		removeBot(bot)
+		teamChangedLater(sessionId)
 		return
 	end
+	bot.Mana = math.min(bot.MaxMana, bot.Mana + BotConfig.Revive.ManaRegenPerSecond * elapsed)
+	showState(bot)
 	if bot.Down then
+		refreshText(bot)
 		return
 	end
 	local root = ownerRoot(bot)
@@ -517,9 +900,28 @@ local function updateBot(bot: Bot, now: number)
 
 	-- Far from the player (a fall, a sealed door): back next to them before anything else.
 	if root and toOwner > BotConfig.Follow.TeleportDistance then
+		stopReviving(bot)
 		teleport(bot, root)
 		bot.Brain = BotBrain.newState(now)
 		bot.LastAction = "Teleport"
+		return
+	end
+	-- Out of a red area first, then revive, then fight. A bot already holding a revive keeps
+	-- holding and takes the hit: a Grunt attacks about every 2 s, faster than the 3 s hold.
+	local escape = if bot.ReviveStartedAt then nil else escapePoint(bot)
+	if escape then
+		stopReviving(bot)
+		bot.Humanoid.WalkSpeed = BotConfig.Follow.RunSpeed
+		bot.Humanoid:MoveTo(escape)
+		bot.LastAction = "Dodge"
+		bot.Brain = BotBrain.newState(now)
+		refreshText(bot)
+		return
+	end
+	local reviving = reviveSomeone(bot, now)
+	refreshText(bot)
+	if reviving then
+		bot.Brain = BotBrain.newState(now)
 		return
 	end
 	if fight(bot, root, now) then
@@ -544,6 +946,7 @@ local function update(deltaTime: number)
 	if updateTimer < 1 / BotConfig.UpdateRate then
 		return
 	end
+	local elapsed = updateTimer
 	updateTimer = 0
 	-- A run that ended without telling us (should not happen): its bots go too.
 	for sessionId, group in bySession do
@@ -556,7 +959,7 @@ local function update(deltaTime: number)
 	local now = os.clock()
 	for _, bot in table.clone(bots) do
 		if not bot.Removed then
-			updateBot(bot, now)
+			updateBot(bot, now, elapsed)
 		end
 	end
 end
@@ -615,17 +1018,38 @@ end
 function BotService:Start()
 	DungeonService.PlayerEnteredRun:Connect(onPlayerEnteredRun)
 	DungeonService.PlayerLeftRun:Connect(onPlayerLeftRun)
+	DungeonService.RunCleared:Connect(onRunCleared)
 	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		reviveLimiter:forget(player)
+	end)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
 	RunService.Heartbeat:Connect(update)
 end
 
--- How many bots are in run `sessionId` (0 if none).
+-- How many bots are in run `sessionId` (0 if none), down or not.
 function BotService:CountBots(sessionId: string): number
 	local group = bySession[sessionId]
 	return if group then #group else 0
+end
+
+-- How many bots in run `sessionId` are standing (not down, not out) (P3c-M3).
+function BotService:CountStanding(sessionId: string): number
+	local count = 0
+	for _, bot in bySession[sessionId] or {} do
+		if not bot.Down and not bot.Removed then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- ReviveService gives the function that stands a downed player up when their bot revives
+-- them (P3c-M3). It returns true if it did.
+function BotService:SetReviveHandler(handler: ReviveHandler)
+	reviveHandler = handler
 end
 
 return BotService
