@@ -89,4 +89,37 @@ test("the real ProgressionConfig has one step per level and steps that grow", fu
 	end
 end)
 
+test("real config (P6-M2): level cap 20 with the Phase 6 steps", function()
+	local config: LevelRules.Config = ProgressionConfig :: any
+	equal(config.MaxLevel, 20, "cap")
+	local phase6 = { 1200, 1400, 1650, 1900, 2200, 2500, 2850, 3200, 3600, 4000 }
+	for i, step in phase6 do
+		equal(LevelRules.expToNext(9 + i, config), step, "level " .. (9 + i))
+	end
+	equal(LevelRules.expToNext(20, config), nil, "nothing past 20")
+	equal(LevelRules.totalExp(10, 0, config), 4170, "1 to 10")
+	equal(LevelRules.totalExp(20, 0, config), 28670, "1 to 20")
+end)
+
+test("real config (P6-M2): a level 10 save keeps its level and now earns towards 11", function()
+	local config: LevelRules.Config = ProgressionConfig :: any
+	local level, exp = LevelRules.repair(10, 0, config)
+	equal(level, 10, "level kept")
+	equal(exp, 0, "exp kept")
+	local newLevel, newExp, gained = LevelRules.addExp(10, 0, 1250, config)
+	equal(newLevel, 11, "level 11")
+	equal(newExp, 50, "carried over")
+	equal(gained, 1, "one level")
+	newLevel, newExp, gained = LevelRules.addExp(19, 3999, 500, config)
+	equal(newLevel, 20, "max")
+	equal(newExp, 0, "no EXP kept at the max")
+	equal(gained, 1, "one level")
+end)
+
+test("real config (P6-M2): max mana at level 20", function()
+	local config: LevelRules.Config = ProgressionConfig :: any
+	equal(LevelRules.maxMana(20, 100, config), 100 + 19 * config.ManaPerLevel, "level 20")
+	equal(LevelRules.maxMana(25, 100, config), 100 + 19 * config.ManaPerLevel, "capped")
+end)
+
 Harness.finish("LevelRules")

@@ -11,11 +11,36 @@
 
 local ProgressionConfig = {}
 
-ProgressionConfig.MaxLevel = 10
+-- P6-M2: the cap went from 10 to 20 (GDD §17.9). A level 10 save keeps its level and earns
+-- towards level 11 from 0 EXP (EXP past level 10 was never kept).
+ProgressionConfig.MaxLevel = 20
 
--- EXP needed to go up one level: ExpToNext[1] is level 1 → 2, ExpToNext[9] is 9 → 10.
--- Total 1 → 10: 4,170 EXP (about 105 grunts at 40 EXP each).
-ProgressionConfig.ExpToNext = table.freeze({ 100, 150, 220, 300, 400, 520, 660, 820, 1000 })
+-- EXP needed to go up one level: ExpToNext[1] is level 1 → 2, ExpToNext[19] is 19 → 20.
+-- Total 1 → 10: 4,170 EXP (about 105 grunts at 40 EXP each). 10 → 20: 24,500 more (P6-M2;
+-- C Rank content from P6-M6 gives more EXP). Total 1 → 20: 28,670.
+ProgressionConfig.ExpToNext = table.freeze({
+	-- levels 1 → 10
+	100,
+	150,
+	220,
+	300,
+	400,
+	520,
+	660,
+	820,
+	1000,
+	-- levels 10 → 20 (P6-M2)
+	1200,
+	1400,
+	1650,
+	1900,
+	2200,
+	2500,
+	2850,
+	3200,
+	3600,
+	4000,
+})
 
 -- Stat points given at each level-up (spent on attributes in P2-M3).
 ProgressionConfig.StatPointsPerLevel = 3
@@ -24,7 +49,7 @@ ProgressionConfig.StatPointsPerLevel = 3
 ProgressionConfig.ManaPerLevel = 5
 
 -- Attributes (GDD §6.2, P2-M3). Players spend stat points on them; the server applies the
--- effects. With 3 points per level a level-10 character has 27 points in total.
+-- effects. With 3 points per level a level-10 character has 27 points in total, level 20 has 57.
 ProgressionConfig.Attributes = table.freeze({
 	-- Order shown in the character screen. Must match ProfileSchema.ATTRIBUTE_NAMES.
 	Names = table.freeze({ "STR", "VIT", "AGI", "INT" }),

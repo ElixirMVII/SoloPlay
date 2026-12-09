@@ -122,7 +122,7 @@ the Phase 1–5 tests come first.
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P6-M1 | Class framework and the Trainer | 🧪 | Profile version 6. Test with [tests/P6-M1.md](tests/P6-M1.md) (any time) |
-| P6-M2 | Levels 11–20 | ⏳ | |
+| P6-M2 | Levels 11–20 | 🧪 | Test with [tests/P6-M2.md](tests/P6-M2.md) (any time) |
 | P6-M3 | Duelist: Riposte | ⏳ | |
 | P6-M4 | Skill 2 and Lunge | ⏳ | |
 | P6-M5 | Class trial and main quest 4 | ⏳ | |
@@ -139,6 +139,20 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M2 checklist
+
+- [x] `ProgressionConfig.MaxLevel` 20 and EXP steps 1200 … 4000 for levels 10 → 20 (GDD §17.9)
+- [x] Level 10 saves keep their level and earn towards 11 (no migration); the stat point repair
+      already works from the level
+- [x] Tests: the real curve and totals (4,170 to level 10, 28,670 to level 20), a level 10
+      save, max mana and Power at level 20; the C minimum test uses level 10 explicitly
+- [x] GDD v0.11.2 (§6.1), test checklist in Thai ([tests/P6-M2.md](tests/P6-M2.md))
+- [ ] Developer: Studio test with tests/P6-M2.md
+
+Known limits:
+- Until the C Rank content (P6-M6 to P6-M9), levels past 10 come slowly: D runs and quests
+  give the same EXP as before.
 
 ## P6-M1 checklist
 

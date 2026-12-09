@@ -5,6 +5,12 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Changed: P6-M2 level cap 20
+- The level cap is 20 (was 10). EXP for levels 10 → 20: 1200, 1400, 1650, 1900, 2200, 2500,
+  2850, 3200, 3600, 4000. Every level still gives 3 stat points and +5 max mana, and Power
+  keeps growing. Level 10 characters keep their level and start earning towards 11.
+- 4 new unit tests (387 in total).
+
 ### Added: P6-M1 classes and the Trainer
 - Every player has a class. Everyone starts as **Hunter**; the first unlockable class is the
   **Duelist** (unlocked by the Class Trial in P6-M5; for now only a Studio test command

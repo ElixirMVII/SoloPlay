@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.1
+**Document version:** 0.11.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -115,7 +115,8 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 6 is in progress.** P6-M1 (class framework and the Trainer:
   `ClassService`, profile version 6, everyone starts as Hunter) is
   written; the Duelist can be unlocked only with a Studio test command
-  until P6-M5, and plays like the Hunter until P6-M3 and P6-M4.
+  until P6-M5, and plays like the Hunter until P6-M3 and P6-M4. P6-M2
+  (level cap 20) is written.
 
 ------------------------------------------------------------------------
 
@@ -345,7 +346,7 @@ dungeons.
 
 Initial prototype target:
 
-- Level range: 1–10
+- Level range: 1–10 (Phase 2); 1–20 from P6-M2
 - Configurable EXP curve
 - Level-up feedback
 - Stat points granted on level-up
@@ -358,7 +359,12 @@ playtests):
 
 - EXP to the next level: 100, 150, 220, 300, 400, 520, 660, 820, 1000
   (levels 1→10). Extra EXP carries over; several levels can be gained at
-  once. At level 10 EXP stays at 0.
+  once. At the max level EXP stays at 0.
+- P6-M2: the cap is **20**. EXP for 10→11 … 19→20: 1200, 1400, 1650,
+  1900, 2200, 2500, 2850, 3200, 3600, 4000 (24,500 more; 28,670 in all
+  from level 1). A level 10 save keeps its level and earns towards 11
+  from 0 EXP; no migration is needed. Each level still gives 3 stat
+  points (57 at level 20) and +5 max mana; Power keeps its formula.
 - Enemies have an `ExpReward` in `EnemyConfig` (Grunt 40, training
   dummies 0 so they cannot be farmed). Every player who damaged the
   enemy during its current fight gets the full reward exactly once when
@@ -2082,6 +2088,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.2
+- P6-M2: levels 11–20 (§6.1, §17.9). `ProgressionConfig.MaxLevel` 20
+  and the Phase 6 EXP steps; level 10 saves carry on without a
+  migration. New tests: the real curve and totals, a level 10 save
+  earning towards 11, max mana and Power at level 20. Until the C Rank
+  content (P6-M6 to P6-M9), levels past 10 come slowly from D runs and
+  quests. §1.3.
 
 ### v0.11.1
 - P6-M1: class framework and the Trainer (§17.9). Profile version 6

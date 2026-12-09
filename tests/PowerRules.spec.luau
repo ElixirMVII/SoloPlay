@@ -63,12 +63,23 @@ test("real config: a level 10 character with the best Phase 2 items passes the C
 		bestDefense = math.max(bestDefense, def.Defense or 0)
 	end
 	local inputs = newCharacter()
-	inputs.Level = ProgressionConfig.MaxLevel
-	inputs.Attributes.STR = (ProgressionConfig.MaxLevel - 1) * ProgressionConfig.StatPointsPerLevel
+	inputs.Level = 10
+	inputs.Attributes.STR = (10 - 1) * ProgressionConfig.StatPointsPerLevel
 	inputs.Attack = bestAttack
 	inputs.Defense = bestDefense
 	local power = PowerRules.calculate(inputs, config)
 	equal(power >= C_RANK_MINIMUM, true, "C minimum, got " .. power)
+end)
+
+test("real config (P6-M2): Power keeps growing up to level 20", function()
+	local inputs = newCharacter()
+	inputs.Level = ProgressionConfig.MaxLevel
+	inputs.Attributes.VIT = (ProgressionConfig.MaxLevel - 1) * ProgressionConfig.StatPointsPerLevel
+	local expected = config.Base
+		+ config.PerLevel * (ProgressionConfig.MaxLevel - 1)
+		+ config.PerAttributePoint * inputs.Attributes.VIT
+	equal(ProgressionConfig.MaxLevel, 20, "cap")
+	equal(PowerRules.calculate(inputs, config), expected, "level 20, every point spent")
 end)
 
 Harness.finish("PowerRules")
