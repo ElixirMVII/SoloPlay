@@ -13,6 +13,8 @@
 	  - P4-M3: the next goal of the first session (GDD §29) under the area label, from the
 	    server's "TutorialDone" and "HunterRank" attributes: first the Tutorial Gate, then the
 	    F Rank trial. "New goal: ..." when it changes. QuestService replaces this in P4-M7.
+	  - P4-M4: between the two, while the weapon's socket is empty (no server "Core"
+	    attribute), the goal is to socket a Monster Core.
 ]]
 
 local Players = game:GetService("Players")
@@ -34,6 +36,7 @@ local goalLabel: TextLabel
 local shownName = ""
 local refreshQueued = false
 local shownGoal: string? = nil -- nil until the first goal is known
+local goalQueued = false
 
 local WorldController = {}
 
@@ -63,6 +66,8 @@ local function currentGoal(): string
 	local done = localPlayer:GetAttribute("TutorialDone")
 	if done == false then
 		return "Clear the Tutorial Gate in the Hunter Hub"
+	elseif done == true and localPlayer:GetAttribute("Core") == nil then
+		return "Socket your Monster Core (Bag, then Cores, or press V)"
 	elseif done == true and localPlayer:GetAttribute("HunterRank") == "Zero" then
 		return "Pass the F Rank trial (coming in a later update)"
 	end
@@ -70,6 +75,7 @@ local function currentGoal(): string
 end
 
 local function refreshGoal()
+	goalQueued = false
 	local goal = currentGoal()
 	goalLabel.Visible = goal ~= ""
 	goalLabel.Text = `Goal: {goal}`
@@ -141,8 +147,16 @@ function WorldController:Start()
 	localPlayer:GetAttributeChangedSignal("SafeZone"):Connect(queueRefresh)
 	refresh()
 
-	localPlayer:GetAttributeChangedSignal("TutorialDone"):Connect(refreshGoal)
-	localPlayer:GetAttributeChangedSignal("HunterRank"):Connect(refreshGoal)
+	-- These often change together (a profile loading): refresh once after them.
+	local function queueGoal()
+		if not goalQueued then
+			goalQueued = true
+			task.defer(refreshGoal)
+		end
+	end
+	localPlayer:GetAttributeChangedSignal("TutorialDone"):Connect(queueGoal)
+	localPlayer:GetAttributeChangedSignal("HunterRank"):Connect(queueGoal)
+	localPlayer:GetAttributeChangedSignal("Core"):Connect(queueGoal)
 	refreshGoal()
 
 	screenGui.Parent = localPlayer:WaitForChild("PlayerGui")

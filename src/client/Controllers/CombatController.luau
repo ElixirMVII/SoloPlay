@@ -29,6 +29,10 @@
 	  Blocked(action, reason)           this client did not send (reason: "Cooldown", "NotEnoughMana",
 	                                    "SafeZone")
 	  Evaded()                          an enemy hit landed during our dodge and did no damage
+	  CoreEffect(coreType, mana)        P4-M4: the socketed Core gave something back (the Echo
+	                                    Core: mana after a dodge that avoided a hit)
+	The Ember and Quake Cores' hits arrive as AttackResult with Action "CoreBurn" /
+	"CoreShockwave" (their areas are server parts everyone sees).
 ]]
 
 local Debris = game:GetService("Debris")
@@ -72,6 +76,7 @@ local attackResult: Signal.Signal<string, number, { Hit }> = Signal.new()
 local rejected: Signal.Signal<string> = Signal.new()
 local blocked: Signal.Signal<string, string> = Signal.new()
 local evaded: Signal.Signal<()> = Signal.new()
+local coreEffect: Signal.Signal<string, number> = Signal.new()
 
 local CombatController = {}
 
@@ -79,6 +84,7 @@ CombatController.AttackResult = attackResult
 CombatController.Rejected = rejected
 CombatController.Blocked = blocked
 CombatController.Evaded = evaded
+CombatController.CoreEffect = coreEffect
 
 -- Nil while downed too (P3b-M3): a downed player cannot act. The server checks again.
 local function getRoot(): BasePart?
@@ -349,6 +355,8 @@ local function onFeedback(kind: unknown, payload: unknown)
 		rejected:Fire(data.Reason)
 	elseif kind == "Evaded" then
 		evaded:Fire()
+	elseif kind == "CoreEffect" and type(data.Core) == "string" and type(data.Mana) == "number" then
+		coreEffect:Fire(data.Core, data.Mana)
 	end
 end
 

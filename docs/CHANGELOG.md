@@ -5,6 +5,22 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P4-M4 Core socketing
+- Your weapon has one **Core socket**. Open the **Core screen** with the bag's "Cores" button,
+  `V`, or by pressing the left stick on a controller, then press **Socket** next to a Core (or
+  **Remove** to empty the socket). The screen shows what the socketed Core does.
+- Three Monster Cores (placeholder names):
+  - **Echo Core** (from the Tutorial Gate): a dodge that avoids an enemy hit gives back 15 mana,
+    once per dodge ("Dodged! +15 mana (Echo Core)").
+  - **Ember Core**: Spin Slash leaves a burning circle for 3 seconds that hurts enemies inside.
+  - **Quake Core**: the last hit of the sword combo sends a shockwave forward (it stops at walls).
+  Only the Echo Core can be earned for now; the other two come with crafting later.
+- A socketed Core adds 20 Power.
+- After the tutorial, the goal line says "Socket your Monster Core" until you do.
+- Everything is decided on the server: only Cores you own can be socketed, and all effect damage
+  and mana are calculated there.
+- 9 new unit tests (289 in total). `docs/tests/P4-M4.md`: test checklist (Thai).
+
 ### Added: P4-M3 Tutorial Gate and the first Core
 - A **Tutorial Gate** stands in the Hunter Hub (unranked, anyone can enter). Four short rooms:
   Sword Practice (one Rift Imp), Dodge Practice (two Rift Imps with long red-area warnings) and

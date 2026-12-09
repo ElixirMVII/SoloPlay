@@ -39,6 +39,14 @@ test("each part adds its weight", function()
 	equal(PowerRules.calculate(inputs, SIMPLE), 23, "equipment")
 end)
 
+test("the socketed Core adds its Power (P4-M4)", function()
+	local inputs = newCharacter()
+	inputs.CorePower = 20
+	equal(PowerRules.calculate(inputs, SIMPLE), 30, "Core")
+	inputs.CorePower = -5
+	equal(PowerRules.calculate(inputs, SIMPLE), 10, "a bad value counts as 0")
+end)
+
 test("bad values count as 0 and the level as at least 1", function()
 	local inputs: any = { Level = 0 / 0, Attributes = { STR = -4, VIT = 1.5, AGI = "9" }, Attack = math.huge }
 	equal(PowerRules.calculate(inputs, SIMPLE), 10, "all ignored")

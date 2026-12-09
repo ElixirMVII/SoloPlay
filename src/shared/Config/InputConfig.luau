@@ -24,6 +24,8 @@ InputConfig.Actions = table.freeze({
 	"ToggleInventory",
 	-- Opens and closes the party screen (P3b-M1).
 	"ToggleParty",
+	-- Opens and closes the Monster Core screen (P4-M4).
+	"ToggleCores",
 })
 
 -- Keyboard and mouse. Keys Roblox already uses are avoided:
@@ -39,6 +41,7 @@ local keyboardMouse: { [string]: { EnumItem } } = {
 	ToggleStats = { Enum.KeyCode.C },
 	ToggleInventory = { Enum.KeyCode.B },
 	ToggleParty = { Enum.KeyCode.P },
+	ToggleCores = { Enum.KeyCode.V },
 }
 InputConfig.KeyboardMouse = table.freeze(keyboardMouse)
 
@@ -56,6 +59,8 @@ local gamepad: { [string]: { EnumItem } } = {
 	ToggleInventory = { Enum.KeyCode.DPadRight },
 	-- The left trigger: the D-pad is taken (left is the Gate prompt, P3a-M1).
 	ToggleParty = { Enum.KeyCode.ButtonL2 },
+	-- Pressing the left stick in (the D-pad and both triggers are taken).
+	ToggleCores = { Enum.KeyCode.ButtonL3 },
 }
 InputConfig.Gamepad = table.freeze(gamepad)
 
@@ -85,6 +90,8 @@ local screenButtonActions: { [string]: boolean } = {
 	ToggleStats = true,
 	ToggleInventory = true,
 	ToggleParty = true,
+	-- The "Cores" button at the top of the bag (P4-M4).
+	ToggleCores = true,
 }
 
 InputConfig.Touch = table.freeze({

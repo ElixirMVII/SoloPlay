@@ -19,6 +19,9 @@
 	    Players act only on enemies in the same context. Phase 1 puts everyone in "TestArena";
 	    the M7 test moves a player to "OtherContext" with the server Command Bar.
 	    P3a-M1: DungeonService moves players into a run's context and back with setContext.
+	  - socketed Monster Core (P4-M4): the "Core" player attribute (a CoreConfig key, or nil),
+	    set only by InventoryService. CombatService applies its effect; PowerService adds its
+	    Power.
 	  - downed (P3b-M3): set only by ReviveService. A downed player cannot act
 	    (CombatService refuses) and enemies ignore them (EnemyService). Mirrored in the
 	    player's "Downed" attribute so every client can show it.
@@ -73,6 +76,12 @@ function PlayerCombatState.getAttributePoints(player: Player, name: string): num
 		return value
 	end
 	return 0
+end
+
+-- The type of the player's socketed Core (a CoreConfig key the server set), or nil.
+function PlayerCombatState.getCore(player: Player): string?
+	local core = player:GetAttribute("Core")
+	return if type(core) == "string" and core ~= "" then core else nil
 end
 
 -- The player's context, or `default` if the server has not set one (or set a non-string).

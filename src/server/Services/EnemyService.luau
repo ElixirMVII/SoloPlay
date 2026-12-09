@@ -40,6 +40,9 @@
 	Outskirts). A marker's FacingDegrees attribute turns the enemy as it spawns (0 = facing -Z,
 	90 = facing -X, like a Gate); without it the enemy faces the middle of the test arena.
 	A player in a safe zone (WorldService, the Hunter Hub) is never noticed, chased or hit.
+
+	P4-M4: PlayerEvaded(player, enemy) fires when an enemy hit lands on a player during their
+	dodge (and does no damage). CombatService gives the Echo Core's mana then.
 ]]
 
 local Players = game:GetService("Players")
@@ -130,6 +133,7 @@ local aiTimer = 0
 
 local enemyDefeated: Signal.Signal<Combatant, { Player }> = Signal.new()
 local enemyEngaged: Signal.Signal<Combatant, Player?> = Signal.new()
+local playerEvaded: Signal.Signal<Player, Combatant> = Signal.new()
 -- P3b-M3: asked before a hit that would bring a player to 0 HP. Returns true if it handled
 -- the hit (ReviveService downs the player); the hit then does no damage.
 local lethalHitHandler: ((Player, Humanoid) -> boolean)? = nil
@@ -150,6 +154,10 @@ EnemyService.EnemyDefeated = enemyDefeated
 
 -- Fires when an enemy notices a player and starts to fight (P3a-M3): (record, player).
 EnemyService.EnemyEngaged = enemyEngaged
+
+-- Fires when an enemy hit lands during a player's dodge and does no damage (P4-M4):
+-- (player, enemy record). Handlers run inside the enemy's attack: keep them short.
+EnemyService.PlayerEvaded = playerEvaded
 
 -- The player's context (GDD §14.5). Phase 1: "TestArena" unless the M7 test changes it.
 local function playerContext(player: Player): string
@@ -698,6 +706,7 @@ local function performAttack(enemy: Enemy)
 		if PlayerCombatState.isInvulnerable(player, now) then
 			-- Dodged through the hit: no damage. Tell the player it worked.
 			combatFeedback:FireClient(player, "Evaded", { EnemyId = enemy.record.Id })
+			playerEvaded:Fire(player, enemy.record)
 		else
 			local defense = PlayerCombatState.getAttributePoints(player, "Defense")
 			local amount = InventoryRules.damageTaken(damage, defense)

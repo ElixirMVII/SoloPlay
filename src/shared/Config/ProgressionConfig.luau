@@ -45,7 +45,8 @@ ProgressionConfig.Attributes = table.freeze({
 -- (D 100, C 250 to start). A new character must already have the D minimum: Base does that.
 --   Power = Base + PerLevel × (level − 1) + PerAttributePoint × spent points
 --           + PerAttack × weapon Attack + PerDefense × armor Defense
--- Monster Cores and skills join the formula when they exist (Phase 4+).
+--           + the socketed Monster Core's Power (P4-M4, CoreConfig)
+-- Skills join the formula when there are more of them (Phase 6).
 ProgressionConfig.Power = table.freeze({
 	Base = 100,
 	PerLevel = 20,

@@ -36,6 +36,19 @@
 	before the STR bonus: (base + Attack) × (1 + STR bonus).
 	The player's context is the "ContextId" player attribute (GDD §14.5): attacks only find and
 	accept enemies in the same context.
+
+	Monster Cores (P4-M4, GDD §24): the socketed Core is the server-set "Core" player attribute
+	(InventoryService). Its effect (CoreConfig, Shared.Inventory.CoreRules) is applied here:
+	  DodgeMana (Echo)  an enemy hit that lands during the dodge (EnemyService.PlayerEvaded)
+	                    gives Mana back, at most once per dodge. Feedback "CoreEffect".
+	  BurnArea (Ember)  Spin Slash leaves a burning circle on the ground (a server part in
+	                    Workspace.Runtime.CoreEffects, seen by everyone); it burns enemies in the
+	                    same context each tick and stops early if the player leaves or changes
+	                    context. Feedback AttackResult with Action "CoreBurn".
+	  Shockwave (Quake) the last combo hit also hits a strip in front of the hit box, cut short
+	                    by the first wall; enemies the hit struck are not hit twice. Feedback
+	                    AttackResult with Action "CoreShockwave".
+	All damage is calculated here; the client only sees the results.
 ]]
 
 local Players = game:GetService("Players")
@@ -44,11 +57,14 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
+local CoreRules = require(ReplicatedStorage.Shared.Inventory.CoreRules)
 local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
+local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
@@ -59,11 +75,20 @@ local WorldService = require(script.Parent.WorldService)
 local MAX_ACTION_NAME_LENGTH = 32
 local MAX_TARGET_ID_LENGTH = 16
 local LOG_INTERVAL_SECONDS = 1
+-- Core effects (P4-M4): how far down to look for the ground under a burning area, where the
+-- burn checks for enemies above the ground (about an enemy's root height), and the thinnest
+-- shockwave worth sending (studs).
+local GROUND_RAY_LENGTH = 12
+local BURN_QUERY_HEIGHT = 2.5
+local MIN_SHOCKWAVE_LENGTH = 1
 
 type PlayerState = {
 	combo: ComboRules.State,
 	-- When each action with a cooldown may be used again (os.clock time).
 	readyAt: { [string]: number },
+	-- Accepted dodges so far, and the last one the Echo Core paid mana for (P4-M4).
+	dodges: number,
+	echoPaidFor: number?,
 	-- Rejection logging: last log time and how many were not logged since, per reason.
 	lastLog: { [string]: number },
 	suppressed: { [string]: number },
@@ -75,13 +100,15 @@ local limiter = RateLimiter.new(CombatConfig.RateLimit.Burst, CombatConfig.RateL
 local attributeConfig: AttributeRules.Config = ProgressionConfig.Attributes :: any
 local playerStates: { [Player]: PlayerState } = {}
 local manaTimer = 0
+local coreCatalog: CoreRules.Catalog = CoreConfig.Cores :: any
+local effectsFolder: Folder
 
 local CombatService = {}
 
 local function getState(player: Player): PlayerState
 	local state = playerStates[player]
 	if not state then
-		state = { combo = ComboRules.newState(), readyAt = {}, lastLog = {}, suppressed = {} }
+		state = { combo = ComboRules.newState(), readyAt = {}, dodges = 0, lastLog = {}, suppressed = {} }
 		playerStates[player] = state
 	end
 	return state
@@ -122,6 +149,176 @@ end
 
 local function contextOf(player: Player): string
 	return PlayerCombatState.getContext(player, CombatConfig.DefaultContextId)
+end
+
+-- ===== Monster Core effects (P4-M4) =====
+
+-- The socketed Core's definition, or nil (empty socket or unknown type).
+local function socketedCore(player: Player): CoreRules.Definition?
+	local coreType = PlayerCombatState.getCore(player)
+	return if coreType then coreCatalog[coreType] else nil
+end
+
+local function rgb(values: { number }): Color3
+	return Color3.fromRGB(values[1], values[2], values[3])
+end
+
+-- A see-through effect part that nothing collides with, touches or finds.
+local function effectPart(name: string, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = 0.55
+	return part
+end
+
+-- Rays for Core effects stop at walls and the ground, not at fighters or effects.
+local function wallRayParams(): RaycastParams
+	local exclude: { Instance } = { effectsFolder }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(exclude, other.Character)
+		end
+	end
+	local runtime = workspace:FindFirstChild("Runtime")
+	if runtime then
+		for _, name in { "Enemies", "Bots" } do
+			local folder = runtime:FindFirstChild(name)
+			if folder then
+				table.insert(exclude, folder)
+			end
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	return params
+end
+
+local function hitAll(
+	player: Player,
+	targets: { CombatantRegistry.Combatant },
+	damage: number,
+	skip: { [any]: boolean }?
+): { { TargetId: string, Model: Model, Damage: number } }
+	local hits = {}
+	for _, target in targets do
+		if not (skip and skip[target]) then
+			local dealt = EnemyService:ApplyDamage(target, damage, player)
+			if dealt > 0 then
+				table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
+			end
+		end
+	end
+	return hits
+end
+
+-- Echo Core: an enemy hit landed during this player's dodge. Pays once per dodge.
+local function onPlayerEvaded(player: Player)
+	local state = playerStates[player]
+	if not state then
+		return
+	end
+	local amount = CoreRules.dodgeMana(socketedCore(player), state.dodges, state.echoPaidFor)
+	if amount <= 0 then
+		return
+	end
+	state.echoPaidFor = state.dodges
+	local before = PlayerCombatState.getMana(player)
+	PlayerCombatState.setMana(player, before + amount)
+	local gained = PlayerCombatState.getMana(player) - before
+	if gained > 0 then
+		combatFeedback:FireClient(player, "CoreEffect", { Core = PlayerCombatState.getCore(player), Mana = gained })
+	end
+end
+
+-- Ember Core: Spin Slash leaves a burning circle where the player stood.
+local function startBurn(player: Player, root: BasePart, def: CoreRules.Definition, contextId: string)
+	local ticks = CoreRules.burnTicks(def)
+	if ticks <= 0 then
+		return
+	end
+	local radius = def.Radius :: number
+	local tickSeconds = def.TickSeconds :: number
+	local damage = AttributeRules.skillDamage(
+		def.Damage :: number,
+		PlayerCombatState.getAttributePoints(player, "INT"),
+		attributeConfig
+	)
+	local ground = workspace:Raycast(root.Position, Vector3.new(0, -GROUND_RAY_LENGTH, 0), wallRayParams())
+	local center = if ground then ground.Position else root.Position - Vector3.new(0, 3, 0)
+
+	local area = effectPart("BurnArea", rgb(CoreConfig.Look.BurnColor :: any))
+	area.Shape = Enum.PartType.Cylinder
+	area.Size = Vector3.new(0.2, radius * 2, radius * 2)
+	-- A cylinder's round faces point along its X axis: turn it to lie flat.
+	area.CFrame = CFrame.new(center + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	area.Parent = effectsFolder
+
+	task.spawn(function()
+		for _ = 1, ticks do
+			task.wait(tickSeconds)
+			if player.Parent ~= Players or contextOf(player) ~= contextId then
+				break
+			end
+			local targets = HitQuery.radius(center + Vector3.new(0, BURN_QUERY_HEIGHT, 0), radius, contextId)
+			local hits = hitAll(player, targets, damage, nil)
+			if #hits > 0 then
+				combatFeedback:FireClient(player, "AttackResult", { Action = "CoreBurn", Step = 0, Hits = hits })
+			end
+		end
+		area:Destroy()
+	end)
+end
+
+-- Quake Core: the last combo hit sends a shockwave along `flat` from the end of the hit box.
+local function shockwave(
+	player: Player,
+	rootPosition: Vector3,
+	flat: Vector3,
+	def: CoreRules.Definition,
+	hitDamage: number,
+	struck: { [any]: boolean },
+	contextId: string
+)
+	local damage = CoreRules.shockwaveDamage(def, hitDamage)
+	if damage <= 0 then
+		return
+	end
+	local config = CombatConfig.BasicAttack
+	local start = config.HitboxForwardOffset + config.HitboxSize.Z / 2
+	local fullLength = def.Length :: number
+	-- A wall in the way cuts the wave short, so it never hits through walls or closed doors.
+	local wall = workspace:Raycast(rootPosition, flat * (start + fullLength), wallRayParams())
+	local length = math.min(fullLength, (if wall then wall.Distance else start + fullLength) - start)
+	if length < MIN_SHOCKWAVE_LENGTH then
+		return
+	end
+	local cframe = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -(start + length / 2))
+	local size = Vector3.new(def.Width :: number, config.HitboxSize.Y, length)
+	local hits = hitAll(player, HitQuery.box(cframe, size, contextId), damage, struck)
+
+	local wave = effectPart("Shockwave", rgb(CoreConfig.Look.ShockwaveColor :: any))
+	wave.Size = Vector3.new(size.X, 0.4, size.Z)
+	wave.CFrame = cframe * CFrame.new(0, -config.HitboxSize.Y / 2, 0)
+	wave.Parent = effectsFolder
+	task.delay(CoreConfig.Look.ShockwaveShowSeconds, function()
+		wave:Destroy()
+	end)
+
+	if #hits > 0 then
+		combatFeedback:FireClient(
+			player,
+			"AttackResult",
+			{ Action = "CoreShockwave", Step = config.Combo.HitCount, Hits = hits }
+		)
+	end
 end
 
 local function basicAttack(player: Player, root: BasePart, targetId: string?)
@@ -168,15 +365,20 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 		AttributeRules.swordDamage(base, PlayerCombatState.getAttributePoints(player, "STR"), attributeConfig)
 
 	local boxCFrame = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -config.HitboxForwardOffset)
-	local hits = {}
-	for _, target in HitQuery.box(boxCFrame, config.HitboxSize, contextId) do
-		local dealt = EnemyService:ApplyDamage(target, damage, player)
-		if dealt > 0 then
-			table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
-		end
-	end
+	local targets = HitQuery.box(boxCFrame, config.HitboxSize, contextId)
+	local hits = hitAll(player, targets, damage, nil)
 
 	combatFeedback:FireClient(player, "AttackResult", { Action = "BasicAttack", Step = step, Hits = hits })
+
+	-- P4-M4: the Quake Core's shockwave on the last hit of the combo.
+	local core = socketedCore(player)
+	if core and core.Effect == "Shockwave" and step == config.Combo.HitCount then
+		local struck: { [any]: boolean } = {}
+		for _, target in targets do
+			struck[target] = true
+		end
+		shockwave(player, rootPosition, flat, core, damage, struck, contextId)
+	end
 end
 
 -- True if `action` is off cooldown (with a small network tolerance).
@@ -217,6 +419,8 @@ local function dodge(player: Player, targetId: string?)
 	)
 	-- A dodge cancels the attack recovery: the next attack starts a new combo (GDD §26).
 	state.combo = ComboRules.newState()
+	-- P4-M4: a new dodge the Echo Core can pay for once.
+	state.dodges += 1
 end
 
 local function spinSlash(player: Player, root: BasePart, targetId: string?)
@@ -242,14 +446,15 @@ local function spinSlash(player: Player, root: BasePart, targetId: string?)
 
 	local damage =
 		AttributeRules.skillDamage(config.Damage, PlayerCombatState.getAttributePoints(player, "INT"), attributeConfig)
-	local hits = {}
-	for _, target in HitQuery.radius(root.Position, config.Radius, contextOf(player)) do
-		local dealt = EnemyService:ApplyDamage(target, damage, player)
-		if dealt > 0 then
-			table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
-		end
-	end
+	local contextId = contextOf(player)
+	local hits = hitAll(player, HitQuery.radius(root.Position, config.Radius, contextId), damage, nil)
 	combatFeedback:FireClient(player, "AttackResult", { Action = "Skill1", Step = 0, Hits = hits })
+
+	-- P4-M4: the Ember Core's burning area.
+	local core = socketedCore(player)
+	if core and core.Effect == "BurnArea" then
+		startBurn(player, root, core, contextId)
+	end
 end
 
 local function setUpPlayer(player: Player)
@@ -347,6 +552,16 @@ end
 function CombatService:Init()
 	combatAction = Remotes.get("CombatAction")
 	combatFeedback = Remotes.get("CombatFeedback")
+	local runtime = workspace:FindFirstChild("Runtime")
+	if not runtime then
+		runtime = Instance.new("Folder")
+		runtime.Name = "Runtime"
+		runtime.Parent = workspace
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "CoreEffects"
+	folder.Parent = runtime
+	effectsFolder = folder
 end
 
 -- Runs once after every service has finished Init(). Connect events and start loops here.
@@ -362,6 +577,7 @@ function CombatService:Start()
 		PlayerCombatState.forget(player)
 	end)
 	RunService.Heartbeat:Connect(regenerateMana)
+	EnemyService.PlayerEvaded:Connect(onPlayerEvaded)
 end
 
 return CombatService

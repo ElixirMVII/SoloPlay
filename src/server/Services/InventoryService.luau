@@ -16,14 +16,19 @@
 	    Monster Core (a CoreConfig key) with its own GUID, up to CoreConfig.MaxCores.
 	  - InventoryRequest:FireServer("Equip", itemId)
 	    InventoryRequest:FireServer("Unequip", slot)
+	    InventoryRequest:FireServer("SocketCore", coreId)   P4-M4: puts an owned Core in the
+	                                                        weapon's one socket (swaps out the old one)
+	    InventoryRequest:FireServer("UnsocketCore")         P4-M4: empties the socket
 	    InventoryRequest:FireServer("Sync")        asks for the list again
 	The server checks every request, in order: rate limit, 1 or 2 values, a known action,
-	profile loaded, then the action's rules (InventoryRules). A refused request changes
-	nothing and is logged (at most once per second per player and reason).
+	profile loaded, then the action's rules (InventoryRules, CoreRules). A refused request
+	changes nothing and is logged (at most once per second per player and reason).
 
 	The owner gets their items through PlayerStateSync ("Inventory", { Items, Equipped,
-	MaxItems, Materials, Cores, SocketedCore }) after loading and after every change. Equipment totals are player attributes
-	(Attack, Defense) that CombatService and EnemyService read.
+	MaxItems, Materials, Cores, SocketedCore, MaxCores }) after loading and after every change.
+	Equipment totals are player attributes (Attack, Defense) that CombatService and
+	EnemyService read; the socketed Core's type is the "Core" player attribute (P4-M4), read
+	by CombatService (effects) and PowerService (Power).
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -33,6 +38,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
+local CoreRules = require(ReplicatedStorage.Shared.Inventory.CoreRules)
 local InventoryRules = require(ReplicatedStorage.Shared.Inventory.InventoryRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
@@ -47,9 +53,11 @@ local LOG_INTERVAL_SECONDS = 1
 local MAX_TEXT = 64
 local MAX_LOGGED_TEXT = 20
 
-local ACTIONS: { [string]: boolean } = { Equip = true, Unequip = true, Sync = true }
+local ACTIONS: { [string]: boolean } =
+	{ Equip = true, Unequip = true, Sync = true, SocketCore = true, UnsocketCore = true }
 
 local config: InventoryRules.Config = ItemConfig :: any
+local coreCatalog: CoreRules.Catalog = CoreConfig.Cores :: any
 
 local inventoryRequest: RemoteEvent
 local playerStateSync: RemoteEvent
@@ -81,14 +89,25 @@ local function sync(player: Player, profile: ProfileSchema.Profile)
 		Materials = table.clone(profile.Materials),
 		Cores = cores,
 		SocketedCore = profile.SocketedCore,
+		MaxCores = CoreConfig.MaxCores,
 	})
 end
 
--- Equipment totals as player attributes (read by CombatService and EnemyService).
+-- Equipment totals and the socketed Core's type as player attributes (read by CombatService,
+-- EnemyService and PowerService).
 local function publish(player: Player, profile: ProfileSchema.Profile)
 	local totals = InventoryRules.totals(profile.Items, profile.Equipped, config)
 	player:SetAttribute("Attack", totals.Attack)
 	player:SetAttribute("Defense", totals.Defense)
+	local coreType = CoreRules.socketedType(profile.Cores, profile.SocketedCore, coreCatalog)
+	if player:GetAttribute("Core") ~= coreType then
+		player:SetAttribute("Core", coreType)
+	end
+end
+
+local function coreName(coreType: string?): string
+	local def = if coreType then coreCatalog[coreType] else nil
+	return if def then def.DisplayName else tostring(coreType)
 end
 
 local function onProfileLoaded(player: Player, profile: ProfileSchema.Profile)
@@ -98,6 +117,12 @@ local function onProfileLoaded(player: Player, profile: ProfileSchema.Profile)
 	if removed > 0 then
 		warn(string.format("[VOIDRA][Inventory] %s: %d equipped item(s) could not stay equipped", player.Name, removed))
 		profile.Equipped = equipped
+	end
+	-- P4-M4: same for a socketed Core whose type the config no longer knows.
+	local socketed, unsocketed = CoreRules.repair(profile.Cores, profile.SocketedCore, coreCatalog)
+	if unsocketed then
+		warn(`[VOIDRA][Inventory] {player.Name}: the socketed Core could not stay socketed`)
+		profile.SocketedCore = socketed
 	end
 	publish(player, profile)
 	sync(player, profile)
@@ -169,11 +194,13 @@ function InventoryService:GrantCore(player: Player, coreType: string): string?
 	return id
 end
 
--- Server only: sends the player's inventory again after another service changed the profile
--- (P4-M3: RewardService's test tool). Does nothing before load.
+-- Server only: sends the player's inventory again (and sets the Attack, Defense and Core
+-- attributes again) after another service changed the profile (P4-M3: RewardService's test
+-- tool). Does nothing before load.
 function InventoryService:Resync(player: Player)
 	local profile = PlayerDataService:GetProfile(player)
 	if profile then
+		publish(player, profile)
 		sync(player, profile)
 	end
 end
@@ -243,17 +270,45 @@ local function onInventoryRequest(player: Player, ...: unknown)
 		return
 	end
 
-	if action == "Sync" then
+	if action == "Sync" or action == "UnsocketCore" then
 		if count ~= 1 then
-			reject(player, "BadArgCount", " action=Sync")
+			reject(player, "BadArgCount", " action=" .. (action :: string))
 			return
 		end
+		if action == "Sync" then
+			sync(player, profile)
+			return
+		end
+		-- P4-M4: empty the socket.
+		local old = CoreRules.socketedType(profile.Cores, profile.SocketedCore, coreCatalog)
+		if profile.SocketedCore == nil then
+			reject(player, "NothingSocketed")
+			return
+		end
+		profile.SocketedCore = nil
+		print(`[VOIDRA][Inventory] {player.Name} took {coreName(old)} out of the socket`)
+		publish(player, profile)
 		sync(player, profile)
 		return
 	end
 
 	if count ~= 2 or not Validate.isShortString(value, MAX_TEXT) then
 		reject(player, "BadValue", string.format(" action=%s value=%s", action :: string, describeValue(value)))
+		return
+	end
+
+	if action == "SocketCore" then
+		-- P4-M4: an owned Core of a known type goes in; the one there before comes out.
+		local problem = CoreRules.checkSocket(profile.Cores, profile.SocketedCore, value, coreCatalog)
+		if problem then
+			reject(player, problem, " value=" .. describeValue(value))
+			return
+		end
+		profile.SocketedCore = value :: string
+		local core = CoreRules.find(profile.Cores, value)
+		print(`[VOIDRA][Inventory] {player.Name} socketed {coreName(if core then core.Type else nil)}`)
+		publish(player, profile)
+		sync(player, profile)
 		return
 	end
 
@@ -297,6 +352,10 @@ end
 
 -- Runs once after every service has finished Init(). Connect events and start loops here.
 function InventoryService:Start()
+	-- P4-M4: a broken CoreConfig shows up at once, not in the middle of a fight.
+	for _, problem in CoreRules.checkConfig(coreCatalog, CoreConfig.Order :: any) do
+		warn(`[VOIDRA][Inventory] CoreConfig: {problem}`)
+	end
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	inventoryRequest.OnServerEvent:Connect(onInventoryRequest)
 	Players.PlayerRemoving:Connect(function(player: Player)

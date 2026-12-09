@@ -12,6 +12,7 @@
 	      onClose = function() end,
 	      onEquip = function(itemId) end,
 	      onUnequip = function(slot) end,
+	      onCoresButton = function(input) end,   -- P4-M4: the "Cores" button at the top
 	  })
 	  panel.update({ Items = { { Id = "...", Type = "HunterBlade" } }, Equipped = { Weapon = "..." }, MaxItems = 60,
 	      Materials = { MagicStone = 3 } })
@@ -37,6 +38,7 @@ export type Callbacks = {
 	onClose: () -> (),
 	onEquip: (itemId: string) -> (),
 	onUnequip: (slot: string) -> (),
+	onCoresButton: (input: InputObject) -> (),
 }
 
 export type Panel = {
@@ -58,12 +60,14 @@ local ROW_GAP = 6
 local LINE_HEIGHT = 22
 local VISIBLE_ROWS = 4
 local ACTION_WIDTH = 84
+local CORES_BUTTON_WIDTH = 72
 
 local PANEL_COLOR = Color3.fromRGB(16, 18, 26)
 local ROW_COLOR = Color3.fromRGB(32, 36, 50)
 local BUTTON_COLOR = Color3.fromRGB(46, 52, 74)
 local EQUIP_COLOR = Color3.fromRGB(70, 150, 90)
 local REMOVE_COLOR = Color3.fromRGB(150, 80, 70)
+local CORES_COLOR = Color3.fromRGB(120, 80, 190)
 local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
 local DIM_TEXT_COLOR = Color3.fromRGB(170, 175, 190)
 local TOTALS_COLOR = Color3.fromRGB(240, 200, 70)
@@ -191,8 +195,17 @@ function InventoryPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Pane
 	inner.Parent = window
 
 	local title = text(inner, "Title", 22, TEXT_COLOR)
-	title.Size = UDim2.new(1, -40, 0, TITLE_HEIGHT)
+	title.Size = UDim2.new(1, -(CORES_BUTTON_WIDTH + TITLE_HEIGHT + 16), 0, TITLE_HEIGHT)
 	title.Text = "Bag"
+
+	-- P4-M4: opens the Monster Core screen (the ToggleCores action).
+	local coresButton = button(inner, "CoresButton", "Cores", CORES_COLOR)
+	coresButton.AnchorPoint = Vector2.new(1, 0)
+	coresButton.Position = UDim2.new(1, -(TITLE_HEIGHT + 10), 0, 0)
+	coresButton.Size = UDim2.fromOffset(CORES_BUTTON_WIDTH, TITLE_HEIGHT)
+	coresButton.Activated:Connect(function(input: InputObject)
+		callbacks.onCoresButton(input)
+	end)
 
 	local close = button(inner, "Close", "X", BUTTON_COLOR)
 	close.AnchorPoint = Vector2.new(1, 0)

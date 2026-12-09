@@ -7,10 +7,15 @@
 	The bag screen (GDD §10, §13, P2-M4): shows the player's items and equipment and sends
 	equip / unequip requests. It never changes items itself: the server checks every request
 	and sends the result back through PlayerStateSync ("Inventory", { Items, Equipped,
-	MaxItems, Materials }).
+	MaxItems, Materials, Cores, SocketedCore, MaxCores }).
 
 	Opening and closing is the "ToggleInventory" action (InputConfig): B on a keyboard,
 	D-pad right on a controller, and the "Bag" button on the screen.
+
+	P4-M4: the Monster Core screen (Hud.CorePanel) shows the weapon's socket and the owned
+	Cores, and sends ("SocketCore", coreId) / ("UnsocketCore"). It opens with the
+	"ToggleCores" action: V on a keyboard, pressing the left stick on a controller, and the
+	"Cores" button at the top of the bag.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -19,12 +24,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local InputController = require(script.Parent.InputController)
+local CorePanel = require(script.Parent.Parent.Hud.CorePanel)
 local InventoryPanel = require(script.Parent.Parent.Hud.InventoryPanel)
 local Windows = require(script.Parent.Parent.Hud.Windows)
 
 local localPlayer = Players.LocalPlayer
 
 local WINDOW_NAME = "Bag"
+local CORES_WINDOW_NAME = "Cores"
 -- Same rule as the HUD: smaller on screens whose shorter side is at most this.
 local SMALL_SCREEN_MAX_AXIS = 500
 local SMALL_SCREEN_SCALE = 0.8
@@ -35,6 +42,8 @@ local request: RemoteEvent
 local stateSync: RemoteEvent
 local panel: InventoryPanel.Panel? = nil
 local current: InventoryPanel.View? = nil
+local corePanel: CorePanel.Panel? = nil
+local coresOpenedWithGamepad = false
 local openedWithGamepad = false
 
 local InventoryController = {}
@@ -80,6 +89,31 @@ local function readView(payload: unknown): InventoryPanel.View?
 	return { Items = items, Equipped = equipped, MaxItems = maxItems, Materials = materials }
 end
 
+-- The Core part of the same message (P4-M4), checked the same way.
+local function readCores(payload: unknown): CorePanel.View?
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local data = payload :: { [string]: unknown }
+	local function isText(value: unknown): boolean
+		return type(value) == "string" and #value > 0 and #value <= MAX_TEXT
+	end
+	local cores = {}
+	if type(data.Cores) == "table" then
+		for _, entry in data.Cores :: { unknown } do
+			if type(entry) == "table" then
+				local core = entry :: { [string]: unknown }
+				if isText(core.Id) and isText(core.Type) then
+					table.insert(cores, { Id = core.Id :: string, Type = core.Type :: string })
+				end
+			end
+		end
+	end
+	local socketed = if isText(data.SocketedCore) then data.SocketedCore :: string else nil
+	local maxCores = if type(data.MaxCores) == "number" then data.MaxCores :: number else #cores
+	return { Cores = cores, SocketedCore = socketed, MaxCores = maxCores }
+end
+
 local function selectFirstButton()
 	local view = panel
 	if view and view.isOpen() and openedWithGamepad then
@@ -102,6 +136,28 @@ local function setOpen(open: boolean, source: InputController.Source?)
 	end
 end
 
+local function selectFirstCoreButton()
+	local view = corePanel
+	if view and view.isOpen() and coresOpenedWithGamepad then
+		GuiService.SelectedObject = view.firstButton()
+	end
+end
+
+local function setCoresOpen(open: boolean, source: InputController.Source?)
+	local view = corePanel
+	if not view then
+		return
+	end
+	view.setOpen(open)
+	if open then
+		Windows.opened(CORES_WINDOW_NAME)
+		coresOpenedWithGamepad = source == "Gamepad"
+		selectFirstCoreButton()
+	elseif view.contains(GuiService.SelectedObject) then
+		GuiService.SelectedObject = nil
+	end
+end
+
 local function onStateSync(kind: unknown, payload: unknown)
 	if kind ~= "Inventory" then
 		return
@@ -114,9 +170,14 @@ local function onStateSync(kind: unknown, payload: unknown)
 	current = view
 	ui.setMenuVisible(true)
 	ui.update(view)
-	-- The rows were rebuilt, so a selected Equip button may be gone.
+	local cores = readCores(payload)
+	if cores and corePanel then
+		corePanel.update(cores)
+	end
+	-- The rows were rebuilt, so a selected Equip or Socket button may be gone.
 	if GuiService.SelectedObject == nil then
 		selectFirstButton()
+		selectFirstCoreButton()
 	end
 end
 
@@ -133,8 +194,12 @@ end
 local function refreshScale(camera: Camera)
 	local viewport = camera.ViewportSize
 	local shortSide = math.min(viewport.X, viewport.Y)
+	local scale = if shortSide <= SMALL_SCREEN_MAX_AXIS then SMALL_SCREEN_SCALE else 1
 	if panel then
-		panel.setScale(if shortSide <= SMALL_SCREEN_MAX_AXIS then SMALL_SCREEN_SCALE else 1)
+		panel.setScale(scale)
+	end
+	if corePanel then
+		corePanel.setScale(scale)
 	end
 end
 
@@ -150,6 +215,17 @@ function InventoryController:Init()
 	end)
 	Windows.register(WINDOW_NAME, function()
 		setOpen(false, nil)
+	end)
+	InputController:BindAction("ToggleCores", function(source: InputController.Source)
+		-- Nothing to show before the screen exists and the server has sent the Cores.
+		local view = corePanel
+		if not view or not current then
+			return
+		end
+		setCoresOpen(not view.isOpen(), source)
+	end)
+	Windows.register(CORES_WINDOW_NAME, function()
+		setCoresOpen(false, nil)
 	end)
 end
 
@@ -178,6 +254,20 @@ function InventoryController:Start()
 		end,
 		onUnequip = function(slot: string)
 			request:FireServer("Unequip", slot)
+		end,
+		onCoresButton = function(input: InputObject)
+			InputController:Trigger("ToggleCores", sourceOf(input), "CoresButton")
+		end,
+	})
+	corePanel = CorePanel.create(screenGui, {
+		onClose = function()
+			setCoresOpen(false, nil)
+		end,
+		onSocket = function(coreId: string)
+			request:FireServer("SocketCore", coreId)
+		end,
+		onUnsocket = function()
+			request:FireServer("UnsocketCore")
 		end,
 	})
 

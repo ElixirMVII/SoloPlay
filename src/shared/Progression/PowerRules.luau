@@ -8,8 +8,10 @@
 	Only the server's result counts (PowerService); the client just shows it.
 
 	  Power = Base + PerLevel × (level − 1) + PerAttributePoint × spent attribute points
-	          + PerAttack × Attack + PerDefense × Defense
+	          + PerAttack × Attack + PerDefense × Defense + CorePower
 	Unspent stat points do not count: spending them raises Power.
+	P4-M4: CorePower is the socketed Monster Core's Power (CoreConfig, through
+	Shared.Inventory.CoreRules.power); no Core adds 0.
 ]]
 
 local PowerRules = {}
@@ -28,6 +30,8 @@ export type Inputs = {
 	Attributes: { [string]: number },
 	Attack: number,
 	Defense: number,
+	-- The socketed Core's Power (P4-M4); nil counts as 0.
+	CorePower: number?,
 }
 
 -- A value that is not a whole number of at least 0 counts as 0.
@@ -49,6 +53,7 @@ function PowerRules.calculate(inputs: Inputs, config: Config): number
 		+ config.PerAttributePoint * spent
 		+ config.PerAttack * whole(inputs.Attack)
 		+ config.PerDefense * whole(inputs.Defense)
+		+ whole(inputs.CorePower)
 end
 
 return table.freeze(PowerRules)

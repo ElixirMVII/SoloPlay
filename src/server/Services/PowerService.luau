@@ -5,11 +5,12 @@
 	File:        src/server/Services/PowerService.luau
 
 	Power (GDD §6.4, §29, P2-M5): one number calculated on the server from level, spent
-	attribute points and equipment (Shared.Progression.PowerRules, weights in
-	ProgressionConfig.Power). Gates (Phase 3a) will check it before letting a party in.
+	attribute points, equipment and (P4-M4) the socketed Monster Core
+	(Shared.Progression.PowerRules, weights in ProgressionConfig.Power, Core Power in
+	CoreConfig). Gates check it before letting a party in (DungeonService).
 
 	It watches the player attributes the other services set (Level, STR, VIT, AGI, INT,
-	Attack, Defense). On the server those are the server's own values; a client that changes
+	Attack, Defense, Core). On the server those are the server's own values; a client that changes
 	its copy changes nothing here. The result is the "Power" player attribute, which the HUD
 	and the character screen show.
 ]]
@@ -18,7 +19,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local CoreRules = require(ReplicatedStorage.Shared.Inventory.CoreRules)
 local PowerRules = require(ReplicatedStorage.Shared.Progression.PowerRules)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 
@@ -26,7 +29,7 @@ local config: PowerRules.Config = ProgressionConfig.Power :: any
 local attributeNames: { string } = ProgressionConfig.Attributes.Names :: any
 
 -- Player attributes that change Power.
-local WATCHED = { "Level", "Attack", "Defense" }
+local WATCHED = { "Level", "Attack", "Defense", "Core" }
 for _, name in attributeNames do
 	table.insert(WATCHED, name)
 end
@@ -50,6 +53,7 @@ function PowerService:GetPower(player: Player): number?
 		Attributes = attributes,
 		Attack = PlayerCombatState.getAttributePoints(player, "Attack"),
 		Defense = PlayerCombatState.getAttributePoints(player, "Defense"),
+		CorePower = CoreRules.power(PlayerCombatState.getCore(player), CoreConfig.Cores :: any),
 	}, config)
 end
 

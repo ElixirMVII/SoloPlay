@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.2
+**Document version:** 0.9.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -88,8 +88,8 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 4 (vertical slice) is in progress** at the developer's request
   while the Phase 3 tests wait (§17.7). P4-M1 (the overworld graybox) is
   written: players now spawn in the Hunter Hub south of the test arena.
-  P4-M2 (Hunter rank, profile version 3) and P4-M3 (Tutorial Gate, first
-  Monster Core) are written.
+  P4-M2 (Hunter rank, profile version 3), P4-M3 (Tutorial Gate, first
+  Monster Core) and P4-M4 (Core socketing, three Cores) are written.
 
 ------------------------------------------------------------------------
 
@@ -422,6 +422,11 @@ Full class roster, class quests, and advanced class trees are post-MVP
   twice. The F Rank trial (P4-M5) calls `RankService:Promote`; no remote
   reaches it. The HUD shows the rank above the status panel and
   "Promoted to F Rank!"; the character screen shows it before the level.
+- P4-M4 Core Power: the socketed Monster Core adds its `Power` from
+  `CoreConfig` (20 for each of the first three Cores) through
+  `CoreRules.power`; an empty socket adds 0. A new character with the
+  Echo Core socketed has 120. `PowerService` watches the server-set
+  `Core` player attribute.
 
 ------------------------------------------------------------------------
 
@@ -558,6 +563,7 @@ playtest (§20.2). Values live in `CameraConfig`.
 | Bag (P2-M4) | `B` | D-pad right | "Bag" button |
 | Gate / exit prompt (P3a-M1) | hold `F` | hold D-pad left | tap and hold the prompt |
 | Party screen (P3b-M1) | `P` | `L2` | "Party" button |
+| Core screen (P4-M4) | `V` | press the left stick (`L3`) | "Cores" button at the top of the bag |
 
 - Keys Roblox already uses are left alone: movement, `Space` (jump),
   `Shift` (Shift Lock), `I`/`O` and the mouse wheel (zoom), `Tab`, `/`,
@@ -915,7 +921,8 @@ MVP interface:
 - Power display [P2] and Hunter rank display [P4]
 - Gate panel: required vs current Power, names of members who are
   short, solo / bot choice [P3]
-- Monster Core socket screen [P4]; crafting and selling screens [P5]
+- Monster Core socket screen [P4-M4: the bag's "Cores" button or `V`];
+  crafting and selling screens [P5]
 
 **PC and mobile have equal priority.** From Phase 1:
 
@@ -985,7 +992,7 @@ ReplicatedStorage
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
-│  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P5] displayed value ranges
+│  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5] displayed value ranges
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
@@ -994,6 +1001,7 @@ ReplicatedStorage
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
+│  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line (pure)
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice
@@ -1007,10 +1015,10 @@ ReplicatedStorage
 │     └─ Validate                        [P1] type / NaN / range helpers
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
-   ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
+   ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph; [P4-M4] ("CoreEffect", { Core, Mana }), Core hits as AttackResult ("CoreBurn", "CoreShockwave")
    ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...}), ("Rewards", {...}); [P4-M2] ("RankUp", { Rank })
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
-   ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4] socket / unsocket Core
+   ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4-M4] ("SocketCore", coreId) / ("UnsocketCore")
    ├─ DungeonRequest    RemoteEvent C→S  not needed so far: Gate entry, party entry and the bot choice (P3c) are ProximityPrompts
    ├─ PartyRequest      RemoteEvent C→S  [P3b] invite / accept / decline / leave / kick / sync
    └─ CraftingRequest   RemoteEvent C→S  [P5] craft Core / sell materials
@@ -1020,12 +1028,12 @@ ServerScriptService
 ├─ ServerConfig/
 │  └─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
 ├─ Services/
-│  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames
-│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn
+│  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave)
+│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
-│  ├─ PowerService                       [P2] server-side Power calculation
+│  ├─ PowerService                       [P2] server-side Power calculation; [P4-M4] socketed Core
 │  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup
 │  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute
 │  ├─ PartyService                       [P3b]
@@ -1045,7 +1053,7 @@ ServerScriptService
    ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
-   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag
+   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
    ├─ ProfileSession                     [P2] load / save one profile with retries (pure, store passed in)
@@ -1070,16 +1078,17 @@ StarterPlayer
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
 │  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message
-│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3] next goal line
+│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3] next goal line; [P4-M4] "socket your Core" goal
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
-│  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip
+│  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
 │  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
 │  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
 │  │  └─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
 │  └─ Hud/
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
-│     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController)
+│     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController); [P4-M4] "Cores" button
+│     ├─ CorePanel                       [P4-M4] Monster Core screen: socket, owned Cores (drawn for InventoryController)
 │     ├─ Windows                         [P2] one full screen open at a time
 │     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController)
 │     ├─ PartyPanel                      [P3b] party screen and "Party" button (drawn for PartyController)
@@ -1103,7 +1112,8 @@ Workspace                                (graybox from Rojo models in src/world;
 └─ Runtime/
    ├─ Enemies/                           [P1] spawned by the server (dungeon enemies too)
    ├─ Gates/                             [P3a] Gate portals built at the TestArena markers; [P4-M1] and the Overworld markers
-   └─ DungeonSessions/                   [P3a] one graybox area per run, built in code
+   ├─ DungeonSessions/                   [P3a] one graybox area per run, built in code
+   └─ CoreEffects/                       [P4-M4] the Ember Core's burning areas and the Quake Core's shockwaves (server parts)
 ```
 
 Notes:
@@ -1727,9 +1737,9 @@ Principles:
 |---|---|---|
 | Exact PC / controller key bindings | Proposed in M2, tuned in playtest | M2 |
 | Attribute reset (respec) for players | None yet; later with a cost or a safe-area rule, together with class respec | Phase 4–6 |
-| Power weights for Cores and skills | Added when Cores (Phase 4) and more skills exist; base formula in §6.4 | Phase 4 |
+| Power weights for Cores and skills | Cores: each socketed Core adds its `Power` from `CoreConfig` (20 for now, P4-M4, §6.4); skills when more exist | Cores: done (tune in playtest); skills: Phase 6 |
 | Enemy scaling per player and per bot | +60% health and +10% damage per extra player; bot = 0.5 player (P3b-M4, P3c-M3; tune in playtest) | Phase 3b–3c |
-| Final names and effects of the first three Cores | §24 proposals | Phase 4 |
+| Final names and effects of the first three Cores | Effects built in P4-M4 (§24): dodge restores mana, Spin Slash burns, last combo hit sends a shockwave; names Echo / Ember / Quake are placeholders | Names: with the story (Phase 4) |
 | F Rank trial boss design | Reuse the boss arena with a new trial boss | Phase 4 |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
 | Story, factions, god and enemy names | To be written | Phase 4 |
@@ -1781,6 +1791,16 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.9.3
+- P4-M4: Core socketing (§24, §6.4, §7.7, §13): three Cores in
+  `CoreConfig` (Echo: dodge restores mana; Ember: Spin Slash burns;
+  Quake: last combo hit sends a shockwave), `Inventory/CoreRules`,
+  `InventoryRequest` `SocketCore` / `UnsocketCore`, the `Core` player
+  attribute, effects in `CombatService` (`EnemyService.PlayerEvaded`),
+  Power counts the socketed Core, the Core screen (`Hud/CorePanel`, `V` /
+  `L3` / the bag's "Cores" button), a "socket your Core" goal (§29).
+  §14.2, §20.2, §1.3.
 
 ### v0.9.2
 - P4-M3: Tutorial Gate and the first Monster Core (§29, §24, §8): an
@@ -2080,6 +2100,33 @@ the profile, version 3, a server GUID each; at most `CoreConfig.MaxCores`
 player's own `Inventory` sync lists them. Socketing and the effect come in
 P4-M4.
 
+**P4-M4 implementation:** three Cores in `CoreConfig`, each with one
+effect, its numbers and a Power value (placeholder names; numbers to tune
+in playtest):
+
+| Core | Effect | Numbers |
+|---|---|---|
+| Echo Core | A dodge that avoids an enemy hit gives mana back | +15 mana, at most once per dodge |
+| Ember Core | Spin Slash leaves a burning circle where the player stood | radius 9, 4 damage (raised by INT) every 0.5 s for 3 s |
+| Quake Core | The last hit of the sword combo sends a shockwave forward | a 6 × 14 stud strip in front of the hit box, 50% of that hit's damage, cut short by walls; an enemy the hit already struck is not hit again |
+
+The weapon has one socket. `InventoryRequest` `("SocketCore", coreId)`
+puts an owned Core of a known type in (swapping the old one out) and
+`("UnsocketCore")` empties it; the server checks ownership with
+`CoreRules.checkSocket`, saves `SocketedCore` in the profile and sets the
+`Core` player attribute. `CombatService` applies the effect: the Echo
+Core listens to `EnemyService.PlayerEvaded` and counts dodges so it pays
+once per dodge; the Ember Core's area and the Quake Core's shockwave are
+server parts in `Workspace.Runtime.CoreEffects` that everyone sees, and
+all their damage is calculated on the server. The socketed Core adds its
+Power (§6.4). A socketed Core whose type the config no longer knows is
+taken out on load (the Core is kept). The Core screen (`Hud/CorePanel`)
+opens with the bag's "Cores" button, `V` or the left-stick press (`L3`)
+and shows the socket, what the socketed Core does and every owned Core.
+Only the Echo Core can be earned so far (the Tutorial Gate); the other
+two have no drop until crafting (Phase 5) and are granted from the
+Command Bar for tests.
+
 ## 25. Bot Companions (Phase 3c)
 - Optional. A player with no party may add bots or play true solo.
 - Target difficulty: easier than true solo, but bots must not clear the
@@ -2221,7 +2268,8 @@ in between that yields, so it happens at most once per player, ever
 rewards card says "Echo Core (your first Monster Core!)". The flag is
 copied to the `TutorialDone` player attribute; the HUD (`WorldController`)
 shows the next goal under the area label ("Clear the Tutorial Gate in the
-Hunter Hub", then "Pass the F Rank trial") and "New goal: …" when it
+Hunter Hub", then — P4-M4 — "Socket your Monster Core" while the socket
+is empty, then "Pass the F Rank trial") and "New goal: …" when it
 changes. QuestService replaces this goal line in P4-M7.
 The Hunter rank system and the F Rank trial (a trial boss reusing the
 boss arena) are built in Phase 4, so this goal is playable.

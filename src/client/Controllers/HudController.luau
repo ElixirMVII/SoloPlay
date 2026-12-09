@@ -34,6 +34,9 @@
 	P4-M2:
 	  - Hunter rank (the server's "HunterRank" player attribute) above the panel's left end;
 	    "Promoted to F Rank!" when the server sends PlayerStateSync("RankUp", { Rank }).
+	P4-M4:
+	  - Monster Cores: "Dodged! +15 mana (Echo Core)"; damage numbers for the Ember Core's
+	    burn (small) and the Quake Core's shockwave (big).
 ]]
 
 local Players = game:GetService("Players")
@@ -44,6 +47,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
@@ -97,6 +101,7 @@ local ACTION_LABELS: { [string]: string } = {
 	ToggleStats = "Stats",
 	ToggleInventory = "Bag",
 	ToggleParty = "Party",
+	ToggleCores = "Cores",
 }
 
 -- Count per input path: { KeyboardMouse = 0, Gamepad = 0, Touch = 0 }
@@ -224,7 +229,7 @@ end
 
 local function onAttackResult(action: string, step: number, hits: { CombatController.Hit })
 	-- Big orange numbers for the combo finisher and for the skill.
-	local isBig = action == "Skill1" or step == CombatConfig.BasicAttack.Combo.HitCount
+	local isBig = action ~= "CoreBurn" and (action == "Skill1" or step == CombatConfig.BasicAttack.Combo.HitCount)
 	local parts = {}
 	for _, hit in hits do
 		if typeof(hit.Model) == "Instance" and hit.Model:IsA("Model") and type(hit.Damage) == "number" then
@@ -235,6 +240,10 @@ local function onAttackResult(action: string, step: number, hits: { CombatContro
 	local summary = if #parts > 0 then table.concat(parts, ", ") else "no hit"
 	if action == "Skill1" then
 		lastCombatLine = "Spin Slash: " .. summary
+	elseif action == "CoreBurn" then
+		lastCombatLine = "Ember burn: " .. summary
+	elseif action == "CoreShockwave" then
+		lastCombatLine = "Quake shockwave: " .. summary
 	else
 		lastCombatLine = string.format("hit %d: %s", step, summary)
 	end
@@ -259,6 +268,15 @@ end
 local function onEvaded()
 	showMessage("Dodged!")
 	lastCombatLine = "dodged an enemy hit"
+	refreshDebug()
+end
+
+-- P4-M4: the socketed Core gave mana back (the Echo Core after a dodge).
+local function onCoreEffect(coreType: string, mana: number)
+	local def = CoreConfig.Cores[coreType]
+	local name = if def then def.DisplayName else "Core"
+	showMessage(`Dodged! +{math.floor(mana + 0.5)} mana ({name})`)
+	lastCombatLine = `{name}: +{mana} mana`
 	refreshDebug()
 end
 
@@ -489,6 +507,7 @@ function HudController:Start()
 	CombatController.Rejected:Connect(onRejected)
 	CombatController.Blocked:Connect(onBlocked)
 	CombatController.Evaded:Connect(onEvaded)
+	CombatController.CoreEffect:Connect(onCoreEffect)
 	TargetLockController.TargetChanged:Connect(onTargetChanged)
 	TargetLockController.LockFailed:Connect(onLockFailed)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshDebug)

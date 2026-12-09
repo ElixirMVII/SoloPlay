@@ -83,11 +83,28 @@ only after Phase 3c passes.
 | P4-M1 | Overworld graybox: Hub and Outskirts | 🧪 | Test with [tests/P4-M1.md](tests/P4-M1.md) after P3c-M4 |
 | P4-M2 | Hunter rank and profile version 3 | 🧪 | Test with [tests/P4-M2.md](tests/P4-M2.md) after P4-M1 |
 | P4-M3 | Tutorial Gate and the first Core | 🧪 | Test with [tests/P4-M3.md](tests/P4-M3.md) after P4-M2 |
-| P4-M4 | Core socketing | ⏳ | Three Cores; the tutorial Core works |
+| P4-M4 | Core socketing | 🧪 | Test with [tests/P4-M4.md](tests/P4-M4.md) after P4-M3 |
 | P4-M5 | F Rank trial and promotion | ⏳ | Promotion exactly once |
 | P4-M6 | Enemy roster to three types | ⏳ | A ranged enemy and a fast charger |
 | P4-M7 | Main quests 1–3 | ⏳ | `QuestService`, quest tracker |
 | P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+
+## P4-M4 checklist
+
+- [x] `CoreConfig`: three Cores (Echo: dodge restores mana; Ember: Spin Slash burns; Quake: last
+      combo hit sends a shockwave), effect numbers, Power 20 each
+- [x] `Inventory/CoreRules` (pure): socket checks, socket repair on load, Core Power, Echo once per
+      dodge, burn ticks, shockwave damage, config check, display line
+- [x] `InventoryRequest` `("SocketCore", coreId)` / `("UnsocketCore")`; `Core` player attribute;
+      `MaxCores` in the Inventory sync
+- [x] Effects in `CombatService` (`EnemyService.PlayerEvaded` for the Echo Core); burning area and
+      shockwave as server parts in `Workspace.Runtime.CoreEffects`; shockwave stops at walls
+- [x] Power counts the socketed Core (`PowerRules` `CorePower`, `PowerService` watches `Core`)
+- [x] Core screen (`Hud/CorePanel`): `V`, `L3`, or the bag's "Cores" button
+- [x] HUD: "Dodged! +15 mana (Echo Core)", burn and shockwave damage numbers; goal "Socket your
+      Monster Core" between the tutorial and the F Rank trial
+- [x] 9 new tests (289 in total); GDD v0.9.3; test checklist in Thai ([tests/P4-M4.md](tests/P4-M4.md))
+- [ ] Developer: Studio test with tests/P4-M4.md
 
 ## P4-M3 checklist
 
