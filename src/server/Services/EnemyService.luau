@@ -547,6 +547,11 @@ local function performAttack(enemy: Enemy)
 	damage = math.floor(damage + 0.5)
 	local now = os.clock()
 	for player, humanoid in hits do
+		-- Downing the last player standing fails the run at once (P3b-M3), which removes this
+		-- enemy: the rest of its attack must not touch players who were sent back.
+		if enemy.removed then
+			return
+		end
 		if PlayerCombatState.isInvulnerable(player, now) then
 			-- Dodged through the hit: no damage. Tell the player it worked.
 			combatFeedback:FireClient(player, "Evaded", { EnemyId = enemy.record.Id })
@@ -561,7 +566,7 @@ local function performAttack(enemy: Enemy)
 		end
 	end
 
-	if attack and attack.Dash then
+	if attack and attack.Dash and not enemy.removed then
 		dash(enemy, attack)
 	end
 end

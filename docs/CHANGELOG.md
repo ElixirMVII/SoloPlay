@@ -5,6 +5,13 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### P3b-M5 Phase 3b review
+- `docs/PHASE3B_REVIEW.md` (draft): isolation between parties and runs, cleanup and
+  per-member reward review, known limits, proposed Phase 3c plan (bots, after the Phase 3b
+  tests). `docs/tests/P3b-M5.md`: cross-cutting checks (Thai).
+- Fixed: when a hit downed the last player standing, the rest of that enemy's attack could
+  still hit a player who had just been sent back to the Gate.
+
 ### Added: P3b-M4 Enemy scaling
 - Dungeon enemies get stronger with more players: each player after the first adds 60% of an
   enemy's health and 10% of its damage (two players: Grunt 192 HP, three: 264 HP). Set when

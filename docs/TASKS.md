@@ -58,7 +58,18 @@ Test Phase 3b only after Phase 3a passes. Studio tests need Test → Clients and
 | P3b-M2 | Party runs: the leader takes the party into one run | 🧪 | Test with [tests/P3b-M2.md](tests/P3b-M2.md) after P3b-M1 |
 | P3b-M3 | Downed and revive | 🧪 | Test with [tests/P3b-M3.md](tests/P3b-M3.md) after P3b-M2 |
 | P3b-M4 | Enemy scaling by party size, disconnects | 🧪 | Test with [tests/P3b-M4.md](tests/P3b-M4.md) after P3b-M3. Leaving one player out of a run was built early, in P3b-M2 |
-| P3b-M5 | Phase 3b review | ⏳ | |
+| P3b-M5 | Phase 3b review | 🔨 | Draft in [PHASE3B_REVIEW.md](PHASE3B_REVIEW.md); cross-cutting tests in [tests/P3b-M5.md](tests/P3b-M5.md) |
+
+## P3b-M5 checklist
+
+- [x] Code review: isolation between parties and runs, cleanup, rewards for each member
+      once ([PHASE3B_REVIEW.md](PHASE3B_REVIEW.md) §3–§5)
+- [x] Fix: downing the last player standing failed the run and removed the attacking enemy
+      mid-attack; the rest of the attack could still hit a player who had just been sent back
+- [x] Cross-cutting test checklist in Thai ([tests/P3b-M5.md](tests/P3b-M5.md))
+- [x] Proposed Phase 3c plan (review §9); Phase 3c waits for the Phase 3b tests (GDD §17
+      phase gates)
+- [ ] Developer: P3b-M1 to P3b-M4 tests, then tests/P3b-M5.md; results go into review §6
 
 ## P3b-M4 checklist
 

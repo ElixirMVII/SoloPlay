@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.7.3
+**Document version:** 0.7.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -78,9 +78,9 @@ original worldbuilding, enemies, quests, and visual identity.
 
 - **Phase 0 (pre-production): complete.** Decisions are recorded in §3
   and §20.
-- **Phases 1, 2 and 3a are written and wait for Studio tests; Phase 3b
-  is in progress** (the developer asked to keep building with the
-  recommended options). Live milestone status is in `docs/TASKS.md`;
+- **Phases 1 to 3b are written and wait for Studio tests** (the developer
+  asked to keep building with the recommended options). Phase 3c (bots)
+  waits for the Phase 3b tests (phase gates, §17). Live milestone status is in `docs/TASKS.md`;
   setup steps are in `docs/SETUP.md`; test checklists are in
   `docs/tests/`.
 
@@ -1503,6 +1503,18 @@ Same-server parties only (§12); downed and revive follow §9.1.
 | P3b-M4 | Scaling and disconnects | Enemy health and damage scale with party size (`DungeonConfig`); a member who leaves is removed and the run continues; an empty run is cleaned up at once |
 | P3b-M5 | Phase 3b review | Two- to four-player tests: isolation between parties, cleanup, rewards for each member exactly once |
 
+### 17.6 Phase 3c — Proposed Milestones
+
+Proposed in the Phase 3b review (v0.7.4, `docs/PHASE3B_REVIEW.md` §9).
+Starts only after Phase 3b passes its tests (phase gates below).
+
+| # | Milestone | Done when |
+|---|---|---|
+| P3c-M1 | Bots: spawn and follow (`BotService`) | Up to 2 bots in a one-player run only (chosen at the Gate); server-owned, same `ContextId`, follow the player in the central AI loop |
+| P3c-M2 | Bot combat | Bots attack with ~50% of a player's damage and step out of clear telegraphs; they cannot clear the dungeon for the player |
+| P3c-M3 | Bot revive, downed bots | Same mana rule; downed bots can be revived; player and all bots down = failed; a bot counts as 0.5 player for scaling; no rewards and no Power check for bots |
+| P3c-M4 | Phase 3c review | Solo with 0, 1 and 2 bots: difficulty, cleanup, no rewards for bots |
+
 ### Phase gates
 - Do not build the dungeon until the combat sandbox is fun and stable.
 - Do not build the Open World until the graybox dungeon loop works.
@@ -1660,6 +1672,12 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.7.4
+- P3b-M5: Phase 3b review drafted (`docs/PHASE3B_REVIEW.md`). An enemy
+  attack now stops when its run fails in the middle of it. Phase 3c
+  milestones proposed (§17.6); they start after the Phase 3b tests pass
+  (phase gates).
 
 ### v0.7.3
 - P3b-M4: enemy scaling (§8): +60% health and +10% damage per extra
