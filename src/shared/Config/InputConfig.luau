@@ -18,6 +18,8 @@ InputConfig.Actions = table.freeze({
 	"Skill1",
 	"LockTarget",
 	"CycleTarget",
+	-- Opens and closes the character screen (P2-M3).
+	"ToggleStats",
 })
 
 -- Keyboard and mouse. Keys Roblox already uses are avoided:
@@ -30,6 +32,7 @@ local keyboardMouse: { [string]: { EnumItem } } = {
 	Skill1 = { Enum.KeyCode.E },
 	LockTarget = { Enum.UserInputType.MouseButton3, Enum.KeyCode.Z },
 	CycleTarget = { Enum.KeyCode.X },
+	ToggleStats = { Enum.KeyCode.C },
 }
 InputConfig.KeyboardMouse = table.freeze(keyboardMouse)
 
@@ -42,6 +45,8 @@ local gamepad: { [string]: { EnumItem } } = {
 	Skill1 = { Enum.KeyCode.ButtonY },
 	LockTarget = { Enum.KeyCode.ButtonR1 },
 	CycleTarget = { Enum.KeyCode.ButtonL1 },
+	-- D-pad down (D-pad up may open Roblox's emote menu). Check in the Studio gamepad test.
+	ToggleStats = { Enum.KeyCode.DPadDown },
 }
 InputConfig.Gamepad = table.freeze(gamepad)
 
@@ -65,11 +70,18 @@ local touchButtons: { [string]: TouchButton } = {
 	CycleTarget = { Label = "Next", Offset = Vector2.new(45, 275), Size = 56 },
 }
 
+-- Actions that have their own button elsewhere on the screen (a menu button for every device),
+-- so they get no button in the right-thumb group.
+local screenButtonActions: { [string]: boolean } = {
+	ToggleStats = true,
+}
+
 InputConfig.Touch = table.freeze({
 	-- Same rule Roblox uses to pick its smaller jump button: shorter screen side <= 500 px.
 	SmallScreenMaxAxis = 500,
 	SmallScreenScale = 0.6,
 	Buttons = table.freeze(touchButtons),
+	ScreenButtonActions = table.freeze(screenButtonActions),
 })
 
 -- In Studio only: show the input debug panel (which action fired, from which device).

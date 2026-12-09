@@ -5,6 +5,25 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P2-M3 Attributes and stat points
+- Character screen (`StatsController`, `Hud/StatsPanel`): a "Stats" button on the right
+  edge (with the number of unspent points) or key C / D-pad down opens it; `+` spends one
+  point.
+- `AttributeRequest` remote, checked on the server by `ProgressionService`.
+- Effects: STR +3% sword damage, VIT +5 max HP, AGI −2% dodge cooldown (max −25%),
+  INT +3% skill damage per point. Saved with the profile; saved points are checked
+  against the level when a profile loads.
+- `AttributeRules` (pure, Lune-tested) and `CombatConfig.PlayerHealth`.
+- Server-only `ProgressionService:ResetAttributes` for testing.
+- 16 new unit tests (132 in total).
+- `docs/tests/P2-M3.md`: test checklist (Thai).
+
+### Changed
+- HP bar also updates when max HP changes; the Dodge cooldown shown and predicted
+  follows AGI.
+- `ToggleStats` added to the input actions (M2 checklist table updated).
+- SETUP Test 1 and the Explorer list match the current 8 client modules.
+
 ### Added: P2-M2 EXP and levels 1–10
 - `ProgressionService`: defeating an enemy gives its EXP once to every
   player who damaged it in that fight; levels 1–10 with carry-over; each

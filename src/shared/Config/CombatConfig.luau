@@ -24,6 +24,12 @@ CombatConfig.ServerActions = table.freeze({
 	Skill1 = true,
 })
 
+-- Player HP at 0 VIT (GDD §6.2). The server sets the character's Humanoid.MaxHealth;
+-- VIT adds ProgressionConfig.Attributes.MaxHealthPerVIT per point.
+CombatConfig.PlayerHealth = table.freeze({
+	Max = 100,
+})
+
 -- Mana (GDD §7.2). Server-owned: the server keeps it in the player's "Mana" attribute.
 CombatConfig.Mana = table.freeze({
 	Max = 100,

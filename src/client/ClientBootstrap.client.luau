@@ -33,4 +33,5 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"AnimationController",
 	"CombatController",
 	"HudController",
+	"StatsController", -- character screen; uses InputController
 })

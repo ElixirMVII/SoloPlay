@@ -27,6 +27,8 @@ Remotes.Directions = table.freeze({
 	CombatAction = "ClientToServer",
 	-- (kind: string, payload: table)  hit results and rejections
 	CombatFeedback = "ServerToClient",
+	-- (attributeName: string, amount: number)  spend stat points, GDD §6.2 (P2-M3)
+	AttributeRequest = "ClientToServer",
 })
 
 -- Server only. Creates ReplicatedStorage.Remotes and one RemoteEvent per entry above.

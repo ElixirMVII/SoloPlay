@@ -9,6 +9,9 @@
 	    dodge; EnemyService checks it before an enemy hit damages a player.
 	  - mana: kept in the player's "Mana" and "MaxMana" attributes. Only the server's value
 	    counts; a client that changes its own copy changes nothing on the server.
+	  - attributes (P2-M3): STR, VIT, AGI, INT player attributes, set only by
+	    ProgressionService from the saved profile. CombatService reads them for damage and
+	    cooldowns.
 	  - context (GDD §14.5, M7): the player's "ContextId" attribute, set only by the server.
 	    Players act only on enemies in the same context. Phase 1 puts everyone in "TestArena";
 	    the M7 test moves a player to "OtherContext" with the server Command Bar.
@@ -51,6 +54,16 @@ function PlayerCombatState.setMana(player: Player, mana: number)
 	if clamped ~= PlayerCombatState.getMana(player) then
 		player:SetAttribute("Mana", clamped)
 	end
+end
+
+-- Points in an attribute ("STR", "VIT", "AGI", "INT"); 0 before the profile has loaded or if
+-- the value is not a whole number of at least 0.
+function PlayerCombatState.getAttributePoints(player: Player, name: string): number
+	local value = player:GetAttribute(name)
+	if type(value) == "number" and value >= 0 and value % 1 == 0 then
+		return value
+	end
+	return 0
 end
 
 -- The player's context, or `default` if the server has not set one (or set a non-string).

@@ -145,18 +145,26 @@ ServerScriptService
 ├─ Bootstrap
 └─ Services
    ├─ CombatService
-   └─ EnemyService
+   ├─ EnemyService
+   ├─ PlayerDataService
+   └─ ProgressionService
 StarterPlayer
 └─ StarterPlayerScripts
    ├─ ClientBootstrap
-   └─ Controllers
-      ├─ CameraController
-      ├─ CombatController
-      ├─ HudController
-      ├─ InputController
-      ├─ TargetLockController
-      └─ TouchControlsController
+   ├─ Controllers
+   │  ├─ AnimationController
+   │  ├─ CameraController
+   │  ├─ CombatController
+   │  ├─ HudController
+   │  ├─ InputController
+   │  ├─ StatsController
+   │  ├─ TargetLockController
+   │  └─ TouchControlsController
+   └─ Hud
+      ├─ StatsPanel
+      └─ StatusBars
 ```
+(รายการนี้ตรงกับโค้ดล่าสุด ถ้าทดสอบ milestone เก่า บางชื่ออาจยังไม่มีซึ่งปกติ)
 
 ---
 
@@ -180,21 +188,23 @@ StarterPlayer
 [VOIDRA][Server] Start 3/4 ProgressionService
 [VOIDRA][Server] Start 4/4 CombatService
 [VOIDRA][Server] Ready: 4 module(s) in 0.000 s
-[VOIDRA][Client] Init 1/7 InputController
-[VOIDRA][Client] Init 2/7 TouchControlsController
-[VOIDRA][Client] Init 3/7 CameraController
-[VOIDRA][Client] Init 4/7 TargetLockController
-[VOIDRA][Client] Init 5/7 AnimationController
-[VOIDRA][Client] Init 6/7 CombatController
-[VOIDRA][Client] Init 7/7 HudController
-[VOIDRA][Client] Start 1/7 InputController
-[VOIDRA][Client] Start 2/7 TouchControlsController
-[VOIDRA][Client] Start 3/7 CameraController
-[VOIDRA][Client] Start 4/7 TargetLockController
-[VOIDRA][Client] Start 5/7 AnimationController
-[VOIDRA][Client] Start 6/7 CombatController
-[VOIDRA][Client] Start 7/7 HudController
-[VOIDRA][Client] Ready: 7 module(s) in 0.000 s
+[VOIDRA][Client] Init 1/8 InputController
+[VOIDRA][Client] Init 2/8 TouchControlsController
+[VOIDRA][Client] Init 3/8 CameraController
+[VOIDRA][Client] Init 4/8 TargetLockController
+[VOIDRA][Client] Init 5/8 AnimationController
+[VOIDRA][Client] Init 6/8 CombatController
+[VOIDRA][Client] Init 7/8 HudController
+[VOIDRA][Client] Init 8/8 StatsController
+[VOIDRA][Client] Start 1/8 InputController
+[VOIDRA][Client] Start 2/8 TouchControlsController
+[VOIDRA][Client] Start 3/8 CameraController
+[VOIDRA][Client] Start 4/8 TargetLockController
+[VOIDRA][Client] Start 5/8 AnimationController
+[VOIDRA][Client] Start 6/8 CombatController
+[VOIDRA][Client] Start 7/8 HudController
+[VOIDRA][Client] Start 8/8 StatsController
+[VOIDRA][Client] Ready: 8 module(s) in 0.000 s
 ```
 
    ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้ม

@@ -24,6 +24,9 @@
 	P2-M2:
 	  - Level and EXP bar (from the server's Level / Exp player attributes), "+40 EXP" and
 	    "Level up!" when they grow.
+	P2-M3:
+	  - The HP bar follows max HP changes (VIT); the Dodge cooldown shade uses the AGI cooldown.
+	    The character screen itself is StatsController.
 ]]
 
 local Players = game:GetService("Players")
@@ -79,6 +82,7 @@ local ACTION_LABELS: { [string]: string } = {
 	Skill1 = "Skill",
 	LockTarget = "Lock target",
 	CycleTarget = "Next target",
+	ToggleStats = "Stats",
 }
 
 -- Count per input path: { KeyboardMouse = 0, Gamepad = 0, Touch = 0 }
@@ -86,7 +90,7 @@ type Counts = { [string]: number }
 
 local screenGui: ScreenGui
 local bars: StatusBars.Bars
-local healthConnection: RBXScriptConnection? = nil
+local healthConnections: { RBXScriptConnection } = {}
 -- Last level / EXP shown, to work out how much was gained (nil until the profile loads).
 local shownLevel: number? = nil
 local shownExp = 0
@@ -294,21 +298,28 @@ local function watchHealth(character: Model)
 	if character ~= localPlayer.Character or not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
-	if healthConnection then
-		healthConnection:Disconnect()
-		healthConnection = nil
+	for _, connection in healthConnections do
+		connection:Disconnect()
 	end
-	bars.setHealth(humanoid.Health, humanoid.MaxHealth)
-	healthConnection = humanoid.HealthChanged:Connect(function(health: number)
-		bars.setHealth(health, humanoid.MaxHealth)
-	end)
+	table.clear(healthConnections)
+	local function show()
+		bars.setHealth(humanoid.Health, humanoid.MaxHealth)
+	end
+	show()
+	table.insert(healthConnections, humanoid.HealthChanged:Connect(show))
+	-- Max HP changes with VIT (P2-M3), sometimes without a change in HP.
+	table.insert(healthConnections, humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(show))
 end
 
 -- Every frame: how long until Dodge and Skill are ready (server time, so it matches the server).
 local function refreshCooldowns()
 	local now = workspace:GetServerTimeNow()
-	bars.setCooldown("Dodge", CombatController:GetReadyAt("Dodge") - now, CombatConfig.Dodge.CooldownSeconds)
-	bars.setCooldown("Skill1", CombatController:GetReadyAt("Skill1") - now, CombatConfig.Skill1.CooldownSeconds)
+	bars.setCooldown("Dodge", CombatController:GetReadyAt("Dodge") - now, CombatController:GetCooldownSeconds("Dodge"))
+	bars.setCooldown(
+		"Skill1",
+		CombatController:GetReadyAt("Skill1") - now,
+		CombatController:GetCooldownSeconds("Skill1")
+	)
 end
 
 local function refreshScale(camera: Camera)

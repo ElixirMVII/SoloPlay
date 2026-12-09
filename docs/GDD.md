@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.5.1
+**Document version:** 0.5.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -284,16 +284,35 @@ playtests):
 
 ### 6.2 Attributes
 
-| Attribute | Intended effect (initial proposal) |
+| Attribute | Effect (P2-M3 starting values, in `ProgressionConfig.Attributes`) |
 |---|---|
-| STR | Physical (sword) damage |
-| AGI | Attack speed or dodge cooldown (pick one during balancing) |
-| VIT | Max HP |
-| INT | Skill damage |
+| STR | Sword (basic attack) damage +3% per point |
+| VIT | Max HP +5 per point (100 at 0 VIT) |
+| AGI | Dodge cooldown −2% per point, at most −25% (decided v0.5.2) |
+| INT | Skill damage +3% per point |
 
 Max mana and mana regeneration scale with **level** in the MVP, not with
-an attribute, to avoid stacking several effects on INT. Exact formulas
-are open for combat prototyping.
+an attribute, to avoid stacking several effects on INT.
+
+P2-M3 implementation:
+
+- Damage after a bonus is rounded to a whole number.
+- **AGI = dodge cooldown**, not attack speed. Attack speed would change
+  the combo timing that the client predicts and the server checks
+  (`ComboRules`) and the animation speed, and it would overlap with STR
+  (both raise damage per second). Dodge cooldown gives AGI its own,
+  defensive role. The cap keeps dodge spam from making the player
+  untouchable (i-frames last 0.3 s plus up to 0.15 s for ping).
+- Players spend points in the character screen (`StatsController`,
+  key C, D-pad down, or the "Stats" button). Each request goes through
+  the `AttributeRequest` remote and is checked on the server: rate
+  limit, argument count, profile loaded, known attribute, whole amount
+  1–10, enough points.
+- Spent + unspent points must equal `(level − 1) × 3`; the server
+  repairs saved data that does not match (for example after a config
+  change) and logs it.
+- Players cannot take points back yet (§20.2). A server-only
+  `ProgressionService:ResetAttributes` exists for testing.
 
 ### 6.3 Class Unlock System
 
@@ -732,6 +751,7 @@ ReplicatedStorage
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
 │  ├─ Combat/TargetSelection             [P1] soft lock rules: best target, next target, release
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
+│  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -741,6 +761,7 @@ ReplicatedStorage
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
    ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
    ├─ PlayerStateSync   RemoteEvent S→C  [P2] profile, Power, rank, inventory updates
+   ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
    ├─ InventoryRequest  RemoteEvent C→S  [P2] equip / unequip; [P4] socket / unsocket Core
    ├─ DungeonRequest    RemoteEvent C→S  [P3a] enter (gate, bot count) / leave
    ├─ PartyRequest      RemoteEvent C→S  [P3b] create / invite / accept / leave / kick
@@ -795,14 +816,17 @@ StarterPlayer
 │  │  ├─ TargetLockController            [P1]
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
-│  │  └─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] Power
+│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power
+│  │  └─ StatsController                 [P2] character screen: attributes, spend stat points
 │  └─ Hud/
-│     └─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
+│     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
+│     └─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 └─ StarterCharacterScripts/
    └─ Health (empty Script)              [P1] disables Roblox's default HP regeneration
 
 PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 ├─ HUD (ScreenGui)                       [P1] HudController
+├─ Stats (ScreenGui)                     [P2] StatsController
 └─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (geometry lives in the place file, not in Rojo)
@@ -1320,6 +1344,7 @@ Principles:
 | First skill | Spin Slash (area around player) |
 | Death in dungeon | Downed → teammate or bot revive (costs 30% of max mana); all down = fail; true solo = fail |
 | Death in overworld | Respawn at Hub, no penalty |
+| AGI effect (v0.5.2) | Dodge cooldown (§6.2) |
 | Terminology | Keep Hunter / Gate / letter ranks (§29); shadow summon removed |
 | Name (v0.4) | VOIDRA |
 | Signature system (v0.4) | Monster Cores |
@@ -1343,7 +1368,7 @@ Principles:
 | Decision | Current proposal | Decide by |
 |---|---|---|
 | Exact PC / controller key bindings | Proposed in M2, tuned in playtest | M2 |
-| AGI effect | Attack speed or dodge cooldown | Phase 2 |
+| Attribute reset (respec) for players | None yet; later with a cost or a safe-area rule, together with class respec | Phase 4–6 |
 | Power formula and weights | Level + attributes + equipment + Core + skills; new character ≥ D minimum | Phase 2 |
 | Enemy scaling per player and per bot | Bot = partial player (value in config) | Phase 3b–3c |
 | Final names and effects of the first three Cores | §24 proposals | Phase 4 |
@@ -1399,6 +1424,13 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.5.2
+- P2-M3: attribute effects and values (§6.2). AGI decided: dodge
+  cooldown (§20.1). Stat points are spent through the `AttributeRequest`
+  remote in a new character screen (`StatsController`, `StatsPanel`);
+  `Progression/AttributeRules` added (§14.2). Player attribute reset
+  added to the open questions (§20.2).
 
 ### v0.5.1
 - P2-M2: EXP and levels 1–10 (§6.1): EXP curve, `ExpReward` per enemy,

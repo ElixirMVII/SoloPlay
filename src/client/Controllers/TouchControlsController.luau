@@ -123,7 +123,7 @@ function TouchControlsController:Init()
 		local layout = InputConfig.Touch.Buttons[actionName]
 		if layout then
 			createButton(actionName, layout).Parent = container
-		else
+		elseif not InputConfig.Touch.ScreenButtonActions[actionName] then
 			warn(`[VOIDRA][Touch] {actionName} has no touch button in InputConfig.Touch.Buttons`)
 		end
 	end

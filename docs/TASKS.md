@@ -28,10 +28,33 @@ Test Phase 2 only after Phase 1 passes.
 |---|---|---|---|
 | P2-M1 | Player data: profile, session lock, saving | 🧪 | Test with [tests/P2-M1.md](tests/P2-M1.md); needs the Group and VOIDRA Dev published (SETUP §1.5) |
 | P2-M2 | EXP and levels 1–10 | 🧪 | Test with [tests/P2-M2.md](tests/P2-M2.md) after P2-M1 |
-| P2-M3 | Attributes and stat points | ⏳ | |
+| P2-M3 | Attributes and stat points | 🧪 | Test with [tests/P2-M3.md](tests/P2-M3.md) after P2-M2 |
 | P2-M4 | Inventory and equipment basics | ⏳ | |
 | P2-M5 | Server-side Power | ⏳ | |
 | P2-M6 | Phase 2 review | ⏳ | |
+
+## P2-M3 checklist
+
+- [x] Decision: AGI shortens the dodge cooldown (GDD §6.2, §20.1)
+- [x] `ProgressionConfig.Attributes`: STR +3% sword damage, VIT +5 max HP, AGI −2% dodge
+      cooldown (max −25%), INT +3% skill damage per point; `CombatConfig.PlayerHealth`
+- [x] `Shared.Progression.AttributeRules`: spend checks, effects, point repair, effect text
+- [x] `AttributeRequest` remote; `ProgressionService` checks rate limit, argument count,
+      loaded profile, attribute name, amount and points; logs refusals once per second
+- [x] Effects on the server: `CombatService` (STR, INT damage; AGI dodge cooldown),
+      `ProgressionService` (VIT → `Humanoid.MaxHealth`, also on respawn)
+- [x] Saved points are checked against the level when a profile loads
+- [x] Character screen: `StatsController` + `Hud/StatsPanel`, "Stats" button with a points
+      badge, `ToggleStats` action (C, D-pad down); the mouse is freed while it is open
+- [x] HUD: HP bar follows max HP; Dodge cooldown uses AGI
+- [x] Lune tests: AttributeRules, `getAttributePoints` (132 tests in total pass)
+- [x] Test checklist in Thai ([tests/P2-M3.md](tests/P2-M3.md))
+- [ ] Developer: Tests 1–7 in tests/P2-M3.md (gamepad part of Test 6 optional)
+
+Known limits:
+- Players cannot take points back yet (GDD §20.2); `ResetAttributes` is a server-only test tool.
+- The client is not told why a request was refused (only modified clients or very fast
+  clicking get refused); the screen catches up from the server's values within 2 seconds.
 
 ## P2-M2 checklist
 

@@ -29,6 +29,8 @@
 	  Skill1 (M6)       Spin Slash: costs mana, has a cooldown, hits everything around the player.
 	Mana and cooldowns are server-owned. Clients see them as player attributes:
 	  Mana, MaxMana, DodgeReadyAt, Skill1ReadyAt (ReadyAt = workspace:GetServerTimeNow() time).
+	Attributes (P2-M3, set by ProgressionService): STR raises sword damage, INT skill damage,
+	AGI shortens the dodge cooldown (Shared.Progression.AttributeRules).
 	The player's context is the "ContextId" player attribute (GDD §14.5): attacks only find and
 	accept enemies in the same context.
 ]]
@@ -39,7 +41,9 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
+local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
@@ -64,6 +68,7 @@ type PlayerState = {
 local combatAction: RemoteEvent
 local combatFeedback: RemoteEvent
 local limiter = RateLimiter.new(CombatConfig.RateLimit.Burst, CombatConfig.RateLimit.RefillPerSecond)
+local attributeConfig: AttributeRules.Config = ProgressionConfig.Attributes :: any
 local playerStates: { [Player]: PlayerState } = {}
 local manaTimer = 0
 
@@ -154,7 +159,11 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 	-- Accepted: remember this hit for the combo timing.
 	state.combo = newCombo
 	local step = newCombo.Step
-	local damage = config.Damage[step]
+	local damage = AttributeRules.swordDamage(
+		config.Damage[step],
+		PlayerCombatState.getAttributePoints(player, "STR"),
+		attributeConfig
+	)
 
 	local boxCFrame = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -config.HitboxForwardOffset)
 	local hits = {}
@@ -196,7 +205,14 @@ local function dodge(player: Player, targetId: string?)
 	-- Invulnerable from now, plus a little for the player's network delay (capped).
 	local allowance = math.clamp(player:GetNetworkPing(), 0, config.MaxPingAllowanceSeconds)
 	PlayerCombatState.setInvulnerableUntil(player, now + config.IFrameSeconds + allowance)
-	startCooldown(player, state, "Dodge", config.CooldownSeconds, now)
+	local agi = PlayerCombatState.getAttributePoints(player, "AGI")
+	startCooldown(
+		player,
+		state,
+		"Dodge",
+		AttributeRules.dodgeCooldown(config.CooldownSeconds, agi, attributeConfig),
+		now
+	)
 	-- A dodge cancels the attack recovery: the next attack starts a new combo (GDD §26).
 	state.combo = ComboRules.newState()
 end
@@ -222,9 +238,11 @@ local function spinSlash(player: Player, root: BasePart, targetId: string?)
 	PlayerCombatState.setMana(player, mana - config.ManaCost)
 	startCooldown(player, state, "Skill1", config.CooldownSeconds, now)
 
+	local damage =
+		AttributeRules.skillDamage(config.Damage, PlayerCombatState.getAttributePoints(player, "INT"), attributeConfig)
 	local hits = {}
 	for _, target in HitQuery.radius(root.Position, config.Radius, contextOf(player)) do
-		local dealt = EnemyService:ApplyDamage(target, config.Damage, player)
+		local dealt = EnemyService:ApplyDamage(target, damage, player)
 		if dealt > 0 then
 			table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
 		end

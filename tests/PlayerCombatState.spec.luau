@@ -91,4 +91,13 @@ test("getContext falls back to the default for missing, empty or non-string valu
 	equal(PlayerCombatState.getContext(fakePlayer({ ContextId = 5 }), "TestArena"), "TestArena", "number")
 end)
 
+test("getAttributePoints reads whole numbers and treats anything else as 0", function()
+	equal(PlayerCombatState.getAttributePoints(fakePlayer({ STR = 4 }), "STR"), 4, "set")
+	equal(PlayerCombatState.getAttributePoints(fakePlayer({}), "STR"), 0, "missing")
+	equal(PlayerCombatState.getAttributePoints(fakePlayer({ STR = -2 }), "STR"), 0, "negative")
+	equal(PlayerCombatState.getAttributePoints(fakePlayer({ STR = 1.5 }), "STR"), 0, "fraction")
+	equal(PlayerCombatState.getAttributePoints(fakePlayer({ STR = 0 / 0 }), "STR"), 0, "NaN")
+	equal(PlayerCombatState.getAttributePoints(fakePlayer({ STR = "9" }), "STR"), 0, "string")
+end)
+
 Harness.finish("PlayerCombatState")

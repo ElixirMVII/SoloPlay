@@ -33,7 +33,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
+local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local AnimationController = require(script.Parent.AnimationController)
@@ -101,6 +103,22 @@ function CombatController:GetReadyAt(action: string): number
 		return math.max(fromServer, predicted)
 	end
 	return fromServer
+end
+
+-- Full cooldown of an action in seconds, as the server will set it (AGI shortens Dodge, P2-M3).
+-- Only used to predict and draw the cooldown; the server decides.
+function CombatController:GetCooldownSeconds(action: string): number
+	if action == "Dodge" then
+		local agi = numberAttribute("AGI")
+		return AttributeRules.dodgeCooldown(
+			CombatConfig.Dodge.CooldownSeconds,
+			agi,
+			ProgressionConfig.Attributes :: any
+		)
+	elseif action == "Skill1" then
+		return CombatConfig.Skill1.CooldownSeconds
+	end
+	return 0
 end
 
 local function isReady(action: string): boolean
@@ -242,7 +260,7 @@ local function onDodge()
 		return
 	end
 
-	predictCooldown("Dodge", CombatConfig.Dodge.CooldownSeconds)
+	predictCooldown("Dodge", CombatController:GetCooldownSeconds("Dodge"))
 	AnimationController:Play("Dodge")
 	dash(root, direction.Unit)
 	-- Same as the server: a dodge ends the current combo.
@@ -290,7 +308,7 @@ local function onSkill1()
 		blocked:Fire("Skill1", "NotEnoughMana")
 		return
 	end
-	predictCooldown("Skill1", CombatConfig.Skill1.CooldownSeconds)
+	predictCooldown("Skill1", CombatController:GetCooldownSeconds("Skill1"))
 	AnimationController:Play("SpinSlash")
 	showSpin(root)
 	remote:FireServer("Skill1")
