@@ -111,6 +111,12 @@ test("each problem gives its reason", function()
 				f.FreeSlot = false
 			end,
 		},
+		{
+			Reason = "NotLeader",
+			Change = function(f)
+				f.NotPartyLeader = true
+			end,
+		},
 	}
 	for _, case in cases do
 		local facts = goodFacts()
@@ -134,6 +140,66 @@ test("the first problem wins: loading before being in a run before low Power", f
 	facts.InRun = false
 	_, reason = DungeonRules.checkEntry(facts, 100)
 	equal(reason, "LowPower")
+end)
+
+test("a party member must be the leader to open a Gate, checked before the rest", function()
+	local facts = goodFacts()
+	facts.NotPartyLeader = false
+	equal(DungeonRules.checkEntry(facts, 100), true, "leader or no party")
+	facts.NotPartyLeader = true
+	facts.Alive = false
+	facts.Power = 1
+	local _, reason = DungeonRules.checkEntry(facts, 100)
+	equal(reason, "NotLeader")
+	facts.InRun = true
+	_, reason = DungeonRules.checkEntry(facts, 100)
+	equal(reason, "InRun", "being in a run comes first")
+end)
+
+test("party members who pass come along, the others stay behind with the reason", function()
+	local far = goodFacts()
+	far.Distance = 99
+	local weak = goodFacts()
+	weak.Power = 50
+	local busy = goodFacts()
+	busy.InRun = true
+	local taken, left = DungeonRules.splitParty({
+		{ Id = 11, Facts = goodFacts() },
+		{ Id = 12, Facts = far },
+		{ Id = -3, Facts = weak },
+		{ Id = 14, Facts = busy },
+		{ Id = 15, Facts = goodFacts() },
+	}, 100)
+	equal(#taken, 2, "taken")
+	equal(taken[1], 11)
+	equal(taken[2], 15, "order kept")
+	equal(#left, 3, "left behind")
+	equal(left[1].Id, 12)
+	equal(left[1].Reason, "TooFar")
+	equal(left[2].Id, -3)
+	equal(left[2].Reason, "LowPower")
+	equal(left[3].Reason, "InRun")
+end)
+
+test("a member's own slot and leader flags do not keep them behind", function()
+	local facts = goodFacts()
+	facts.FreeSlot = false
+	facts.NotPartyLeader = true
+	local taken, left = DungeonRules.splitParty({ { Id = 1, Facts = facts } }, 100)
+	equal(#taken, 1)
+	equal(#left, 0)
+	equal(facts.FreeSlot, false, "the caller's facts are not changed")
+	local none, noneLeft = DungeonRules.splitParty({}, 100)
+	equal(#none, 0)
+	equal(#noneLeft, 0)
+end)
+
+test("a NaN distance keeps a member behind", function()
+	local facts = goodFacts()
+	facts.Distance = 0 / 0
+	local taken, left = DungeonRules.splitParty({ { Id = 1, Facts = facts } }, 100)
+	equal(#taken, 0)
+	equal(left[1].Reason, "TooFar")
 end)
 
 test("a run starts, becomes active and ends", function()
@@ -340,6 +406,8 @@ test("session numbers are sensible", function()
 	equal(session.MaxSessions >= 1, true, "areas")
 	equal(session.MaxRunSeconds >= 5 * 60, true, "time limit above the D target")
 	equal(session.EnterCooldownSeconds > 0, true, "cooldown")
+	local gate = DungeonConfig.Gate
+	equal(gate.PartyGatherDistance >= gate.PromptDistance, true, "party members may stand further back than the leader")
 	-- The first area must be off the 2048-stud baseplate (-1024..1024).
 	equal(math.abs(session.AreaOrigin.X) > 1024 + 100, true, "away from the baseplate")
 end)

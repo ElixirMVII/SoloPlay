@@ -18,6 +18,10 @@
 
 	Room progress (P3a-M2): each room counts its living enemies. The defeat that brings a room
 	to 0 clears it exactly once (its door opens). The run is cleared when every room is.
+
+	Party runs (P3b-M2): only the party leader can open a Gate. Each other member is checked
+	like the leader (splitParty), from further away; those who pass come along, the others
+	stay behind with the reason. Nobody joins a run once it has started.
 ]]
 
 export type SessionState = "Starting" | "Active" | "Cleared" | "Ended"
@@ -26,7 +30,7 @@ export type SessionState = "Starting" | "Active" | "Cleared" | "Ended"
 export type Outcome = "Ready" | "Cleared" | "Failed" | "Left" | "TimedOut" | "Disconnected" | "Cancelled" | "Closed"
 
 -- Why a Gate refused a player.
-export type EntryRefusal = "NotLoaded" | "InRun" | "Dead" | "TooFar" | "Cooldown" | "LowPower" | "Full"
+export type EntryRefusal = "NotLoaded" | "InRun" | "NotLeader" | "Dead" | "TooFar" | "Cooldown" | "LowPower" | "Full"
 
 -- What the server measured about a player who used a Gate.
 export type EntryFacts = {
@@ -38,6 +42,18 @@ export type EntryFacts = {
 	CoolingDown: boolean, -- entered too recently
 	Power: number?, -- nil before the data has loaded
 	FreeSlot: boolean, -- an area is free for a new run
+	NotPartyLeader: boolean?, -- in a party but not its leader (P3b-M2)
+}
+
+-- A party member to check when the leader opens a Gate (P3b-M2).
+export type MemberCheck = {
+	Id: number, -- the member's UserId
+	Facts: EntryFacts, -- measured from the member's own position and data
+}
+
+export type LeftBehind = {
+	Id: number,
+	Reason: EntryRefusal,
 }
 
 export type RoomSize = { X: number, Z: number }
@@ -89,6 +105,9 @@ function DungeonRules.checkEntry(facts: EntryFacts, minPower: number): (boolean,
 	if facts.InRun then
 		return false, "InRun"
 	end
+	if facts.NotPartyLeader then
+		return false, "NotLeader"
+	end
 	if not facts.Alive then
 		return false, "Dead"
 	end
@@ -106,6 +125,26 @@ function DungeonRules.checkEntry(facts: EntryFacts, minPower: number): (boolean,
 		return false, "Full"
 	end
 	return true, nil
+end
+
+-- Which party members come along when their leader opens a Gate (P3b-M2): each one must
+-- pass checkEntry on their own facts (their FreeSlot and NotPartyLeader are ignored: the
+-- leader has the area and is the one opening it). Keeps the order given.
+function DungeonRules.splitParty(members: { MemberCheck }, minPower: number): ({ number }, { LeftBehind })
+	local taken: { number } = {}
+	local left: { LeftBehind } = {}
+	for _, member in members do
+		local facts = table.clone(member.Facts)
+		facts.FreeSlot = true
+		facts.NotPartyLeader = false
+		local ok, reason = DungeonRules.checkEntry(facts, minPower)
+		if ok then
+			table.insert(taken, member.Id)
+		else
+			table.insert(left, { Id = member.Id, Reason = reason or "NotLoaded" })
+		end
+	end
+	return taken, left
 end
 
 -- The run's next state after `outcome`, or nil if that outcome does not apply now

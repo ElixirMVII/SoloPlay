@@ -17,7 +17,9 @@
 	    the boss model's Health / MaxHealth attributes (copies of the server's values).
 	  - Messages: PlayerStateSync("DungeonNotice", { Reason, Power, Required }) when a Gate
 	    refuses the player or something happens in the run (a door opens, the run is
-	    cleared), and a line when a run ends.
+	    cleared), and a line when a run ends. P3b-M2 adds party messages: Name (a teammate
+	    who left the run), Detail (why the player stayed behind) and Count (how many
+	    teammates stayed behind).
 	  - Rewards (P3a-M4): PlayerStateSync("Rewards", { Materials, Item, BagFull }) shows what
 	    the server gave for a cleared run, for REWARD_SECONDS. The server already added them
 	    to the profile; this is only the message.
@@ -51,6 +53,7 @@ local NOTICES: { [string]: string } = {
 	TooFar = "Move closer to the Gate",
 	Cooldown = "Wait a moment before entering again",
 	Full = "All dungeon areas are busy. Try again soon",
+	NotLeader = "Only your party leader can open the Gate",
 	OpenFailed = "The Gate could not open. Try again",
 	-- Events in a run (P3a-M2).
 	DoorOpened = "The door is open",
@@ -65,6 +68,24 @@ local RESULTS: { [string]: string } = {
 	TimedOut = "Time is up. You were sent back",
 	Cancelled = "The run was cancelled",
 	Closed = "The Gate closed. You were sent back",
+	-- The run goes on without the player (P3b-M2).
+	Defeated = "You were defeated. Your party fights on",
+	Missed = "You could not enter the dungeon",
+}
+
+-- Why the party entered without the player (DungeonRules.EntryRefusal, P3b-M2).
+local LEFT_BEHIND: { [string]: string } = {
+	NotLoaded = "your data is still loading",
+	InRun = "you are in another dungeon",
+	Dead = "you were defeated",
+	TooFar = "you were too far from the Gate",
+	Cooldown = "you entered a moment ago",
+}
+
+-- Party events in a run (P3b-M2). {Name} is the teammate's display name.
+local MEMBER_NOTICES: { [string]: string } = {
+	MemberDefeated = "{Name} was defeated",
+	MemberLeft = "{Name} left the dungeon",
 }
 
 type RunView = {
@@ -259,10 +280,26 @@ local function onStateSync(kind: unknown, payload: unknown)
 		end
 		local data = payload :: { [string]: unknown }
 		local reason = data.Reason
+		local power = if type(data.Power) == "number" then data.Power else 0
+		local required = if type(data.Required) == "number" then data.Required else 0
 		if reason == "LowPower" then
-			local power = if type(data.Power) == "number" then data.Power else 0
-			local required = if type(data.Required) == "number" then data.Required else 0
 			HudController:ShowMessage(`Not enough Power: {power} / {required}`, NOTICE_SECONDS)
+		elseif reason == "LeftBehind" then
+			local detail = data.Detail
+			local why = if detail == "LowPower"
+				then `your Power is {power} / {required}`
+				elseif type(detail) == "string" and LEFT_BEHIND[detail] then LEFT_BEHIND[detail]
+				else "you could not come along"
+			HudController:ShowMessage(`Your party entered without you: {why}`, NOTICE_SECONDS * 2)
+		elseif reason == "PartyLeftBehind" then
+			local count = if type(data.Count) == "number" then math.floor(data.Count) else 0
+			if count > 0 then
+				local who = if count == 1 then "1 teammate" else `{count} teammates`
+				HudController:ShowMessage(`{who} could not come along`, NOTICE_SECONDS)
+			end
+		elseif type(reason) == "string" and MEMBER_NOTICES[reason] then
+			local name = if isText(data.Name) then data.Name :: string else "A teammate"
+			HudController:ShowMessage((string.gsub(MEMBER_NOTICES[reason], "{Name}", name)), NOTICE_SECONDS)
 		elseif type(reason) == "string" and NOTICES[reason] then
 			HudController:ShowMessage(NOTICES[reason], NOTICE_SECONDS)
 		end

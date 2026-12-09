@@ -51,6 +51,9 @@ DungeonConfig.Gate = table.freeze({
 	DistanceSlack = 6,
 	-- Players who leave appear this far in front of the Gate.
 	ReturnDistance = 8,
+	-- When a party leader opens the Gate, members within this distance of it come along
+	-- (P3b-M2). The server adds DistanceSlack, as for the leader.
+	PartyGatherDistance = 40,
 })
 
 DungeonConfig.Session = table.freeze({

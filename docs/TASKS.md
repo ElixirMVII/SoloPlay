@@ -55,10 +55,24 @@ Test Phase 3b only after Phase 3a passes. Studio tests need Test → Clients and
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P3b-M1 | Parties: invite, accept, leave, kick, party UI | 🧪 | Test with [tests/P3b-M1.md](tests/P3b-M1.md) after P3a-M5 |
-| P3b-M2 | Party runs: the leader takes the party into one run | ⏳ | |
+| P3b-M2 | Party runs: the leader takes the party into one run | 🧪 | Test with [tests/P3b-M2.md](tests/P3b-M2.md) after P3b-M1 |
 | P3b-M3 | Downed and revive | ⏳ | |
-| P3b-M4 | Enemy scaling by party size, disconnects | ⏳ | |
+| P3b-M4 | Enemy scaling by party size, disconnects | ⏳ | Leaving one player out of a run was built early, in P3b-M2 |
 | P3b-M5 | Phase 3b review | ⏳ | |
+
+## P3b-M2 checklist
+
+- [x] Only the party leader opens a Gate (`NotLeader`)
+- [x] Members within `DungeonConfig.Gate.PartyGatherDistance` (40 studs) who pass the same
+      checks enter the same run (`DungeonRules.splitParty`, 4 new unit tests); the others
+      stay behind and are told why; the leader is told how many stayed
+- [x] No joining a run in progress
+- [x] Death, exit portal or leaving the game takes one player out; the run goes on; the last
+      one out ends it with their outcome
+- [x] Teammates outside the boss arena are brought in when it seals
+- [x] Rewards: every player still in the run when it is cleared, once each (unchanged)
+- [x] Test checklist in Thai ([tests/P3b-M2.md](tests/P3b-M2.md))
+- [ ] Developer: Studio test with 2–3 players
 
 ## P3b-M1 checklist
 

@@ -45,7 +45,21 @@
 	    dungeonId, players): the players still in the run. RewardService gives the rewards;
 	    runId is a GUID that no other run on any server shares (the reward's grant id).
 
-	Solo only in Phase 3a: one player per run. Parties come in Phase 3b.
+	P3b-M2 (party runs):
+	  - A player in a party can open a Gate only as its leader ("NotLeader"). The leader is
+	    checked as before; every other member is checked the same way from their own position
+	    and data (DungeonRules.splitParty), within DungeonConfig.Gate.PartyGatherDistance of
+	    the Gate. Those who pass enter the same run; the others stay behind and are told why
+	    ("LeftBehind"), and the leader is told how many stayed ("PartyLeftBehind").
+	  - Nobody joins a run after it has opened, party or not.
+	  - A player who dies, uses an exit portal or leaves the game leaves the run alone; the
+	    others go on ("MemberDefeated", "MemberLeft"). The last player out ends the run with
+	    their outcome (Failed, Left, Disconnected), as in Phase 3a. Downed and revive replace
+	    death in a party in P3b-M3.
+	  - When the boss arena seals, living teammates still outside it are brought in, so
+	    nobody is shut out of the fight.
+	  - Rewards are unchanged: every player still in the run when it is cleared gets their own
+	    reward once (RewardService, one grant per profile).
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -65,6 +79,7 @@ local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombat
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local EnemyService = require(script.Parent.EnemyService)
+local PartyService = require(script.Parent.PartyService)
 local PowerService = require(script.Parent.PowerService)
 
 type GateEntry = {
@@ -81,10 +96,11 @@ type Session = {
 	Gate: GateEntry,
 	Slot: number,
 	State: DungeonRules.SessionState,
-	Players: { Player },
+	Players: { Player }, -- the players still in the run
 	Area: DungeonBuilder.Area?,
 	EndsAt: number, -- workspace:GetServerTimeNow() time
 	Connections: { RBXScriptConnection },
+	Watches: { [Player]: { RBXScriptConnection } }, -- each player's character (P3b-M2)
 	Progress: DungeonRules.Progress, -- living enemies per room (P3a-M2)
 	EnemyRoom: { [CombatantRegistry.Combatant]: number }, -- which room each enemy belongs to
 	Boss: CombatantRegistry.Combatant?, -- the last room's boss (P3a-M3)
@@ -149,9 +165,17 @@ local function maxPromptDistance(): number
 	return DungeonConfig.Gate.PromptDistance + DungeonConfig.Gate.DistanceSlack
 end
 
-local function notice(player: Player, reason: string, power: number?, required: number?)
+-- PlayerStateSync("DungeonNotice", { Reason, Power, Required, ... }). `extra` may add Power,
+-- Required, Name, Detail or Count.
+local function notice(player: Player, reason: string, extra: { [string]: any }?)
 	if player.Parent == Players then
-		stateSync:FireClient(player, "DungeonNotice", { Reason = reason, Power = power or 0, Required = required or 0 })
+		local data: { [string]: any } = { Reason = reason, Power = 0, Required = 0 }
+		if extra then
+			for key, value in extra do
+				data[key] = value
+			end
+		end
+		stateSync:FireClient(player, "DungeonNotice", data)
 	end
 end
 
@@ -222,6 +246,12 @@ local function endRun(session: Session, outcome: DungeonRules.Outcome)
 		connection:Disconnect()
 	end
 	table.clear(session.Connections)
+	for _, watch in session.Watches do
+		for _, connection in watch do
+			connection:Disconnect()
+		end
+	end
+	table.clear(session.Watches)
 
 	for _, player in session.Players do
 		if sessionOf[player] == session then
@@ -248,21 +278,69 @@ local function endRun(session: Session, outcome: DungeonRules.Outcome)
 	end
 end
 
+local function unwatch(session: Session, player: Player)
+	local watch = session.Watches[player]
+	if watch then
+		for _, connection in watch do
+			connection:Disconnect()
+		end
+		session.Watches[player] = nil
+	end
+end
+
+-- Takes one player out of a run that goes on without them (P3b-M2). When they are the last
+-- player in it, the run ends with `outcome` instead, as in Phase 3a. `result` is what their
+-- own HUD shows when the run goes on (for example "Defeated"). Safe to call twice.
+local function leaveRun(session: Session, player: Player, outcome: DungeonRules.Outcome, result: string?)
+	if sessionOf[player] ~= session or DungeonRules.isEnded(session.State) then
+		return
+	end
+	local index = table.find(session.Players, player)
+	if not index then
+		return
+	end
+	if #session.Players <= 1 then
+		endRun(session, outcome)
+		return
+	end
+
+	table.remove(session.Players, index)
+	sessionOf[player] = nil
+	unwatch(session, player)
+	local shown = result or outcome
+	if player.Parent == Players and outcome ~= "Disconnected" then
+		PlayerCombatState.setContext(player, CombatConfig.DefaultContextId)
+		local character = livingParts(player)
+		if character then
+			character:PivotTo(session.Gate.Built.ReturnCFrame)
+		end
+		local view = runView(session, shown)
+		view.Active = false
+		view.BossId = nil
+		view.BossName = nil
+		stateSync:FireClient(player, "Dungeon", view)
+	end
+	print(`[VOIDRA][Dungeon] {player.Name} left {session.Id}: {shown} ({#session.Players} still in)`)
+	local reason = if outcome == "Failed" then "MemberDefeated" else "MemberLeft"
+	for _, other in session.Players do
+		notice(other, reason, { Name = player.DisplayName })
+	end
+	sendRun(session)
+end
+
 local function watchCharacter(session: Session, player: Player, humanoid: Humanoid)
-	-- Solo: HP 0 means the run failed (GDD §9.1). Parties (Phase 3b) get a downed state.
-	table.insert(
-		session.Connections,
+	unwatch(session, player)
+	session.Watches[player] = {
+		-- HP 0 takes the player out of the run (GDD §9.1); the last one out fails it.
+		-- Downed and revive come in P3b-M3.
 		humanoid.Died:Connect(function()
-			endRun(session, "Failed")
-		end)
-	)
-	-- A character replaced some other way (for example a reset) also ends the run.
-	table.insert(
-		session.Connections,
+			leaveRun(session, player, "Failed", "Defeated")
+		end),
+		-- A character replaced some other way (for example a reset) counts the same.
 		player.CharacterRemoving:Connect(function()
-			endRun(session, "Failed")
-		end)
-	)
+			leaveRun(session, player, "Failed", "Defeated")
+		end),
+	}
 end
 
 -- Waits for the area to stream to the player, then moves them in.
@@ -280,13 +358,18 @@ local function moveIn(session: Session, player: Player)
 		warn(`[VOIDRA][Dungeon] Streaming around {session.Id} failed: {streamError}`)
 	end
 
-	-- The run may have ended while we waited (the player left the game, for example).
-	if session.State ~= "Starting" or sessionOf[player] ~= session then
+	-- The run may have ended while we waited (the player left the game, for example), or the
+	-- others may already have cleared it.
+	if sessionOf[player] ~= session then
+		return
+	end
+	if session.State ~= "Starting" and session.State ~= "Active" then
+		leaveRun(session, player, "Cancelled", "Missed")
 		return
 	end
 	local character, humanoid = livingParts(player)
 	if not character or not humanoid then
-		endRun(session, "Cancelled")
+		leaveRun(session, player, "Cancelled", "Missed")
 		return
 	end
 
@@ -296,7 +379,10 @@ local function moveIn(session: Session, player: Player)
 	character:PivotTo(entry)
 	watchCharacter(session, player, humanoid)
 
-	session.State = DungeonRules.nextState(session.State, "Ready") or session.State
+	-- The first player in makes the run Active; the others join it while it is Active.
+	if session.State == "Starting" then
+		session.State = DungeonRules.nextState(session.State, "Ready") or session.State
+	end
 	sendRun(session)
 	print(`[VOIDRA][Dungeon] {player.Name} entered {session.Id}`)
 end
@@ -316,7 +402,7 @@ local function onExitTriggered(session: Session, player: Player, panel: BasePart
 		logRefusal(player, "TooFar")
 		return
 	end
-	endRun(session, "Left")
+	leaveRun(session, player, "Left")
 end
 
 -- Every room is cleared (P3a-M2): the run is won. Runs exactly once per run.
@@ -358,6 +444,27 @@ local function clearRun(session: Session)
 	runCleared:Fire(session.Id, session.RunId, session.Gate.DungeonId, present)
 end
 
+-- Teammates who are still outside room `index` when it seals are brought in, so nobody is
+-- shut out of the boss fight (P3b-M2). Only living players who have entered the run.
+local function bringIntoRoom(session: Session, area: DungeonBuilder.Area, index: number)
+	local room = area.Rooms[index]
+	local target = DungeonBuilder.entranceCFrame(area, index)
+	if not room or not target then
+		return
+	end
+	local size = { X = room.Size.X, Z = room.Size.Z }
+	for _, player in session.Players do
+		local character, _, root = livingParts(player)
+		if character and root and player:GetAttribute("ContextId") == session.Id then
+			local offset = root.Position - room.Centre
+			if not DungeonRules.isInsideRoom(size, offset.X, offset.Z, 0) then
+				character:PivotTo(target)
+				print(`[VOIDRA][Dungeon] {player.Name} brought into the boss arena of {session.Id}`)
+			end
+		end
+	end
+end
+
 -- The boss noticed a player (P3a-M3): seal its arena so the fight cannot be escaped and reset.
 local function onEnemyEngaged(record: CombatantRegistry.Combatant)
 	local session = sessions[record.ContextId]
@@ -369,6 +476,7 @@ local function onEnemyEngaged(record: CombatantRegistry.Combatant)
 	local room = session.EnemyRoom[record]
 	if area and room then
 		DungeonBuilder.sealEntrance(area, room)
+		bringIntoRoom(session, area, room)
 	end
 	print(`[VOIDRA][Dungeon] {session.Id} boss fight started`)
 	noticeAll(session, "BossAwake")
@@ -399,7 +507,8 @@ local function onEnemyDefeated(record: CombatantRegistry.Combatant)
 	sendRun(session)
 end
 
-local function startRun(gate: GateEntry, player: Player, slot: number)
+-- Opens a run for `group` (the player who opened the Gate first, then their party members).
+local function startRun(gate: GateEntry, group: { Player }, slot: number)
 	nextSessionNumber += 1
 	local id = "Dungeon" .. nextSessionNumber
 	local session: Session = {
@@ -408,10 +517,11 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 		Gate = gate,
 		Slot = slot,
 		State = "Starting",
-		Players = { player },
+		Players = table.clone(group),
 		Area = nil,
 		EndsAt = workspace:GetServerTimeNow() + DungeonConfig.Session.MaxRunSeconds,
 		Connections = {},
+		Watches = {},
 		Progress = DungeonRules.newProgress({}),
 		EnemyRoom = {},
 		Boss = nil,
@@ -419,7 +529,9 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 	}
 	sessions[id] = session
 	usedSlots[slot] = session
-	sessionOf[player] = session
+	for _, player in group do
+		sessionOf[player] = session
+	end
 
 	local originConfig = DungeonConfig.Session.AreaOrigin
 	local origin = Vector3.new(
@@ -432,7 +544,9 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 		warn(`[VOIDRA][Dungeon] Could not build {id}: {result}`)
 		endRun(session, "Cancelled")
 		-- After endRun, so this line replaces its "run was cancelled" message.
-		notice(player, "OpenFailed")
+		for _, player in group do
+			notice(player, "OpenFailed")
+		end
 		return
 	end
 	local area = result :: DungeonBuilder.Area
@@ -466,7 +580,9 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 		-- A broken layout must never give an easy or free clear (and its rewards, P3a-M4).
 		warn(`[VOIDRA][Dungeon] {id}: {spawned} of {expected} enemies spawned; run cancelled`)
 		endRun(session, "Cancelled")
-		notice(player, "OpenFailed")
+		for _, player in group do
+			notice(player, "OpenFailed")
+		end
 		return
 	end
 	session.Progress = DungeonRules.newProgress(counts)
@@ -479,8 +595,59 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 		end
 	end)
 
-	print(`[VOIDRA][Dungeon] {player.Name} opened {id} ({gate.DungeonId}, area {slot})`)
-	task.spawn(moveIn, session, player)
+	local names = {}
+	for _, player in group do
+		table.insert(names, player.Name)
+	end
+	print(`[VOIDRA][Dungeon] {table.concat(names, ", ")} opened {id} ({gate.DungeonId}, area {slot})`)
+	for _, player in group do
+		task.spawn(moveIn, session, player)
+	end
+end
+
+-- What the server measures about `player` for this Gate (DungeonRules.checkEntry).
+local function entryFacts(gate: GateEntry, player: Player, maxDistance: number, now: number): DungeonRules.EntryFacts
+	return {
+		Loaded = player:GetAttribute("DataLoaded") == true,
+		InRun = sessionOf[player] ~= nil,
+		Alive = livingParts(player) ~= nil,
+		Distance = distanceTo(player, gate.Built.Panel),
+		MaxDistance = maxDistance,
+		CoolingDown = now < (enterAllowedAt[player] or -math.huge),
+		Power = PowerService:GetPower(player),
+		FreeSlot = true,
+	}
+end
+
+-- The leader's party members who come along, and a notice for each one who stays (P3b-M2).
+local function gatherParty(gate: GateEntry, leader: Player, members: { Player }, now: number): { Player }
+	local byId: { [number]: Player } = {}
+	local checks: { DungeonRules.MemberCheck } = {}
+	local reach = DungeonConfig.Gate.PartyGatherDistance + DungeonConfig.Gate.DistanceSlack
+	for _, member in members do
+		if member ~= leader and member.Parent == Players then
+			byId[member.UserId] = member
+			table.insert(checks, { Id = member.UserId, Facts = entryFacts(gate, member, reach, now) })
+		end
+	end
+	local taken, left = DungeonRules.splitParty(checks, gate.MinPower)
+	local group: { Player } = {}
+	for _, id in taken do
+		table.insert(group, byId[id])
+	end
+	for _, stayed in left do
+		local member = byId[stayed.Id]
+		print(`[VOIDRA][Dungeon] {member.Name} stayed behind: {stayed.Reason}`)
+		notice(member, "LeftBehind", {
+			Detail = stayed.Reason,
+			Power = PowerService:GetPower(member) or 0,
+			Required = gate.MinPower,
+		})
+	end
+	if #left > 0 then
+		notice(leader, "PartyLeftBehind", { Count = #left })
+	end
+	return group
 end
 
 local function onGateTriggered(gate: GateEntry, player: Player)
@@ -491,30 +658,32 @@ local function onGateTriggered(gate: GateEntry, player: Player)
 	end
 
 	-- 2. Everything the server knows; the client sends nothing but the prompt press.
-	local power = PowerService:GetPower(player)
 	local now = os.clock()
 	local slot = DungeonRules.freeSlot(usedSlots, DungeonConfig.Session.MaxSessions)
-	local facts: DungeonRules.EntryFacts = {
-		Loaded = player:GetAttribute("DataLoaded") == true,
-		InRun = sessionOf[player] ~= nil,
-		Alive = livingParts(player) ~= nil,
-		Distance = distanceTo(player, gate.Built.Panel),
-		MaxDistance = maxPromptDistance(),
-		CoolingDown = now < (enterAllowedAt[player] or -math.huge),
-		Power = power,
-		FreeSlot = slot ~= nil,
-	}
+	local party = PartyService:GetParty(player)
+	local facts = entryFacts(gate, player, maxPromptDistance(), now)
+	facts.FreeSlot = slot ~= nil
+	facts.NotPartyLeader = party ~= nil and party.Leader ~= player
 	local allowed, reason = DungeonRules.checkEntry(facts, gate.MinPower)
 	if not allowed or not slot then
 		local why = reason or "Full"
+		local power = facts.Power
 		logRefusal(player, why, if why == "LowPower" then ` power={power} need={gate.MinPower}` else nil)
-		notice(player, why, power, gate.MinPower)
+		notice(player, why, { Power = power or 0, Required = gate.MinPower })
 		return
 	end
 
-	-- 3. Open the run.
-	enterAllowedAt[player] = now + DungeonConfig.Session.EnterCooldownSeconds
-	startRun(gate, player, slot)
+	-- 3. The party members who come along (P3b-M2), then open the run.
+	local group = { player }
+	if party then
+		for _, member in gatherParty(gate, player, party.Members, now) do
+			table.insert(group, member)
+		end
+	end
+	for _, member in group do
+		enterAllowedAt[member] = now + DungeonConfig.Session.EnterCooldownSeconds
+	end
+	startRun(gate, group, slot)
 end
 
 local function setUpGates()
@@ -553,7 +722,7 @@ end
 local function onPlayerRemoving(player: Player)
 	local session = sessionOf[player]
 	if session then
-		endRun(session, "Disconnected")
+		leaveRun(session, player, "Disconnected")
 	end
 	enterAllowedAt[player] = nil
 	promptLimiter:forget(player)

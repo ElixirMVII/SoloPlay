@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3b-M2 Party runs
+- The party leader opens the Gate for the whole party: every member within 40 studs of the
+  Gate who passes the same checks (alive, loaded, Power, not in another run) enters the same
+  run. Members who cannot come are told why; the leader sees how many stayed behind.
+- Only the leader can open a Gate while in a party. Nobody can join a run in progress.
+- A player who is defeated, leaves through a portal or leaves the game leaves the run alone;
+  the others keep going. The run ends when the last player is out.
+- When the boss wakes, teammates still outside its arena are brought in before it seals.
+- Every player still in the run when it is cleared gets their own reward, once.
+- 4 new unit tests (226 in total).
+- `docs/tests/P3b-M2.md`: test checklist (Thai).
+
 ### Added: P3b-M1 Parties
 - Players can form parties of 2 to 4: the Party window (P, L2 on a gamepad, or the Party
   button) lists invites, members and the other players in the server.

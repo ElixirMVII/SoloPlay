@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.7.0
+**Document version:** 0.7.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -790,6 +790,24 @@ Rules for the MVP:
 - Client: the party screen (`P` / `L2` / "Party" button) and a teammate
   list with health on the left of the screen.
 
+**P3b-M2 implementation (v0.7.1):**
+- In a party only the leader opens a Gate. The leader is checked as
+  before; every other member is checked the same way from their own
+  position and data, within 40 studs of the Gate
+  (`DungeonConfig.Gate.PartyGatherDistance`, `DungeonRules.splitParty`).
+  Members who pass enter the same run; the others stay behind and are
+  told why. Nobody joins a run after it opens.
+- A player who dies, uses an exit portal or leaves the game leaves the
+  run alone and the others go on; the last player out ends the run with
+  their outcome (so a disconnect already follows the rule above). Until
+  downed/revive (P3b-M3), HP 0 in a party takes the player out of the
+  run.
+- When the boss arena seals, living teammates still outside it are
+  brought in, so nobody is shut out of the boss fight.
+- Every player still in the run when it is cleared gets their own reward
+  once (one grant per profile, §10). Changing the party during a run
+  does not change who is in the run.
+
 Important concerns: party ownership and membership validation, dungeon
 cleanup, respawn/downed behavior, exploit resistance, network ownership
 and NPC replication.
@@ -879,7 +897,7 @@ ReplicatedStorage
 │  │  ├─ EnemyConfig                     [P1] enemy definitions
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
-│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] revive, enemy scaling
+│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4] Hunter ranks
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
@@ -893,7 +911,7 @@ ReplicatedStorage
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
 │  ├─ Progression/PowerRules             [P2] the Power formula
-│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text
+│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty)
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
@@ -1622,6 +1640,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.7.1
+- P3b-M2: party runs (§12). The party leader opens the Gate for every
+  member near it who passes the checks; the others stay behind with the
+  reason. A player who dies, leaves or disconnects leaves the run alone;
+  the last one out ends it. Teammates are brought into the boss arena
+  when it seals. `DungeonConfig.Gate.PartyGatherDistance`,
+  `DungeonRules.splitParty` (§14.2).
 
 ### v0.7.0
 - Phase 3b started (§17.5) with the recommended options while earlier

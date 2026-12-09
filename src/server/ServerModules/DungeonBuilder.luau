@@ -391,6 +391,18 @@ function DungeonBuilder.sealEntrance(area: Area, index: number)
 	TweenService:Create(door, TweenInfo.new(DOOR_OPEN_SECONDS, Enum.EasingStyle.Quad), { CFrame = final }):Play()
 end
 
+-- Where a character's root stands just inside room `index`'s way in, facing into the room
+-- (P3b-M2: teammates are brought into the boss arena when it seals). Nil for unknown rooms.
+function DungeonBuilder.entranceCFrame(area: Area, index: number): CFrame?
+	local room = area.Rooms[index]
+	if not room then
+		return nil
+	end
+	local inset = math.min(6, room.Size.Z / 4)
+	local position = room.Centre + Vector3.new(0, ROOT_HEIGHT, room.Size.Z / 2 - inset)
+	return CFrame.lookAt(position, position - Vector3.new(0, 0, 1))
+end
+
 -- Opens a sealed way in again (P3a-M3: the boss is defeated).
 function DungeonBuilder.openEntrance(area: Area, index: number)
 	local room = area.Rooms[index]
