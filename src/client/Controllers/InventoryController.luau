@@ -7,7 +7,7 @@
 	The bag screen (GDD §10, §13, P2-M4): shows the player's items and equipment and sends
 	equip / unequip requests. It never changes items itself: the server checks every request
 	and sends the result back through PlayerStateSync ("Inventory", { Items, Equipped,
-	MaxItems, Materials, Cores, SocketedCore, MaxCores }).
+	MaxItems, Materials, Cores, SocketedCore, MaxCores, Gold }).
 
 	Opening and closing is the "ToggleInventory" action (InputConfig): B on a keyboard,
 	D-pad right on a controller, and the "Bag" button on the screen.
@@ -86,7 +86,10 @@ local function readView(payload: unknown): InventoryPanel.View?
 			end
 		end
 	end
-	return { Items = items, Equipped = equipped, MaxItems = maxItems, Materials = materials }
+	-- Gold (P5-M1): a whole number, 0 if missing.
+	local gold = data.Gold
+	local goldAmount = if type(gold) == "number" and gold >= 0 and gold % 1 == 0 then gold else 0
+	return { Items = items, Equipped = equipped, MaxItems = maxItems, Materials = materials, Gold = goldAmount }
 end
 
 -- The Core part of the same message (P4-M4), checked the same way.

@@ -28,6 +28,7 @@ export type StatusInput = {
 	StatPoints: number,
 	HunterRank: string,
 	Power: number?,
+	Gold: number, -- P5-M1
 	Quest: string?, -- nil when every main quest is done
 	QuestStep: number,
 	Cores: { { Id: string, Type: string } },
@@ -86,7 +87,7 @@ function DevRules.describeStatus(input: StatusInput): { string }
 	local lines = {}
 	local power = if input.Power then tostring(input.Power) else "?"
 	local progress = `level {input.Level} ({input.Exp} EXP, {input.StatPoints} stat point(s))`
-	table.insert(lines, `{input.Name}: {progress}, rank {input.HunterRank}, Power {power}`)
+	table.insert(lines, `{input.Name}: {progress}, rank {input.HunterRank}, Power {power}, Gold {input.Gold}`)
 
 	if input.Quest then
 		table.insert(lines, `Quest: {input.Quest}, step {input.QuestStep}`)

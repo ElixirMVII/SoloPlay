@@ -3251,6 +3251,62 @@
       ]
     },
     {
+      "name": "Shops",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "MarketCounter",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              8,
+              3,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  35,
+                  1.7,
+                  188.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.4,
+              0.25
+            ],
+            "Material": "WoodPlanks",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "attributes": {
+            "Shop": "Market"
+          }
+        }
+      ]
+    },
+    {
       "name": "HubSpawn",
       "className": "SpawnLocation",
       "properties": {

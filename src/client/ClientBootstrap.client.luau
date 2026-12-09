@@ -40,4 +40,5 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"PartyController", -- party screen and teammate list; uses InputController and HudController
 	"ReviveController", -- downed panel and revive prompts (Phase 3b)
 	"QuestController", -- main quest tracker (Phase 4); uses HudController
+	"ShopController", -- the Market screen: sell materials for Gold (Phase 5)
 })

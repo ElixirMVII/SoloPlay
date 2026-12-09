@@ -151,6 +151,7 @@ ServerScriptService
 └─ Services
    ├─ BotService
    ├─ CombatService
+   ├─ CraftingService  (Market: ขายวัตถุดิบเป็น Gold — P5-M1)
    ├─ DevService       (คำสั่งช่วยทดสอบ ใช้ได้เฉพาะใน Studio)
    ├─ DungeonService
    ├─ EnemyService
@@ -176,14 +177,18 @@ StarterPlayer
    │  ├─ InputController
    │  ├─ InventoryController
    │  ├─ PartyController
+   │  ├─ QuestController
    │  ├─ ReviveController
+   │  ├─ ShopController
    │  ├─ StatsController
    │  ├─ TargetLockController
    │  ├─ TouchControlsController
    │  └─ WorldController
    └─ Hud
+      ├─ CorePanel
       ├─ DungeonHud
       ├─ InventoryPanel
+      ├─ MarketPanel
       ├─ PartyList
       ├─ PartyPanel
       ├─ StatsPanel
@@ -210,67 +215,71 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/15 PlayerDataService
-[VOIDRA][Server] Init 2/15 WorldService
-[VOIDRA][Server] Init 3/15 EnemyService
-[VOIDRA][Server] Init 4/15 ProgressionService
-[VOIDRA][Server] Init 5/15 RankService
-[VOIDRA][Server] Init 6/15 InventoryService
-[VOIDRA][Server] Init 7/15 PowerService
-[VOIDRA][Server] Init 8/15 CombatService
-[VOIDRA][Server] Init 9/15 PartyService
-[VOIDRA][Server] Init 10/15 DungeonService
-[VOIDRA][Server] Init 11/15 BotService
-[VOIDRA][Server] Init 12/15 ReviveService
-[VOIDRA][Server] Init 13/15 RewardService
-[VOIDRA][Server] Init 14/15 QuestService
-[VOIDRA][Server] Init 15/15 DevService
-[VOIDRA][Server] Start 1/15 PlayerDataService
-[VOIDRA][Server] Start 2/15 WorldService
-[VOIDRA][Server] Start 3/15 EnemyService
-[VOIDRA][Server] Start 4/15 ProgressionService
-[VOIDRA][Server] Start 5/15 RankService
-[VOIDRA][Server] Start 6/15 InventoryService
-[VOIDRA][Server] Start 7/15 PowerService
-[VOIDRA][Server] Start 8/15 CombatService
-[VOIDRA][Server] Start 9/15 PartyService
-[VOIDRA][Server] Start 10/15 DungeonService
-[VOIDRA][Server] Start 11/15 BotService
-[VOIDRA][Server] Start 12/15 ReviveService
-[VOIDRA][Server] Start 13/15 RewardService
-[VOIDRA][Server] Start 14/15 QuestService
-[VOIDRA][Server] Start 15/15 DevService
+[VOIDRA][Server] Init 1/16 PlayerDataService
+[VOIDRA][Server] Init 2/16 WorldService
+[VOIDRA][Server] Init 3/16 EnemyService
+[VOIDRA][Server] Init 4/16 ProgressionService
+[VOIDRA][Server] Init 5/16 RankService
+[VOIDRA][Server] Init 6/16 InventoryService
+[VOIDRA][Server] Init 7/16 PowerService
+[VOIDRA][Server] Init 8/16 CombatService
+[VOIDRA][Server] Init 9/16 PartyService
+[VOIDRA][Server] Init 10/16 DungeonService
+[VOIDRA][Server] Init 11/16 BotService
+[VOIDRA][Server] Init 12/16 ReviveService
+[VOIDRA][Server] Init 13/16 RewardService
+[VOIDRA][Server] Init 14/16 QuestService
+[VOIDRA][Server] Init 15/16 CraftingService
+[VOIDRA][Server] Init 16/16 DevService
+[VOIDRA][Server] Start 1/16 PlayerDataService
+[VOIDRA][Server] Start 2/16 WorldService
+[VOIDRA][Server] Start 3/16 EnemyService
+[VOIDRA][Server] Start 4/16 ProgressionService
+[VOIDRA][Server] Start 5/16 RankService
+[VOIDRA][Server] Start 6/16 InventoryService
+[VOIDRA][Server] Start 7/16 PowerService
+[VOIDRA][Server] Start 8/16 CombatService
+[VOIDRA][Server] Start 9/16 PartyService
+[VOIDRA][Server] Start 10/16 DungeonService
+[VOIDRA][Server] Start 11/16 BotService
+[VOIDRA][Server] Start 12/16 ReviveService
+[VOIDRA][Server] Start 13/16 RewardService
+[VOIDRA][Server] Start 14/16 QuestService
+[VOIDRA][Server] Start 15/16 CraftingService
+[VOIDRA][Server] Start 16/16 DevService
 [VOIDRA][Dev] Studio test commands ready: game.ServerStorage.DevCommands:Invoke("help")
-[VOIDRA][Server] Ready: 15 module(s) in 0.000 s
-[VOIDRA][Client] Init 1/14 InputController
-[VOIDRA][Client] Init 2/14 TouchControlsController
-[VOIDRA][Client] Init 3/14 CameraController
-[VOIDRA][Client] Init 4/14 TargetLockController
-[VOIDRA][Client] Init 5/14 AnimationController
-[VOIDRA][Client] Init 6/14 CombatController
-[VOIDRA][Client] Init 7/14 HudController
-[VOIDRA][Client] Init 8/14 WorldController
-[VOIDRA][Client] Init 9/14 StatsController
-[VOIDRA][Client] Init 10/14 InventoryController
-[VOIDRA][Client] Init 11/14 DungeonController
-[VOIDRA][Client] Init 12/14 PartyController
-[VOIDRA][Client] Init 13/14 ReviveController
-[VOIDRA][Client] Init 14/14 QuestController
-[VOIDRA][Client] Start 1/14 InputController
-[VOIDRA][Client] Start 2/14 TouchControlsController
-[VOIDRA][Client] Start 3/14 CameraController
-[VOIDRA][Client] Start 4/14 TargetLockController
-[VOIDRA][Client] Start 5/14 AnimationController
-[VOIDRA][Client] Start 6/14 CombatController
-[VOIDRA][Client] Start 7/14 HudController
-[VOIDRA][Client] Start 8/14 WorldController
-[VOIDRA][Client] Start 9/14 StatsController
-[VOIDRA][Client] Start 10/14 InventoryController
-[VOIDRA][Client] Start 11/14 DungeonController
-[VOIDRA][Client] Start 12/14 PartyController
-[VOIDRA][Client] Start 13/14 ReviveController
-[VOIDRA][Client] Start 14/14 QuestController
-[VOIDRA][Client] Ready: 14 module(s) in 0.000 s
+[VOIDRA][Server] Ready: 16 module(s) in 0.000 s
+[VOIDRA][Client] Init 1/15 InputController
+[VOIDRA][Client] Init 2/15 TouchControlsController
+[VOIDRA][Client] Init 3/15 CameraController
+[VOIDRA][Client] Init 4/15 TargetLockController
+[VOIDRA][Client] Init 5/15 AnimationController
+[VOIDRA][Client] Init 6/15 CombatController
+[VOIDRA][Client] Init 7/15 HudController
+[VOIDRA][Client] Init 8/15 WorldController
+[VOIDRA][Client] Init 9/15 StatsController
+[VOIDRA][Client] Init 10/15 InventoryController
+[VOIDRA][Client] Init 11/15 DungeonController
+[VOIDRA][Client] Init 12/15 PartyController
+[VOIDRA][Client] Init 13/15 ReviveController
+[VOIDRA][Client] Init 14/15 QuestController
+[VOIDRA][Client] Init 15/15 ShopController
+[VOIDRA][Client] Start 1/15 InputController
+[VOIDRA][Client] Start 2/15 TouchControlsController
+[VOIDRA][Client] Start 3/15 CameraController
+[VOIDRA][Client] Start 4/15 TargetLockController
+[VOIDRA][Client] Start 5/15 AnimationController
+[VOIDRA][Client] Start 6/15 CombatController
+[VOIDRA][Client] Start 7/15 HudController
+[VOIDRA][Client] Start 8/15 WorldController
+[VOIDRA][Client] Start 9/15 StatsController
+[VOIDRA][Client] Start 10/15 InventoryController
+[VOIDRA][Client] Start 11/15 DungeonController
+[VOIDRA][Client] Start 12/15 PartyController
+[VOIDRA][Client] Start 13/15 ReviveController
+[VOIDRA][Client] Start 14/15 QuestController
+[VOIDRA][Client] Start 15/15 ShopController
+[VOIDRA][Client] Ready: 15 module(s) in 0.000 s
 ```
 
    ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้มสองบรรทัด

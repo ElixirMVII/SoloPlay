@@ -46,7 +46,7 @@ local KICK_MESSAGE = "Studio test: your profile was reset to a new player. Press
 
 local HELP = {
 	`Studio test commands (Command Bar, Server mode). local D = game.ServerStorage.{BINDABLE_NAME}`,
-	`  D:Invoke("status" [, player])   level, rank, Power, quest, Cores, materials, flags`,
+	`  D:Invoke("status" [, player])   level, rank, Power, Gold, quest, Cores, materials, flags`,
 	`  D:Invoke("fresh" [, player])    reset to a brand-new player's profile, then kick (press Stop, then Play)`,
 	`  D:Invoke("<Service>", "<Method>", args...)   run a service method in the live game`,
 	`      e.g. D:Invoke("ProgressionService", "GrantExp", game.Players:GetPlayers()[1], 500, "test")`,
@@ -96,6 +96,7 @@ local function status(player: Player): string?
 		StatPoints = profile.StatPoints,
 		HunterRank = profile.HunterRank,
 		Power = PowerService:GetPower(player),
+		Gold = profile.Gold,
 		Quest = quest,
 		QuestStep = step,
 		Cores = profile.Cores,

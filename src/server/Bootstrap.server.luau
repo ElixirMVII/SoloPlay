@@ -35,5 +35,6 @@ Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"ReviveService", -- downed and revive in party runs (Phase 3b); uses DungeonService and EnemyService
 	"RewardService", -- dungeon rewards (Phase 3a); uses DungeonService and InventoryService
 	"QuestService", -- main quests (Phase 4); after RewardService, so a clear's rewards come first
+	"CraftingService", -- the Market: sell materials for Gold (Phase 5); uses InventoryService
 	"DevService", -- Studio-only test commands (ServerStorage.DevCommands); last, it may use any service
 })

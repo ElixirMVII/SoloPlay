@@ -28,6 +28,7 @@ local function status(overrides: { [string]: any }?): DevRules.StatusInput
 		StatPoints = 0,
 		HunterRank = "Zero",
 		Power = 100,
+		Gold = 0,
 		Quest = "FirstSteps",
 		QuestStep = 1,
 		Cores = {},
@@ -100,7 +101,7 @@ end)
 test("describeStatus for a new player", function()
 	local lines = DevRules.describeStatus(status())
 	equal(#lines, 6, "line count")
-	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, Power 100", "line 1")
+	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, Power 100, Gold 0", "line 1")
 	equal(lines[2], "Quest: FirstSteps, step 1", "quest")
 	equal(lines[3], "Cores: none", "cores")
 	equal(lines[4], "Materials: none", "materials")
@@ -120,7 +121,7 @@ test("describeStatus sorts materials and flags, marks the socketed Core, and ski
 	input.Power = nil
 	input.Quest = nil
 	local lines = DevRules.describeStatus(input :: any)
-	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, Power ?", "unknown power")
+	equal(lines[1], "Player1: level 1 (0 EXP, 0 stat point(s)), rank Zero, Power ?, Gold 0", "unknown power")
 	equal(lines[2], "Quest: every main quest is done", "all done")
 	equal(lines[3], "Cores: EchoCore, EmberCore (socketed)", "cores")
 	equal(lines[4], "Materials: MagicStone 4, MonsterRemains 2", "materials")

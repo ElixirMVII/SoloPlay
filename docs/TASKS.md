@@ -102,7 +102,7 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 
 | # | Milestone | Status | Notes |
 |---|---|---|---|
-| P5-M1 | Gold and selling at the Market | ⏳ | Profile version 4 |
+| P5-M1 | Gold and selling at the Market | 🧪 | Profile version 4. Test with [tests/P5-M1.md](tests/P5-M1.md) after the Phase 4 tests |
 | P5-M2 | Core crafting at the Forge | ⏳ | |
 | P5-M3 | Random Core values | ⏳ | |
 | P5-M4 | Random room order and enemy groups | ⏳ | |
@@ -111,6 +111,27 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M7 | Load test tools | ⏳ | |
 | P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
 | P5-M9 | Phase 5 review | ⏳ | |
+
+## P5-M1 checklist
+
+- [x] Profile version 4: `Gold` (0 for new players, migrated from version 3, repaired and
+      capped by `normalize`), with tests
+- [x] `EconomyConfig` (Gold name and limit, sell prices, Market range) and the pure
+      `Economy/SellRules` (one result: materials down, Gold up), with tests
+- [x] `CraftingService`: the Market counter's prompt, `CraftingRequest("Sell", material, amount)`
+      with rate limit, value checks, distance check, and one non-yielding update; refusals the
+      player can fix are sent back (`SellRefused`)
+- [x] The Market counter in `Overworld/Shops` (generator updated, model regenerated)
+- [x] Client: `ShopController` and `Hud/MarketPanel` (Sell 1 / Sell all, closes when walking
+      away, gamepad selection, small screens); Gold in the bag's materials line
+- [x] `DevCommands` `status` shows Gold
+- [x] SETUP (16 server / 15 client modules, Explorer tree), GDD v0.10.0, test checklist in
+      Thai ([tests/P5-M1.md](tests/P5-M1.md))
+- [ ] Developer: Studio test with tests/P5-M1.md (after the Phase 4 tests)
+
+Known limits:
+- Gold has no use yet: Core crafting at the Forge (P5-M2) spends it.
+- The Market buys only the two materials; equipment cannot be sold yet.
 
 ## P4-M8 checklist
 
@@ -387,8 +408,8 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
       Test 6 two players)
 
 Known limits:
-- Materials have no use yet: crafting and selling come in Phase 5.
-- No currency yet (GDD §4 step 7); it arrives with selling.
+- Materials have no use yet: crafting and selling come in Phase 5 (selling: P5-M1).
+- No currency yet (GDD §4 step 7); it arrives with selling (Gold, P5-M1).
 
 ## P3a-M3 checklist
 

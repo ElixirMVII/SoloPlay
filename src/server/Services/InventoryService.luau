@@ -25,7 +25,8 @@
 	changes nothing and is logged (at most once per second per player and reason).
 
 	The owner gets their items through PlayerStateSync ("Inventory", { Items, Equipped,
-	MaxItems, Materials, Cores, SocketedCore, MaxCores }) after loading and after every change.
+	MaxItems, Materials, Cores, SocketedCore, MaxCores, Gold }) after loading and after every
+	change (P5-M1: Gold, which CraftingService changes at the Market, then calls Resync).
 	Equipment totals are player attributes (Attack, Defense) that CombatService and
 	EnemyService read; the socketed Core's type is the "Core" player attribute (P4-M4), read
 	by CombatService (effects) and PowerService (Power).
@@ -90,6 +91,7 @@ local function sync(player: Player, profile: ProfileSchema.Profile)
 		Cores = cores,
 		SocketedCore = profile.SocketedCore,
 		MaxCores = CoreConfig.MaxCores,
+		Gold = profile.Gold,
 	})
 end
 

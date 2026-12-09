@@ -236,7 +236,7 @@ test("a version 2 save is migrated: Rank Zero, no Cores, nothing socketed", func
 	local profile, problems = ProfileSchema.normalize({ Version = 2, Level = 7, Grants = { ["Run:x"] = NOW } }, NOW)
 	assert(profile)
 	equal(#problems, 0, "problems")
-	equal(profile.Version, 3, "Version")
+	equal(profile.Version, ProfileSchema.CURRENT_VERSION, "Version")
 	equal(profile.Level, 7, "Level kept")
 	equal(profile.Grants["Run:x"], NOW, "grant kept")
 	equal(profile.HunterRank, "Zero", "rank")
@@ -289,6 +289,43 @@ test("a save keeps at most MAX_CORES Cores", function()
 	assert(profile)
 	equal(#profile.Cores, ProfileSchema.MAX_CORES, "count")
 	equal(problems[1], "too many cores", "problem")
+end)
+
+test("a version 3 save is migrated: no Gold yet, everything else kept", function()
+	local profile, problems = ProfileSchema.normalize({
+		Version = 3,
+		Level = 5,
+		HunterRank = "F",
+		Cores = { { Id = "core-1", Type = "EchoCore" } },
+		SocketedCore = "core-1",
+	}, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.Version, 4, "Version")
+	equal(profile.Gold, 0, "Gold")
+	equal(profile.Level, 5, "Level kept")
+	equal(profile.HunterRank, "F", "rank kept")
+	equal(profile.SocketedCore, "core-1", "socketed kept")
+end)
+
+test("Gold is kept; bad Gold is repaired; Gold past MAX_GOLD is cut", function()
+	local saved: any = ProfileSchema.new(NOW)
+	saved.Gold = 345
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.Gold, 345, "kept")
+	for _, bad in { -5, 2.5, "100", 0 / 0 } do
+		saved.Gold = bad
+		profile, problems = ProfileSchema.normalize(saved, NOW)
+		assert(profile)
+		equal(profile.Gold, 0, "repaired " .. tostring(bad))
+		equal(problems[1], "bad Gold", "reported " .. tostring(bad))
+	end
+	saved.Gold = ProfileSchema.MAX_GOLD + 10
+	profile = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(profile.Gold, ProfileSchema.MAX_GOLD, "cut")
 end)
 
 Harness.finish("ProfileSchema")

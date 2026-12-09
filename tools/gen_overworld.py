@@ -22,6 +22,8 @@ Folders read by the server:
     Gates       markers like the test arena's (DungeonId, FacingDegrees): the Outskirts' D Rank
                 Gate, (P4-M3) the Tutorial Gate and (P4-M5) the F Rank trial in the Hub.
     HubSpawn    the SpawnLocation every player (re)spawns at (WorldService sets RespawnLocation).
+    Shops       P5-M1: MarketCounter, the stall in front of the Market; CraftingService puts the
+                "Sell materials" prompt on it.
 """
 import json
 import sys
@@ -43,6 +45,7 @@ ZONE_SAFE = [0.30, 0.90, 0.40]
 ZONE_COMBAT = [0.90, 0.40, 0.30]
 MARKER_ENEMY = [0.85, 0.25, 0.25]
 MARKER_GATE = [0.59, 0.35, 1.0]
+COUNTER = [0.55, 0.40, 0.25]
 
 FLOOR_T = 0.2  # floor tiles lie on the baseplate; their top is y = 0.2
 GROUND = FLOOR_T
@@ -205,6 +208,12 @@ gates = [
 for gate in gates:
     gate["properties"]["Size"] = [8, 1, 8]
 
+# P5-M1: the Market's counter, a stall in front of its door (the building's front is z = 192).
+shops = [
+    part("MarketCounter", [8, 3, 3], [35, GROUND + 1.5, 188.5], COUNTER, material="WoodPlanks",
+         attributes={"Shop": "Market"}),
+]
+
 areas = [
     zone("HubArea", -60, 60, 100, 220, "Hunter Hub", True),
     zone("OutskirtsArea", 100, 340, 40, 280, "Outskirts", False),
@@ -224,6 +233,7 @@ world = {
         folder("Areas", areas),
         folder("EnemySpawns", spawns),
         folder("Gates", gates),
+        folder("Shops", shops),
         hub_spawn,
     ],
 }

@@ -5,6 +5,19 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M1 Gold and selling
+- **Gold** (placeholder name), the first currency. Every player starts with 0; saves from before
+  this update keep everything and get 0 Gold (profile version 4).
+- The **Market counter** in front of the Market in the Hunter Hub: walk up and use "Sell
+  materials" to open the **Market** screen. Sell Magic Stone (5 Gold each) and Monster Remains
+  (8 Gold each) one at a time or all at once. Walking away closes the screen.
+- Gold shows in the bag's materials line and on the Market screen; `DevCommands` `status`
+  shows it too.
+- The server checks every sale (how often, the values, standing at the counter, having enough)
+  and takes the materials and adds the Gold in one step, so a sale cannot be repeated or
+  half-done. Prices come only from the server.
+- 11 new unit tests (326 in total). Test with `docs/tests/P5-M1.md` (Thai).
+
 ### Test tools: Studio dev commands
 - New `DevService` (Studio only) makes `game.ServerStorage.DevCommands`. In the Command Bar
   (Server mode): `Invoke("status")` shows a player's level, rank, Power, quest, Cores,

@@ -35,6 +35,8 @@ Remotes.Directions = table.freeze({
 	PlayerStateSync = "ServerToClient",
 	-- ("Invite" | "Accept" | "Decline" | "Kick", userId) / ("Leave") / ("Sync")  GDD §12 (P3b-M1)
 	PartyRequest = "ClientToServer",
+	-- ("Sell", materialType, amount)  sell materials at the Market, GDD §17.8 (P5-M1)
+	CraftingRequest = "ClientToServer",
 })
 
 -- Server only. Creates ReplicatedStorage.Remotes and one RemoteEvent per entry above.

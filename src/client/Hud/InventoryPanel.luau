@@ -17,10 +17,12 @@
 	  panel.update({ Items = { { Id = "...", Type = "HunterBlade" } }, Equipped = { Weapon = "..." }, MaxItems = 60,
 	      Materials = { MagicStone = 3 } })
 	P3a-M4: a line under the equipment totals lists the player's crafting materials.
+	P5-M1: the same line starts with the player's Gold.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local InventoryRules = require(ReplicatedStorage.Shared.Inventory.InventoryRules)
 
@@ -31,6 +33,7 @@ export type View = {
 	Equipped: { [string]: string },
 	MaxItems: number,
 	Materials: { [string]: number },
+	Gold: number, -- P5-M1
 }
 
 export type Callbacks = {
@@ -305,7 +308,7 @@ function InventoryPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Pane
 
 			local sum = InventoryRules.totals(view.Items, view.Equipped, config)
 			totals.Text = string.format("Attack +%d  ·  Defense +%d", sum.Attack, sum.Defense)
-			local parts: { string } = {}
+			local parts: { string } = { string.format("%s %d", EconomyConfig.CurrencyName, view.Gold) }
 			for _, materialType in ItemConfig.MaterialOrder do
 				local def = ItemConfig.Materials[materialType]
 				table.insert(parts, string.format("%s %d", def.DisplayName, view.Materials[materialType] or 0))

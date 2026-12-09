@@ -27,7 +27,7 @@
 | คำสั่ง | ทำอะไร |
 |---|---|
 | `game.ServerStorage.DevCommands:Invoke("help")` | แสดงรายการคำสั่ง |
-| `game.ServerStorage.DevCommands:Invoke("status")` | ดูเลเวล, EXP, แต้ม, ยศ, Power, เควส, Core, วัสดุ, flag และบอกว่าบันทึกจริงหรือไม่ |
+| `game.ServerStorage.DevCommands:Invoke("status")` | ดูเลเวล, EXP, แต้ม, ยศ, Power, Gold, เควส, Core, วัสดุ, flag และบอกว่าบันทึกจริงหรือไม่ |
 | `game.ServerStorage.DevCommands:Invoke("fresh")` | ล้างข้อมูลเป็น **ผู้เล่นใหม่ทั้งหมด** แล้วเตะออก จากนั้นกด **Stop** แล้ว **Play** ใหม่ |
 
 - ทั้งสองคำสั่งใช้กับผู้เล่นคนแรก ถ้าจะใช้กับคนอื่นให้ใส่ชื่อ เช่น `Invoke("status", "Player2")`
@@ -80,7 +80,7 @@ local p = game.Players:GetPlayers()[1] game.ServerStorage.DevCommands:Invoke("Pr
 2. Command Bar โหมด **Server**: `game.ServerStorage.DevCommands:Invoke("help")`
    - [ ] Output แสดงรายการคำสั่ง 6 บรรทัด
 3. `game.ServerStorage.DevCommands:Invoke("status")`
-   - [ ] Output แสดง 6 บรรทัด: เลเวล/ยศ/Power, Quest, Cores, Materials, Flags, Saving
+   - [ ] Output แสดง 6 บรรทัด: เลเวล/ยศ/Power/Gold, Quest, Cores, Materials, Flags, Saving
 4. `local p = game.Players:GetPlayers()[1] game.ServerStorage.DevCommands:Invoke("ProgressionService", "GrantExp", p, 500, "test")`
    - [ ] Output มี `[VOIDRA][Dev] ProgressionService:GrantExp -> true` และเลเวลบน HUD ขึ้น
 5. `game.ServerStorage.DevCommands:Invoke("RankService", "Start")`

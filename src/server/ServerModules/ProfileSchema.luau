@@ -21,7 +21,8 @@ local ProfileSchema = {}
 
 -- Version 2 (P3a-M4): Materials and Grants.
 -- Version 3 (P4-M2): HunterRank, Cores and SocketedCore.
-ProfileSchema.CURRENT_VERSION = 3
+-- Version 4 (P5-M1): Gold.
+ProfileSchema.CURRENT_VERSION = 4
 
 -- The Hunter rank of a new player. Must be the first rank in RankConfig.Hunter (a unit test
 -- checks it; this module loads no config so it stays pure).
@@ -40,6 +41,8 @@ ProfileSchema.MAX_MATERIAL_TYPES = 50
 ProfileSchema.MAX_MATERIAL_AMOUNT = 1_000_000
 ProfileSchema.MAX_GRANTS = 200
 ProfileSchema.MAX_CORES = 100
+-- Safety limit on Gold; the gameplay limit (EconomyConfig.MaxGold) is lower.
+ProfileSchema.MAX_GOLD = 1_000_000_000
 -- Longest rank id kept.
 local MAX_RANK_TEXT = 32
 
@@ -72,6 +75,8 @@ export type Profile = {
 	-- Owned Monster Cores (P4-M2) and the Id of the one in the weapon's socket (nil = empty).
 	Cores: { Core },
 	SocketedCore: string?,
+	-- Gold (P5-M1, GDD §17.8): earned by selling materials at the Market.
+	Gold: number,
 	Stats: {
 		Joins: number,
 		FirstJoinAt: number, -- os.time() of the first join
@@ -99,6 +104,7 @@ function ProfileSchema.new(now: number): Profile
 		HunterRank = ProfileSchema.STARTING_HUNTER_RANK,
 		Cores = {},
 		SocketedCore = nil,
+		Gold = 0,
 		Stats = { Joins = 0, FirstJoinAt = now, LastJoinAt = now },
 	}
 end
@@ -121,6 +127,12 @@ local MIGRATIONS: { [number]: (data: { [string]: any }) -> () } = {
 		end
 		if data.Cores == nil then
 			data.Cores = {}
+		end
+	end,
+	-- 3 → 4 (P5-M1): nobody has Gold yet.
+	[3] = function(data: { [string]: any })
+		if data.Gold == nil then
+			data.Gold = 0
 		end
 	end,
 }
@@ -192,6 +204,7 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		HunterRank = fresh.HunterRank,
 		Cores = fresh.Cores,
 		SocketedCore = nil,
+		Gold = math.min(whole("Gold", 0, fresh.Gold), ProfileSchema.MAX_GOLD),
 		Stats = fresh.Stats,
 	}
 
