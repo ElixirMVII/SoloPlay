@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.6.4
+**Document version:** 0.7.0
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -78,8 +78,11 @@ original worldbuilding, enemies, quests, and visual identity.
 
 - **Phase 0 (pre-production): complete.** Decisions are recorded in §3
   and §20.
-- **Phase 1 has started.** Live milestone status is in
-  `docs/TASKS.md`; setup and test steps are in `docs/SETUP.md`.
+- **Phases 1, 2 and 3a are written and wait for Studio tests; Phase 3b
+  is in progress** (the developer asked to keep building with the
+  recommended options). Live milestone status is in `docs/TASKS.md`;
+  setup steps are in `docs/SETUP.md`; test checklists are in
+  `docs/tests/`.
 
 ------------------------------------------------------------------------
 
@@ -507,6 +510,10 @@ playtest (§20.2). Values live in `CameraConfig`.
 | Skill 1 | `E` | `ButtonY` (PS: Triangle) | Skill |
 | Lock Target | Middle mouse or `Z` | `R1` | Lock |
 | Cycle Target | `X` | `L1` | Next |
+| Stats screen (P2-M3) | `C` | D-pad down | "Stats" button |
+| Bag (P2-M4) | `B` | D-pad right | "Bag" button |
+| Gate / exit prompt (P3a-M1) | hold `F` | hold D-pad left | tap and hold the prompt |
+| Party screen (P3b-M1) | `P` | `L2` | "Party" button |
 
 - Keys Roblox already uses are left alone: movement, `Space` (jump),
   `Shift` (Shift Lock), `I`/`O` and the mouse wheel (zoom), `Tab`, `/`,
@@ -766,6 +773,23 @@ Rules for the MVP:
 - Friends in other servers join through Roblox's normal "Join" feature;
   no cross-server invites or matchmaking in the MVP.
 
+**P3b-M1 implementation (v0.7.0):**
+- `PartyService` owns parties; clients ask through `PartyRequest`
+  (`Invite`, `Accept`, `Decline`, `Leave`, `Kick`, `Sync`), checked in
+  the usual order (rate limit, argument count, action, value type, then
+  `Shared/Party/PartyRules` with facts gathered on the server).
+- A party always has 2–4 players: it is made when the first invite is
+  accepted and ends when one member is left, so a lone player is simply
+  "not in a party". Invites wait 60 s; a player has at most 3 waiting.
+  Only the leader invites and removes members; when the leader leaves,
+  the member who joined first leads (and the old leader's invites are
+  dropped).
+- Each player gets only their own view (`PlayerStateSync("Party")`);
+  members carry the server-set `PartyId` player attribute so everyone
+  can see who is already in a party.
+- Client: the party screen (`P` / `L2` / "Party" button) and a teammate
+  list with health on the left of the screen.
+
 Important concerns: party ownership and membership validation, dungeon
 cleanup, respawn/downed behavior, exploit resistance, network ownership
 and NPC replication.
@@ -857,6 +881,7 @@ ReplicatedStorage
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
 │  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] revive, enemy scaling
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4] Hunter ranks
+│  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
 │  │  ├─ CoreConfig                      [P4] Core definitions and displayed value ranges
 │  │  ├─ WorldConfig                     [P4] regions, gates
@@ -869,6 +894,7 @@ ReplicatedStorage
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text
+│  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -881,7 +907,7 @@ ReplicatedStorage
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4] socket / unsocket Core
    ├─ DungeonRequest    RemoteEvent C→S  [P3b] party Gate entry, bot count (solo Phase 3a uses ProximityPrompts only)
-   ├─ PartyRequest      RemoteEvent C→S  [P3b] create / invite / accept / leave / kick
+   ├─ PartyRequest      RemoteEvent C→S  [P3b] invite / accept / decline / leave / kick / sync
    └─ CraftingRequest   RemoteEvent C→S  [P5] craft Core / sell materials
 
 ServerScriptService
@@ -939,13 +965,16 @@ StarterPlayer
 │  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip
-│  │  └─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
+│  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
+│  │  └─ PartyController                 [P3b] party screen, teammate list, party messages
 │  └─ Hud/
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 │     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController)
 │     ├─ Windows                         [P2] one full screen open at a time
-│     └─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController)
+│     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController)
+│     ├─ PartyPanel                      [P3b] party screen and "Party" button (drawn for PartyController)
+│     └─ PartyList                       [P3b] teammates' names and health (drawn for PartyController)
 └─ StarterCharacterScripts/
    └─ Health (empty Script)              [P1] disables Roblox's default HP regeneration
 
@@ -954,6 +983,7 @@ PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 ├─ Stats (ScreenGui)                     [P2] StatsController
 ├─ Bag (ScreenGui)                       [P2] InventoryController
 ├─ DungeonHud (ScreenGui)                [P3a] DungeonController
+├─ Party (ScreenGui)                     [P3b] PartyController
 └─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (geometry lives in the place file, not in Rojo)
@@ -1592,6 +1622,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.7.0
+- Phase 3b started (§17.5) with the recommended options while earlier
+  phases wait for Studio tests. P3b-M1: parties (§12): `PartyService`,
+  `PartyRequest`, `PartyConfig`, `Party/PartyRules`, client
+  `PartyController`, `PartyPanel`, `PartyList` (§14.2). Parties have 2–4
+  players; the party screen is `P` / `L2` (§7.7, which now lists the
+  window and prompt keys too).
 
 ### v0.6.4
 - P3a-M5: Phase 3a review drafted (`docs/PHASE3A_REVIEW.md`). A run

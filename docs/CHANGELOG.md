@@ -5,6 +5,22 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3b-M1 Parties
+- Players can form parties of 2 to 4: the Party window (P, L2 on a gamepad, or the Party
+  button) lists invites, members and the other players in the server.
+- Invites last 60 seconds; a player can have 3 waiting at most. Accepting one makes a party
+  or joins the inviter's party. Only the leader invites and removes members.
+- When the leader leaves, the member who joined first leads. A party with one player left
+  ends. Leaving the game leaves the party.
+- A red badge on the Party button shows waiting invites. Teammates are listed on the left of
+  the screen with their health.
+- Every party request is checked on the server; refused requests change nothing and are
+  logged.
+- `PartyService`, `PartyRules`, `PartyConfig`, the `PartyRequest` remote and
+  `PartyService:GetParty`. Party runs come in P3b-M2.
+- 15 new unit tests (222 in total).
+- `docs/tests/P3b-M1.md`: test checklist (Thai).
+
 ### P3a-M5 Phase 3a review
 - `docs/PHASE3A_REVIEW.md` (draft): session isolation, cleanup and duplicate-reward review,
   known limits, proposed Phase 3b plan. `docs/tests/P3a-M5.md`: cross-cutting checks (Thai).

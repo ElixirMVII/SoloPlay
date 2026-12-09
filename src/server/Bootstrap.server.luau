@@ -27,6 +27,7 @@ Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"InventoryService", -- items and equipment; uses PlayerDataService
 	"PowerService", -- Power from level, attributes and equipment
 	"CombatService", -- uses EnemyService to apply damage
+	"PartyService", -- parties in this server (Phase 3b)
 	"DungeonService", -- Gates and dungeon runs (Phase 3a); uses EnemyService and PowerService
 	"RewardService", -- dungeon rewards (Phase 3a); uses DungeonService and InventoryService
 })

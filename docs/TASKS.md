@@ -46,6 +46,37 @@ pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 pass
 | P3a-M4 | Rewards exactly once, saved materials | 🧪 | Test with [tests/P3a-M4.md](tests/P3a-M4.md) after P3a-M3 |
 | P3a-M5 | Phase 3a review | 🔨 | Draft in [PHASE3A_REVIEW.md](PHASE3A_REVIEW.md); cross-cutting tests in [tests/P3a-M5.md](tests/P3a-M5.md) |
 
+## Phase 3b — Party dungeon
+
+Started while Phases 1–3a wait for Studio tests, with the recommended options (GDD §17.5).
+Test Phase 3b only after Phase 3a passes. Studio tests need Test → Clients and Servers with
+2–3 players.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P3b-M1 | Parties: invite, accept, leave, kick, party UI | 🧪 | Test with [tests/P3b-M1.md](tests/P3b-M1.md) after P3a-M5 |
+| P3b-M2 | Party runs: the leader takes the party into one run | ⏳ | |
+| P3b-M3 | Downed and revive | ⏳ | |
+| P3b-M4 | Enemy scaling by party size, disconnects | ⏳ | |
+| P3b-M5 | Phase 3b review | ⏳ | |
+
+## P3b-M1 checklist
+
+- [x] `PartyConfig` (4 members, 60 s invites, 3 sent invites at most)
+- [x] `PartyRules` (pure): invite, accept and kick checks, member removal with leader
+      hand-over (15 unit tests)
+- [x] `PartyService`: `PartyRequest` remote (Invite, Accept, Decline, Leave, Kick, Sync),
+      validated in order, refusals logged at most once per second per reason
+- [x] Party state per player (`Party`) and notices (`PartyNotice`) through `PlayerStateSync`;
+      server-set `PartyId` attribute
+- [x] Leaving the game leaves the party and drops the player's invites; invites expire
+- [x] `PartyService:GetParty(player)` for P3b-M2
+- [x] Party window (P / L2 / Party button) with invites, members and other players; red badge
+      for invites
+- [x] Teammate list with health bars on the left of the screen
+- [x] Test checklist in Thai ([tests/P3b-M1.md](tests/P3b-M1.md))
+- [ ] Developer: Studio test with 3 players
+
 ## P3a-M5 checklist
 
 - [x] Code review: session isolation, cleanup, duplicate and free rewards

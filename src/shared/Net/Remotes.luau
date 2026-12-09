@@ -33,6 +33,8 @@ Remotes.Directions = table.freeze({
 	InventoryRequest = "ClientToServer",
 	-- (kind: string, payload: table)  the player's own data, for example ("Inventory", {...})
 	PlayerStateSync = "ServerToClient",
+	-- ("Invite" | "Accept" | "Decline" | "Kick", userId) / ("Leave") / ("Sync")  GDD §12 (P3b-M1)
+	PartyRequest = "ClientToServer",
 })
 
 -- Server only. Creates ReplicatedStorage.Remotes and one RemoteEvent per entry above.

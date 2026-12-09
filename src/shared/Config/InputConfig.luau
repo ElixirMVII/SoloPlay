@@ -22,6 +22,8 @@ InputConfig.Actions = table.freeze({
 	"ToggleStats",
 	-- Opens and closes the bag (P2-M4).
 	"ToggleInventory",
+	-- Opens and closes the party screen (P3b-M1).
+	"ToggleParty",
 })
 
 -- Keyboard and mouse. Keys Roblox already uses are avoided:
@@ -36,6 +38,7 @@ local keyboardMouse: { [string]: { EnumItem } } = {
 	CycleTarget = { Enum.KeyCode.X },
 	ToggleStats = { Enum.KeyCode.C },
 	ToggleInventory = { Enum.KeyCode.B },
+	ToggleParty = { Enum.KeyCode.P },
 }
 InputConfig.KeyboardMouse = table.freeze(keyboardMouse)
 
@@ -51,6 +54,8 @@ local gamepad: { [string]: { EnumItem } } = {
 	-- D-pad down (D-pad up may open Roblox's emote menu). Check in the Studio gamepad test.
 	ToggleStats = { Enum.KeyCode.DPadDown },
 	ToggleInventory = { Enum.KeyCode.DPadRight },
+	-- The left trigger: the D-pad is taken (left is the Gate prompt, P3a-M1).
+	ToggleParty = { Enum.KeyCode.ButtonL2 },
 }
 InputConfig.Gamepad = table.freeze(gamepad)
 
@@ -79,6 +84,7 @@ local touchButtons: { [string]: TouchButton } = {
 local screenButtonActions: { [string]: boolean } = {
 	ToggleStats = true,
 	ToggleInventory = true,
+	ToggleParty = true,
 }
 
 InputConfig.Touch = table.freeze({

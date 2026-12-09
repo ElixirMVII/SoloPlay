@@ -29,7 +29,7 @@
 
 เหมือน P3a-M1 (Pull, `rojo serve`, Connect, Play)
 
-- [ ] Output ฝั่ง Server: `Ready: 8 module(s)` (มี `RewardService` ต่อท้าย)
+- [ ] Output ฝั่ง Server: บรรทัด `Init .../... RewardService` อยู่ในรายการ (จำนวนล่าสุดดู SETUP.md ส่วนที่ 3)
 - [ ] Output **ไม่มี** บรรทัด `[VOIDRA][Reward] LootConfig: ...` (ถ้ามี แปลว่าตั้งค่ารางวัลผิด)
 - [ ] Explorer: `ServerScriptService → ServerConfig → LootConfig` มีอยู่
 - ทางลัด: ลด HP บอสชั่วคราวตามวิธีใน P3a-M3 (`MaxHealth = 70`) จะทดสอบได้เร็วขึ้น **อย่าลืมเปลี่ยนกลับ**

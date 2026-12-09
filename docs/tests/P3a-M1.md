@@ -26,8 +26,8 @@
 1. GitHub Desktop → **Fetch origin** → **Pull origin**
 2. `rojo serve` แล้ว Studio → **Plugins → Rojo → Connect**
 3. กด Play → Output ต้องมี:
-   - `Ready: 8 module(s)` ฝั่ง Server (มี `DungeonService` และ `RewardService` ต่อท้าย; `RewardService` มาใน P3a-M4)
-   - `Ready: 10 module(s)` ฝั่ง Client (มี `DungeonController` ต่อท้าย)
+   - `Ready: ... module(s)` ฝั่ง Server และในรายการมี `DungeonService` (จำนวนล่าสุดดู SETUP.md ส่วนที่ 3)
+   - `Ready: ... module(s)` ฝั่ง Client และในรายการมี `DungeonController`
    - `[VOIDRA][Dungeon] Built 1 Gate(s)`
 4. ใน Explorer (ตอน Play): `Workspace → Runtime` มีโฟลเดอร์ `Enemies`, `DungeonSessions`, `Gates`
 

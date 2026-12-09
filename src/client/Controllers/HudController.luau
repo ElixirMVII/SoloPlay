@@ -88,6 +88,7 @@ local ACTION_LABELS: { [string]: string } = {
 	CycleTarget = "Next target",
 	ToggleStats = "Stats",
 	ToggleInventory = "Bag",
+	ToggleParty = "Party",
 }
 
 -- Count per input path: { KeyboardMouse = 0, Gamepad = 0, Touch = 0 }
