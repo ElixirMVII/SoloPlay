@@ -5,6 +5,12 @@ Live status of the work. The plan and acceptance criteria are in
 
 Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ pending · ⛔ blocked
 
+## Test tools
+
+| # | What | Status | Notes |
+|---|---|---|---|
+| DEV | Studio test commands (`ServerStorage.DevCommands`, `DevService`) | 🧪 | Test first with [tests/DEV_COMMANDS.md](tests/DEV_COMMANDS.md): every checklist's Command Bar commands use it |
+
 ## Phase 1 — Foundation + Combat Prototype
 
 | # | Milestone | Status | Notes |

@@ -151,6 +151,7 @@ ServerScriptService
 └─ Services
    ├─ BotService
    ├─ CombatService
+   ├─ DevService       (คำสั่งช่วยทดสอบ ใช้ได้เฉพาะใน Studio)
    ├─ DungeonService
    ├─ EnemyService
    ├─ InventoryService
@@ -158,6 +159,7 @@ ServerScriptService
    ├─ PlayerDataService
    ├─ PowerService
    ├─ ProgressionService
+   ├─ QuestService
    ├─ RankService
    ├─ ReviveService
    ├─ RewardService
@@ -208,35 +210,38 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/14 PlayerDataService
-[VOIDRA][Server] Init 2/14 WorldService
-[VOIDRA][Server] Init 3/14 EnemyService
-[VOIDRA][Server] Init 4/14 ProgressionService
-[VOIDRA][Server] Init 5/14 RankService
-[VOIDRA][Server] Init 6/14 InventoryService
-[VOIDRA][Server] Init 7/14 PowerService
-[VOIDRA][Server] Init 8/14 CombatService
-[VOIDRA][Server] Init 9/14 PartyService
-[VOIDRA][Server] Init 10/14 DungeonService
-[VOIDRA][Server] Init 11/14 BotService
-[VOIDRA][Server] Init 12/14 ReviveService
-[VOIDRA][Server] Init 13/14 RewardService
-[VOIDRA][Server] Init 14/14 QuestService
-[VOIDRA][Server] Start 1/14 PlayerDataService
-[VOIDRA][Server] Start 2/14 WorldService
-[VOIDRA][Server] Start 3/14 EnemyService
-[VOIDRA][Server] Start 4/14 ProgressionService
-[VOIDRA][Server] Start 5/14 RankService
-[VOIDRA][Server] Start 6/14 InventoryService
-[VOIDRA][Server] Start 7/14 PowerService
-[VOIDRA][Server] Start 8/14 CombatService
-[VOIDRA][Server] Start 9/14 PartyService
-[VOIDRA][Server] Start 10/14 DungeonService
-[VOIDRA][Server] Start 11/14 BotService
-[VOIDRA][Server] Start 12/14 ReviveService
-[VOIDRA][Server] Start 13/14 RewardService
-[VOIDRA][Server] Start 14/14 QuestService
-[VOIDRA][Server] Ready: 14 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/15 PlayerDataService
+[VOIDRA][Server] Init 2/15 WorldService
+[VOIDRA][Server] Init 3/15 EnemyService
+[VOIDRA][Server] Init 4/15 ProgressionService
+[VOIDRA][Server] Init 5/15 RankService
+[VOIDRA][Server] Init 6/15 InventoryService
+[VOIDRA][Server] Init 7/15 PowerService
+[VOIDRA][Server] Init 8/15 CombatService
+[VOIDRA][Server] Init 9/15 PartyService
+[VOIDRA][Server] Init 10/15 DungeonService
+[VOIDRA][Server] Init 11/15 BotService
+[VOIDRA][Server] Init 12/15 ReviveService
+[VOIDRA][Server] Init 13/15 RewardService
+[VOIDRA][Server] Init 14/15 QuestService
+[VOIDRA][Server] Init 15/15 DevService
+[VOIDRA][Server] Start 1/15 PlayerDataService
+[VOIDRA][Server] Start 2/15 WorldService
+[VOIDRA][Server] Start 3/15 EnemyService
+[VOIDRA][Server] Start 4/15 ProgressionService
+[VOIDRA][Server] Start 5/15 RankService
+[VOIDRA][Server] Start 6/15 InventoryService
+[VOIDRA][Server] Start 7/15 PowerService
+[VOIDRA][Server] Start 8/15 CombatService
+[VOIDRA][Server] Start 9/15 PartyService
+[VOIDRA][Server] Start 10/15 DungeonService
+[VOIDRA][Server] Start 11/15 BotService
+[VOIDRA][Server] Start 12/15 ReviveService
+[VOIDRA][Server] Start 13/15 RewardService
+[VOIDRA][Server] Start 14/15 QuestService
+[VOIDRA][Server] Start 15/15 DevService
+[VOIDRA][Dev] Studio test commands ready: game.ServerStorage.DevCommands:Invoke("help")
+[VOIDRA][Server] Ready: 15 module(s) in 0.000 s
 [VOIDRA][Client] Init 1/14 InputController
 [VOIDRA][Client] Init 2/14 TouchControlsController
 [VOIDRA][Client] Init 3/14 CameraController

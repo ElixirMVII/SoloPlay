@@ -1,0 +1,153 @@
+--!strict
+--[[
+	DevRules (pure logic: no Roblox services, so Lune can test it)
+	Roblox path: ServerScriptService.ServerModules.DevRules (ModuleScript)
+	File:        src/server/ServerModules/DevRules.luau
+
+	Rules for DevService, the Studio-only test commands (docs/tests/DEV_COMMANDS.md):
+	  - findMethod: which service method a test call may run (never Init or Start)
+	  - resetInPlace: turn a profile into a new player's profile without replacing the table
+	  - describeStatus: the lines the "status" command prints
+	  - isPassable: whether a result can go back through a BindableFunction
+]]
+
+local DevRules = {}
+
+-- The Loader runs these once at startup; running them again would break the service.
+local BLOCKED_METHODS: { [string]: boolean } = table.freeze({ Init = true, Start = true })
+
+-- Deepest table isPassable looks into.
+local MAX_DEPTH = 8
+
+export type Method = (...any) -> ...any
+
+export type StatusInput = {
+	Name: string,
+	Level: number,
+	Exp: number,
+	StatPoints: number,
+	HunterRank: string,
+	Power: number?,
+	Quest: string?, -- nil when every main quest is done
+	QuestStep: number,
+	Cores: { { Id: string, Type: string } },
+	SocketedCore: string?,
+	Materials: { [string]: number },
+	Flags: { [string]: boolean },
+	MemoryOnly: boolean,
+}
+
+-- The method a test call names, or nil and the reason. `services` maps a service name to its
+-- module table. Only functions count, so signals and other fields cannot be called.
+function DevRules.findMethod(services: { [string]: any }, serviceName: unknown, methodName: unknown): (Method?, string?)
+	if type(serviceName) ~= "string" or type(methodName) ~= "string" then
+		return nil, 'give the service and the method as names, e.g. ("RankService", "GetRank", player)'
+	end
+	local service = services[serviceName]
+	if type(service) ~= "table" then
+		return nil, `unknown service "{serviceName}"`
+	end
+	if BLOCKED_METHODS[methodName] then
+		return nil, `{methodName} runs once at startup and cannot be called again`
+	end
+	local method = service[methodName]
+	if type(method) ~= "function" then
+		return nil, `{serviceName} has no method "{methodName}"`
+	end
+	return method, nil
+end
+
+-- Copies a new player's profile (`fresh`, from ProfileSchema.new) into `profile`, in place:
+-- every server table that holds this profile sees the reset. The join statistics stay.
+function DevRules.resetInPlace(profile: { [string]: any }, fresh: { [string]: any })
+	local stats = profile.Stats
+	table.clear(profile)
+	for key, value in fresh do
+		profile[key] = value
+	end
+	if type(stats) == "table" then
+		profile.Stats = stats
+	end
+end
+
+local function sortedKeys(map: { [string]: any }, keep: (any) -> boolean): { string }
+	local keys = {}
+	for key, value in map do
+		if keep(value) then
+			table.insert(keys, key)
+		end
+	end
+	table.sort(keys)
+	return keys
+end
+
+-- The lines the "status" command prints, in a fixed order.
+function DevRules.describeStatus(input: StatusInput): { string }
+	local lines = {}
+	local power = if input.Power then tostring(input.Power) else "?"
+	local progress = `level {input.Level} ({input.Exp} EXP, {input.StatPoints} stat point(s))`
+	table.insert(lines, `{input.Name}: {progress}, rank {input.HunterRank}, Power {power}`)
+
+	if input.Quest then
+		table.insert(lines, `Quest: {input.Quest}, step {input.QuestStep}`)
+	else
+		table.insert(lines, "Quest: every main quest is done")
+	end
+
+	local cores = {}
+	for _, core in input.Cores do
+		table.insert(cores, if core.Id == input.SocketedCore then `{core.Type} (socketed)` else core.Type)
+	end
+	table.insert(lines, `Cores: {if #cores > 0 then table.concat(cores, ", ") else "none"}`)
+
+	local materials = {}
+	for _, id in
+		sortedKeys(input.Materials, function(amount)
+			return type(amount) == "number" and amount > 0
+		end)
+	do
+		table.insert(materials, `{id} {input.Materials[id]}`)
+	end
+	table.insert(lines, `Materials: {if #materials > 0 then table.concat(materials, ", ") else "none"}`)
+
+	local flags = sortedKeys(input.Flags, function(value)
+		return value == true
+	end)
+	table.insert(lines, `Flags: {if #flags > 0 then table.concat(flags, ", ") else "none"}`)
+
+	table.insert(
+		lines,
+		if input.MemoryOnly
+			then "Saving: memory only (nothing is saved after Stop)"
+			else "Saving: DataStore (changes are saved)"
+	)
+	return lines
+end
+
+local function passable(value: any, depth: number, seen: { [any]: boolean }): boolean
+	local kind = type(value)
+	if kind == "nil" or kind == "boolean" or kind == "number" or kind == "string" or kind == "userdata" then
+		-- Roblox values (Instances, Vector3, CFrame, ...) are userdata; BindableFunctions pass them.
+		return true
+	end
+	if kind ~= "table" or depth > MAX_DEPTH or seen[value] then
+		return false
+	end
+	seen[value] = true
+	for key, item in value do
+		local keyKind = type(key)
+		if (keyKind ~= "string" and keyKind ~= "number") or not passable(item, depth + 1, seen) then
+			return false
+		end
+	end
+	seen[value] = nil
+	return true
+end
+
+-- Whether a value can be returned through a BindableFunction as it is: no functions, no
+-- threads, no loops, and table keys that are strings or numbers.
+function DevRules.isPassable(value: any): boolean
+	return passable(value, 1, {})
+end
+
+return DevRules

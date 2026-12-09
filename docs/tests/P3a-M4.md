@@ -1,5 +1,9 @@
 # Test checklist: P3a-M4 รางวัลดันเจียน (ให้ครั้งเดียว) และวัสดุที่บันทึกได้
 
+> **หมายเหตุ (คำสั่งช่วย):** คำสั่ง Command Bar ในไฟล์นี้เรียกผ่าน `game.ServerStorage.DevCommands` แล้ว
+> (เดิมใช้ `require(...)` ซึ่งอาจได้สำเนาโมดูลแยก ไม่ถึงเกมที่กำลังรันอยู่) ผลขึ้นใน Output เป็นบรรทัด
+> `[VOIDRA][Dev] ...` ดู [DEV_COMMANDS.md](DEV_COMMANDS.md)
+
 ต้องผ่าน [P3a-M3.md](P3a-M3.md) ก่อน (ต้องชนะบอสได้)
 
 **สิ่งที่เพิ่มมา**
@@ -38,9 +42,9 @@
 
 ```lua
 -- วัสดุของผู้เล่นคนแรก และจำนวนรางวัลที่เคยให้ไปแล้ว
-local S = game.ServerScriptService.Services
+local D = game.ServerStorage.DevCommands
 local p = game.Players:GetPlayers()[1]
-local profile = require(S.PlayerDataService):GetProfile(p)
+local profile = D:Invoke("PlayerDataService", "GetProfile", p)
 local n = 0
 for _ in profile.Grants do n += 1 end
 print("Stone", profile.Materials.MagicStone, "Remains", profile.Materials.MonsterRemains, "Grants", n)
@@ -79,15 +83,15 @@ print("Stone", profile.Materials.MagicStone, "Remains", profile.Materials.Monste
 2. Command Bar โหมด **Server** วาง:
 
 ```lua
-local S = game.ServerScriptService.Services
+local D = game.ServerStorage.DevCommands
 local p = game.Players:GetPlayers()[1]
-local run = require(S.DungeonService):GetRun(p)
+local run = D:Invoke("DungeonService", "GetRun", p)
 print(run.Id, run.RunId, run.State)
-print(require(S.RewardService):GrantRunRewards(p, run.RunId, run.DungeonId))
+D:Invoke("RewardService", "GrantRunRewards", p, run.RunId, run.DungeonId)
 ```
 
    - [ ] บรรทัดแรกพิมพ์ `Dungeon.. <GUID ยาว ๆ> Cleared`
-   - [ ] บรรทัดที่สองพิมพ์ `AlreadyGranted nil`
+   - [ ] บรรทัดที่สองพิมพ์ `[VOIDRA][Dev] RewardService:GrantRunRewards -> AlreadyGranted nil`
    - [ ] Output สีส้ม: `[VOIDRA][Reward] <ชื่อ> already got the reward for run <GUID>; nothing given`
    - [ ] คำสั่งช่วยดู: วัสดุ **ไม่เพิ่ม**, `Grants` ไม่เพิ่ม, ไม่มีการ์ด Rewards ใหม่
 3. วางคำสั่งเดิมซ้ำอีก 2–3 ครั้ง → [ ] ผลเหมือนเดิมทุกครั้ง
@@ -97,9 +101,7 @@ print(require(S.RewardService):GrantRunRewards(p, run.RunId, run.DungeonId))
 1. Command Bar โหมด **Server** ทำให้กระเป๋าเต็ม (วิธีเดียวกับ P2-M4 Test 7):
 
 ```lua
-local inv = require(game.ServerScriptService.Services.InventoryService)
-local p = game.Players:GetPlayers()[1]
-for i = 1, 60 do inv:GrantItem(p, "ClothVest") end
+local D = game.ServerStorage.DevCommands local p = game.Players:GetPlayers()[1] for i = 1, 60 do D:Invoke("InventoryService", "GrantItem", p, "ClothVest") end
 ```
 
 2. เคลียร์ดันเจียนหลาย ๆ รอบจนรอบที่สุ่มได้อุปกรณ์ (ประมาณ 4 ใน 10 รอบ)
@@ -107,7 +109,7 @@ for i = 1, 60 do inv:GrantItem(p, "ClothVest") end
    - [ ] Magic Stone ในการ์ดเพิ่มอีก 2 จากปกติ (ได้ 4–6)
    - [ ] Output: `... (bag full: materials instead of an item)` และจำนวนไอเทมยังเป็น `60 / 60`
 3. ล้างกระเป๋าหลังทดสอบ:
-   `require(game.ServerScriptService.Services.InventoryService):ClearItems(game.Players:GetPlayers()[1])`
+   `game.ServerStorage.DevCommands:Invoke("InventoryService", "ClearItems", game.Players:GetPlayers()[1])`
 
 ## Test 5: วัสดุถูกบันทึก (ต้องใช้ place ที่ publish แล้ว)
 

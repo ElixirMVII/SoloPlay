@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Test tools: Studio dev commands
+- New `DevService` (Studio only) makes `game.ServerStorage.DevCommands`. In the Command Bar
+  (Server mode): `Invoke("status")` shows a player's level, rank, Power, quest, Cores,
+  materials and flags; `Invoke("fresh")` resets them to a brand-new player (then kicks, so press
+  Stop and Play); `Invoke("RankService", "ResetRank", player)` runs any service method in the
+  live game.
+- Why: the Command Bar may load its own copy of a ModuleScript, so the old `require(...)` test
+  commands might not reach the running game. Every test checklist now uses `DevCommands`
+  (`docs/tests/DEV_COMMANDS.md`, Thai). Live servers never create it.
+- 8 new unit tests (315 in total).
+
 ### Tooling
 - `tools/check.sh`: one command for every offline check (Rojo build, StyLua, selene, all Lune
   tests, with a pass/fail total).

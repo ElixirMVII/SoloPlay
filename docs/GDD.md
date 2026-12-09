@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.7
+**Document version:** 0.9.8
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -1121,6 +1121,7 @@ ServerScriptService
 │  ├─ RankService                        [P4-M2] Hunter rank in the profile, HunterRank attribute, promotion one step at a time; [P4-M5] trial results
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
+│  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, call a service method); listed last
 │  ├─ CraftingService                    [P5] Core crafting, material selling
 │  └─ ClassService                       [P6]
 └─ ServerModules/
@@ -1134,6 +1135,7 @@ ServerScriptService
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
+   ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
    ├─ ProfileSession                     [P2] load / save one profile with retries (pure, store passed in)
    ├─ MemoryStore                        [P2] in-memory store: Studio without DataStore access, Lune tests
@@ -1142,6 +1144,7 @@ ServerScriptService
    └─ DungeonBuilder                     [P3a] builds the graybox Gate and run areas in code
 
 ServerStorage
+├─ DevCommands (BindableFunction)       [Tools] Studio only, made by DevService; never in live servers
 ├─ EnemyTemplates/                       [P1] not used yet: Phase 1 enemies are built in code (EnemyFactory)
 ├─ DungeonTemplates/                     [P4+] when real art exists (Phase 3a areas are built in code); tutorial, F Rank trial
 └─ ItemAssets/                           [P2]
@@ -1875,6 +1878,20 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.9.8
+- Test tools: `DevService` (Studio only) makes
+  `ServerStorage.DevCommands`, a BindableFunction the Command Bar uses
+  to reach the running game: `status`, `fresh` (reset to a new player's
+  profile, then kick) and calls to any started service's public method
+  (never Init or Start). Reason: the Command Bar may require its own
+  copy of a ModuleScript, so the old `require(...)` test commands might
+  not reach the live services. Every test checklist now uses it
+  (`docs/tests/DEV_COMMANDS.md`). Pure rules in `DevRules` with unit
+  tests. 15 server services. §14.2.
+- Tooling: `tools/check.sh` (all offline checks), `tools/api_check.py`
+  (Roblox API names), `CLAUDE.md` (working notes and the pre-commit
+  security checklist for Claude sessions).
 
 ### v0.9.7
 - P4-M8: Phase 4 review draft (`docs/PHASE4_REVIEW.md`): vertical slice

@@ -1,5 +1,9 @@
 # Test checklist: P3b-M5 ทบทวน Phase 3b (แยกปาร์ตี้, เก็บกวาด, รางวัลคนละครั้ง)
 
+> **หมายเหตุ (คำสั่งช่วย):** คำสั่ง Command Bar ในไฟล์นี้เรียกผ่าน `game.ServerStorage.DevCommands` แล้ว
+> (เดิมใช้ `require(...)` ซึ่งอาจได้สำเนาโมดูลแยก ไม่ถึงเกมที่กำลังรันอยู่) ผลขึ้นใน Output เป็นบรรทัด
+> `[VOIDRA][Dev] ...` ดู [DEV_COMMANDS.md](DEV_COMMANDS.md)
+
 ทำหลังผ่าน [P3b-M1.md](P3b-M1.md) ถึง [P3b-M4.md](P3b-M4.md) แล้ว
 ข้อเหล่านี้ทดสอบเรื่องที่ต้องดูหลายระบบพร้อมกัน ผลไปเติมใน [../PHASE3B_REVIEW.md](../PHASE3B_REVIEW.md)
 
@@ -54,14 +58,14 @@ for _, p in game.Players:GetPlayers() do print(p.Name, p:GetAttribute("PartyId")
 2. Command Bar โหมด **Server** ลองให้รางวัลรอบเดิมซ้ำทั้งสองคน:
 
 ```lua
-local S = game.ServerScriptService.Services
+local D = game.ServerStorage.DevCommands
 for _, p in game.Players:GetPlayers() do
-	local run = require(S.DungeonService):GetRun(p)
-	if run then print(p.Name, require(S.RewardService):GrantRunRewards(p, run.RunId, run.DungeonId)) end
+	local run = D:Invoke("DungeonService", "GetRun", p)
+	if run then print(p.Name, D:Invoke("RewardService", "GrantRunRewards", p, run.RunId, run.DungeonId)) end
 end
 ```
 
-   - [ ] ทั้งสองคนได้ `AlreadyGranted nil` และวัสดุไม่เพิ่ม
+   - [ ] Output มี `[VOIDRA][Dev] RewardService:GrantRunRewards -> AlreadyGranted nil` สองบรรทัด (คนละคน) และวัสดุไม่เพิ่ม
 3. รอบใหม่: Player2 ตาย (ไม่ใช่ล้ม: `Health = 0`) ก่อนเคลียร์ แล้ว Player1 เคลียร์คนเดียว
    - [ ] มีบรรทัด Reward ของ Player1 เท่านั้น
 4. รอบใหม่: Player2 **ล้มอยู่** ตอนที่ Player1 ฆ่าบอส
