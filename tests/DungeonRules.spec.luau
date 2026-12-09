@@ -7,13 +7,15 @@ local DungeonRules = require("../src/shared/Dungeon/DungeonRules")
 local DungeonConfig = require("../src/shared/Config/DungeonConfig")
 local RankConfig = require("../src/shared/Config/RankConfig")
 local BotConfig = require("../src/shared/Config/BotConfig")
+local CoreConfig = require("../src/shared/Config/CoreConfig")
+local ProgressionConfig = require("../src/shared/Config/ProgressionConfig")
 
 local test, equal = Harness.test, Harness.equal
 
 -- Enemy types DungeonService can spawn (EnemyService:SpawnEnemy).
-local SPAWNABLE = { Grunt = true, HollowWarden = true, RiftImp = true, RiftWhelp = true }
+local SPAWNABLE = { Grunt = true, HollowWarden = true, RiftImp = true, RiftWhelp = true, TrialSentinel = true }
 -- Bosses and their DetectRange (EnemyConfig cannot be loaded here: it uses Roblox types).
-local BOSS_DETECT_RANGE = { HollowWarden = 30, RiftWhelp = 24 }
+local BOSS_DETECT_RANGE = { HollowWarden = 30, RiftWhelp = 24, TrialSentinel = 28 }
 
 local function goodFacts(): DungeonRules.EntryFacts
 	return {
@@ -387,6 +389,36 @@ test("room hints are short text (P4-M3)", function()
 	end
 	equal(hints >= 4, true, "the Tutorial Gate has a hint in every room")
 	equal(RankConfig.Gates[DungeonConfig.Dungeons.Tutorial.Rank].MinPower, 0, "anyone may enter")
+end)
+
+test("a trial promotes to a real rank, never the first (P4-M5)", function()
+	local rankIds = {}
+	for _, rank in RankConfig.Hunter do
+		table.insert(rankIds, rank.Id)
+	end
+	equal(#DungeonRules.checkPromotions(DungeonConfig.Dungeons :: any, rankIds), 0, "real config")
+	local bad = {
+		Ghost = { PromotesTo = "G" },
+		First = { PromotesTo = "Zero" },
+		Plain = {},
+	}
+	local problems = DungeonRules.checkPromotions(bad :: any, rankIds)
+	equal(#problems, 2, "unknown rank and first rank: " .. table.concat(problems, "; "))
+end)
+
+test("the F Rank trial promotes to F and needs the tutorial Core or a level (P4-M5)", function()
+	local trial = DungeonConfig.Dungeons.TrialF
+	equal(trial ~= nil, true, "the trial exists")
+	equal(trial.PromotesTo, "F", "promotes to F")
+	equal(RankConfig.Hunter[2].Id, "F", "F is the rank after Rank Zero")
+	local minPower = RankConfig.Gates[trial.Rank].MinPower
+	local base = ProgressionConfig.Power.Base
+	equal(minPower > base, true, "a brand-new character cannot enter")
+	equal(minPower <= base + CoreConfig.Cores.EchoCore.Power, true, "the Echo Core is enough")
+	equal(minPower <= base + ProgressionConfig.Power.PerLevel, true, "one level is enough")
+	for _, room in trial.Rooms do
+		equal(type(room.Hint), "string", `{room.Name} has a hint`)
+	end
 end)
 
 test("every enemy stands inside its room", function()

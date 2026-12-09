@@ -16,6 +16,9 @@
 	P3a-M3: the last room holds the boss; defeating it clears the run.
 	P4-M3: a room may have a Hint, a short line the run banner shows while the player is in it
 	(the Tutorial Gate teaches attack and dodge this way).
+	P4-M5: a dungeon may have PromotesTo, a Hunter rank id (RankConfig.Hunter): clearing it
+	promotes each player in the run to that rank if it is their very next one (RewardService
+	calls RankService:Promote, which refuses anything else).
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -37,6 +40,7 @@ export type Dungeon = {
 	DisplayName: string,
 	Rank: string, -- a RankConfig.Gates key
 	Rooms: { Room },
+	PromotesTo: string?, -- P4-M5: a RankConfig.Hunter id
 }
 
 local DungeonConfig = {}
@@ -191,6 +195,39 @@ local dungeons: { [string]: Dungeon } = {
 				Size = { X = 56, Z = 56 },
 				Enemies = { { Type = "RiftWhelp", X = 0, Z = -8 } },
 				Hint = "Defeat the boss. Watch for its red areas and dodge. E is Spin Slash.",
+			},
+		},
+	},
+
+	-- P4-M5: the F Rank trial (GDD §29), in front of the Hunter Association. One fight, then a
+	-- trial boss in an arena like the D Rank boss's. Clearing it promotes Rank Zero hunters to
+	-- F, once (RankService). It can be replayed for a little loot. Names are placeholders.
+	TrialF = {
+		DisplayName = "F Rank Trial",
+		Rank = "F",
+		PromotesTo = "F",
+		Rooms = {
+			{
+				Name = "Entry",
+				Size = { X = 32, Z = 32 },
+				Enemies = {},
+				Hint = "Defeat the trial boss to become an F Rank Hunter. The portal behind you leads back.",
+			},
+			{
+				Name = "Proving Hall",
+				Size = { X = 44, Z = 48 },
+				Enemies = {
+					{ Type = "Grunt", X = -8, Z = -6 },
+					{ Type = "Grunt", X = 8, Z = -12 },
+				},
+				Hint = "Clear the hall. Your Monster Core helps: open the Core screen with V.",
+			},
+			-- The boss stands deep in the arena: DetectRange 28, 42 studs from the way in.
+			{
+				Name = "Trial Arena",
+				Size = { X = 64, Z = 64 },
+				Enemies = { { Type = "TrialSentinel", X = 0, Z = -10 } },
+				Hint = "Defeat the Trial Sentinel. Its long red line is a charge: step to the side.",
 			},
 		},
 	},

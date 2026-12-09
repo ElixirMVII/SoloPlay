@@ -19,7 +19,7 @@ Folders read by the server:
                 Keep them unrotated: WorldService treats them as axis-aligned boxes.
     EnemySpawns markers like the test arena's (EnemyType, optional FacingDegrees).
     Gates       markers like the test arena's (DungeonId, FacingDegrees): the Outskirts' D Rank
-                Gate and (P4-M3) the Tutorial Gate in the Hub.
+                Gate, (P4-M3) the Tutorial Gate and (P4-M5) the F Rank trial in the Hub.
     HubSpawn    the SpawnLocation every player (re)spawns at (WorldService sets RespawnLocation).
 """
 import json
@@ -191,6 +191,8 @@ gates = [
     # P4-M3: the Tutorial Gate in the Hub, between the Hunter Association and the Market,
     # facing the spawn (-Z).
     marker("GateTutorial", 5, 198, MARKER_GATE, {"DungeonId": "Tutorial", "FacingDegrees": 0}),
+    # P4-M5: the F Rank trial, in front of the Hunter Association, facing the spawn (-Z).
+    marker("GateTrialF", -30, 178, MARKER_GATE, {"DungeonId": "TrialF", "FacingDegrees": 0}),
 ]
 for gate in gates:
     gate["properties"]["Size"] = [8, 1, 8]

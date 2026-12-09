@@ -78,6 +78,20 @@ local runs: { [string]: RunLoot } = {
 		BagFull = { Type = "MagicStone", Amount = 0 },
 		FirstClear = { Core = "EchoCore", Flag = "TutorialDone" },
 	},
+	-- P4-M5: the F Rank trial. The promotion is the real reward (DungeonConfig PromotesTo);
+	-- replays give a little, less than a D Rank Gate.
+	TrialF = {
+		Materials = {
+			{ Type = "MagicStone", Min = 1, Max = 2 },
+			{ Type = "MonsterRemains", Min = 0, Max = 2 },
+		},
+		ItemChance = 0.2,
+		Items = {
+			{ Type = "TrainingSword", Weight = 1 },
+			{ Type = "ClothVest", Weight = 1 },
+		},
+		BagFull = { Type = "MagicStone", Amount = 1 },
+	},
 }
 
 for _, loot in runs do

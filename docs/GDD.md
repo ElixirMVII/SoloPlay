@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.3
+**Document version:** 0.9.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -89,7 +89,8 @@ original worldbuilding, enemies, quests, and visual identity.
   while the Phase 3 tests wait (§17.7). P4-M1 (the overworld graybox) is
   written: players now spawn in the Hunter Hub south of the test arena.
   P4-M2 (Hunter rank, profile version 3), P4-M3 (Tutorial Gate, first
-  Monster Core) and P4-M4 (Core socketing, three Cores) are written.
+  Monster Core), P4-M4 (Core socketing, three Cores) and P4-M5 (F Rank
+  trial and promotion) are written.
 
 ------------------------------------------------------------------------
 
@@ -671,6 +672,14 @@ only, they never respawn):
   1.0 s), Stomp (circle radius 9, 0–6, 1.4 s), Pounce (line 6×20, 7–18,
   1.3 s, dash). 300 HP, 80 EXP, detect range 24.
 
+P4-M5 implementation (F Rank trial boss, placeholder name; dungeon only):
+
+- **Trial Sentinel** (`EnemyConfig.TrialSentinel`, boss): between the
+  Rift Whelp and the Hollow Warden. Sweep (box 10×8, 0–8 studs, 0.9 s,
+  16 damage), Shockring (circle radius 10, 0–7, 1.2 s, 20), Lunge (line
+  7×22, 8–20, 1.1 s, 18, dash). 500 HP, 120 EXP, 1.6× grunt size, detect
+  range 28.
+
 ------------------------------------------------------------------------
 
 ## 9. Dungeon Design
@@ -985,11 +994,11 @@ ReplicatedStorage
 │  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout
 │  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
 │  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
-│  │  ├─ EnemyConfig                     [P1] enemy definitions
+│  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
-│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints
-│  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first)
+│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo
+│  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first); [P4-M5] F Gate rank (Power 110)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
 │  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5] displayed value ranges
@@ -1004,7 +1013,7 @@ ReplicatedStorage
 │  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line (pure)
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
-│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice
+│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
 │  ├─ World/WorldRules                   [P4-M1] overworld areas: which area a position is in, safe or not (pure)
@@ -1030,12 +1039,12 @@ ServerScriptService
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave)
 │  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal
-│  ├─ PlayerDataService                  [P2] load/save, schema version, session lock
+│  ├─ PlayerDataService                  [P2] load/save, schema version, session lock; [P4-M5] SaveSoon (early save after a promotion or a once-ever Core)
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
 │  ├─ PowerService                       [P2] server-side Power calculation; [P4-M4] socketed Core
 │  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup
-│  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute
+│  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute; [P4-M5] trial promotion (PromotesTo)
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
@@ -1078,7 +1087,7 @@ StarterPlayer
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
 │  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message
-│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3] next goal line; [P4-M4] "socket your Core" goal
+│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3] next goal line; [P4-M4] "socket your Core" goal; [P4-M5] trial and D Gate goals
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
 │  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
@@ -1283,6 +1292,9 @@ because inventory and rewards depend on it.
     `Flags` (never trimmed); `Grants` keeps only the newest 100, so it is
     for per-run rewards, not for once-ever grants.
 - Autosave cadence, save on leave, save on shutdown (`game:BindToClose`).
+  P4-M5: `PlayerDataService:SaveSoon(player)` saves early after a
+  promotion or a once-ever Core (at most once per player every 15 s), so
+  those are not lost to a crash before the next autosave.
 - Retries and request-budget awareness.
 - Migration between schema versions.
 - Test DataStore failure cases in a separate development experience.
@@ -1740,7 +1752,7 @@ Principles:
 | Power weights for Cores and skills | Cores: each socketed Core adds its `Power` from `CoreConfig` (20 for now, P4-M4, §6.4); skills when more exist | Cores: done (tune in playtest); skills: Phase 6 |
 | Enemy scaling per player and per bot | +60% health and +10% damage per extra player; bot = 0.5 player (P3b-M4, P3c-M3; tune in playtest) | Phase 3b–3c |
 | Final names and effects of the first three Cores | Effects built in P4-M4 (§24): dodge restores mana, Spin Slash burns, last combo hit sends a shockwave; names Echo / Ember / Quake are placeholders | Names: with the story (Phase 4) |
-| F Rank trial boss design | Reuse the boss arena with a new trial boss | Phase 4 |
+| F Rank trial boss design | Built in P4-M5: the Trial Sentinel in a 64 × 64 arena like the D boss's (§8, §29); tune in playtest | Done (tune later) |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
 | Story, factions, god and enemy names | To be written | Phase 4 |
 | Class roster | 2–3 distinct classes after base combat works | Phase 6 |
@@ -1791,6 +1803,15 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.9.4
+- P4-M5: F Rank trial and promotion (§29, §8, §6.4, §14.7): the F Rank
+  Trial Gate in the Hub (Gate rank F, Power 110), the Trial Sentinel
+  boss, `DungeonConfig` `PromotesTo` (`RewardService` →
+  `RankService:Promote`, once), `DungeonRules.checkPromotions`,
+  `PlayerDataService:SaveSoon` after a promotion or a once-ever Core,
+  "Promoted to F Rank!" on the rewards card, new goal lines. §14.2,
+  §20.2, §1.3.
 
 ### v0.9.3
 - P4-M4: Core socketing (§24, §6.4, §7.7, §13): three Cores in
@@ -2270,7 +2291,23 @@ copied to the `TutorialDone` player attribute; the HUD (`WorldController`)
 shows the next goal under the area label ("Clear the Tutorial Gate in the
 Hunter Hub", then — P4-M4 — "Socket your Monster Core" while the socket
 is empty, then "Pass the F Rank trial") and "New goal: …" when it
-changes. QuestService replaces this goal line in P4-M7.
+changes.
+
+**P4-M5 implementation:** the **F Rank Trial** Gate stands in front of the
+Hunter Association (`Overworld/Gates/GateTrialF`, `DungeonId = "TrialF"`,
+Gate rank "F", Power 110: a new character has 100, so the tutorial's
+Echo Core or one level is needed). Rooms: Entry, Proving Hall (two
+Grunts), Trial Arena (the Trial Sentinel boss, §8). The dungeon has
+`PromotesTo = "F"`: when the run is cleared, `RewardService` asks
+`RankService:Promote` for every player still in it, and RankService only
+promotes to the very next rank, so a Rank Zero hunter becomes F once and
+a replay gives the loot only (`LootConfig.Runs.TrialF`: a little, less
+than a D Gate). The rewards card starts with "Promoted to F Rank!", the
+HUD shows the new rank, and the profile is saved early
+(`PlayerDataService:SaveSoon`). Afterwards the goal line says "Clear a D
+Rank Gate (the Outskirts, east of the Hub)" until quests (P4-M7). At
+startup `DungeonRules.checkPromotions` warns about a `PromotesTo` that is
+not a Hunter rank. QuestService replaces this goal line in P4-M7.
 The Hunter rank system and the F Rank trial (a trial boss reusing the
 boss arena) are built in Phase 4, so this goal is playable.
 The tutorial Gate is an easy, unranked Gate.

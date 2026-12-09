@@ -11,6 +11,8 @@
 	attacks (ServerModules.EnemyAttacks), each with its own telegraph.
 	P4-M3: RiftImp and RiftWhelp (boss), the Tutorial Gate's easy enemies (dungeon only), with
 	long telegraphs so new players can learn to dodge. Names are placeholders.
+	P4-M5: TrialSentinel, the F Rank trial's boss (dungeon only): between the Rift Whelp and the
+	Hollow Warden. Placeholder name.
 	All numbers are starting values for playtesting.
 ]]
 
@@ -243,6 +245,75 @@ EnemyConfig.RiftWhelp = table.freeze({
 	}),
 
 	Color = Color3.fromRGB(110, 70, 140),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P4-M5: the F Rank trial's boss. The Hollow Warden's three kinds of attack, a little weaker
+-- and slower; harder than the Rift Whelp. Defeating it clears the trial (and promotes).
+EnemyConfig.TrialSentinel = table.freeze({
+	DisplayName = "Trial Sentinel",
+	IsBoss = true,
+	MaxHealth = 500,
+	ExpReward = 120,
+	Scale = 1.6,
+
+	WalkSpeed = 10,
+	ReturnWalkSpeed = 16,
+
+	DetectRange = 28,
+	LoseRange = 150,
+	LeashRange = 150,
+	AttackRange = 20,
+	ReturnArriveDistance = 3,
+
+	DetectSeconds = 1.2,
+	TelegraphSeconds = 1.0,
+	RecoverSeconds = 1.4,
+	RespawnSeconds = 9999,
+	ReturnTimeoutSeconds = 8,
+
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "Sweep",
+			Shape = "Box",
+			Width = 10,
+			Length = 8,
+			MinRange = 0,
+			MaxRange = 8,
+			Damage = 16,
+			TelegraphSeconds = 0.9,
+			RecoverSeconds = 1.2,
+			Weight = 2,
+		}),
+		table.freeze({
+			Name = "Shockring",
+			Shape = "Circle",
+			Radius = 10,
+			MinRange = 0,
+			MaxRange = 7,
+			Damage = 20,
+			TelegraphSeconds = 1.2,
+			RecoverSeconds = 1.6,
+			Weight = 1,
+		}),
+		table.freeze({
+			Name = "Lunge",
+			Shape = "Line",
+			Width = 7,
+			Length = 22,
+			MinRange = 8,
+			MaxRange = 20,
+			Damage = 18,
+			TelegraphSeconds = 1.1,
+			RecoverSeconds = 1.5,
+			Weight = 1,
+			Dash = true,
+		}),
+	}),
+
+	Color = Color3.fromRGB(70, 95, 135),
 	TelegraphColor = Color3.fromRGB(255, 130, 40),
 	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
 	DefeatedColor = Color3.fromRGB(90, 90, 90),

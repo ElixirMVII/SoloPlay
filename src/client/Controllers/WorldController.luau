@@ -15,6 +15,8 @@
 	    F Rank trial. "New goal: ..." when it changes. QuestService replaces this in P4-M7.
 	  - P4-M4: between the two, while the weapon's socket is empty (no server "Core"
 	    attribute), the goal is to socket a Monster Core.
+	  - P4-M5: the F Rank trial is playable (in front of the Hunter Association). After it
+	    (F Rank or above) the goal is a D Rank Gate, until quests take over in P4-M7.
 ]]
 
 local Players = game:GetService("Players")
@@ -68,8 +70,12 @@ local function currentGoal(): string
 		return "Clear the Tutorial Gate in the Hunter Hub"
 	elseif done == true and localPlayer:GetAttribute("Core") == nil then
 		return "Socket your Monster Core (Bag, then Cores, or press V)"
-	elseif done == true and localPlayer:GetAttribute("HunterRank") == "Zero" then
-		return "Pass the F Rank trial (coming in a later update)"
+	end
+	local rank = localPlayer:GetAttribute("HunterRank")
+	if done == true and rank == "Zero" then
+		return "Pass the F Rank trial at the Hunter Association"
+	elseif done == true and type(rank) == "string" then
+		return "Clear a D Rank Gate (the Outskirts, east of the Hub)"
 	end
 	return ""
 end

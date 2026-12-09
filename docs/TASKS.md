@@ -84,10 +84,24 @@ only after Phase 3c passes.
 | P4-M2 | Hunter rank and profile version 3 | 🧪 | Test with [tests/P4-M2.md](tests/P4-M2.md) after P4-M1 |
 | P4-M3 | Tutorial Gate and the first Core | 🧪 | Test with [tests/P4-M3.md](tests/P4-M3.md) after P4-M2 |
 | P4-M4 | Core socketing | 🧪 | Test with [tests/P4-M4.md](tests/P4-M4.md) after P4-M3 |
-| P4-M5 | F Rank trial and promotion | ⏳ | Promotion exactly once |
+| P4-M5 | F Rank trial and promotion | 🧪 | Test with [tests/P4-M5.md](tests/P4-M5.md) after P4-M4 |
 | P4-M6 | Enemy roster to three types | ⏳ | A ranged enemy and a fast charger |
 | P4-M7 | Main quests 1–3 | ⏳ | `QuestService`, quest tracker |
 | P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+
+## P4-M5 checklist
+
+- [x] F Rank Trial Gate in the Hub (`Overworld/Gates/GateTrialF`, in front of the Hunter
+      Association); `RankConfig.Gates.F` (Power 110)
+- [x] `DungeonConfig.Dungeons.TrialF`: Entry, Proving Hall (two Grunts), Trial Arena; a hint per
+      room; `PromotesTo = "F"`
+- [x] `TrialSentinel` boss (three attacks, 500 HP); `LootConfig.Runs.TrialF` (a little loot)
+- [x] Clearing promotes each player in the run through `RankService:Promote` (next rank only, so
+      once); "Promoted to F Rank!" on the rewards card
+- [x] `PlayerDataService:SaveSoon` after a promotion or a once-ever Core (one per 15 s per player)
+- [x] `DungeonRules.checkPromotions` (startup warning); goal lines for the trial and a D Gate
+- [x] 2 new tests (291 in total); GDD v0.9.4; test checklist in Thai ([tests/P4-M5.md](tests/P4-M5.md))
+- [ ] Developer: Studio test with tests/P4-M5.md
 
 ## P4-M4 checklist
 

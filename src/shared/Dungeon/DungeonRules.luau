@@ -289,4 +289,22 @@ function DungeonRules.formatClock(seconds: number): string
 	return string.format("%d:%02d", whole // 60, whole % 60)
 end
 
+-- P4-M5: mistakes in the dungeons' PromotesTo (empty when fine). It must be a Hunter rank id
+-- from `rankIds` (lowest first), and not the first rank (nobody can be promoted to it).
+function DungeonRules.checkPromotions(dungeons: { [string]: { PromotesTo: string? } }, rankIds: { string }): { string }
+	local problems: { string } = {}
+	for dungeonId, dungeon in dungeons do
+		local target = dungeon.PromotesTo
+		if target ~= nil then
+			local index = table.find(rankIds, target)
+			if not index then
+				table.insert(problems, `{dungeonId}: PromotesTo {tostring(target)} is not a Hunter rank`)
+			elseif index == 1 then
+				table.insert(problems, `{dungeonId}: nobody can be promoted to the first rank`)
+			end
+		end
+	end
+	return problems
+end
+
 return table.freeze(DungeonRules)

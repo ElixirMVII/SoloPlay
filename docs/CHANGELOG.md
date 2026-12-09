@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P4-M5 F Rank trial and promotion
+- The **F Rank Trial** Gate stands in front of the Hunter Association in the Hub. It needs
+  110 Power (socket the Echo Core or reach level 2). Inside: a hall with two Grunts, then the
+  **Trial Sentinel**, a boss between the tutorial's and the D Rank Gate's.
+- Clearing it as a Rank Zero hunter promotes you to **F Rank**, once ("Promoted to F Rank!" on
+  the rewards card and the HUD). Replays give a little loot but never promote again.
+- Your save is written right after a promotion or your first Monster Core, not only at the next
+  autosave.
+- The goal line now says "Pass the F Rank trial at the Hunter Association", then "Clear a D
+  Rank Gate".
+- 2 new unit tests (291 in total). `docs/tests/P4-M5.md`: test checklist (Thai).
+
 ### Added: P4-M4 Core socketing
 - Your weapon has one **Core socket**. Open the **Core screen** with the bag's "Cores" button,
   `V`, or by pressing the left stick on a controller, then press **Socket** next to a Core (or

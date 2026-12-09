@@ -39,7 +39,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
+local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
+local RankRules = require(ReplicatedStorage.Shared.Progression.RankRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local HudController = require(script.Parent.HudController)
 local DungeonHud = require(script.Parent.Parent.Hud.DungeonHud)
@@ -287,6 +289,11 @@ end
 -- nothing rather than breaking the HUD).
 local function rewardLines(payload: { [string]: unknown }): { string }
 	local lines: { string } = {}
+	-- P4-M5: a trial's promotion comes first.
+	local promoted = payload.Promoted
+	if isText(promoted) then
+		table.insert(lines, `Promoted to {RankRules.displayName(RankConfig.Hunter :: any, promoted :: string)}!`)
+	end
 	local materials = payload.Materials
 	if type(materials) == "table" then
 		local counts = materials :: { [unknown]: unknown }

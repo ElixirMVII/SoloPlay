@@ -14,6 +14,8 @@
 
 	Only D has content in Phase 3a. C is listed so its number lives in one place; its
 	dungeon is built in Phase 6. "Unranked" (P4-M3) is for the Tutorial Gate: anyone may enter.
+	"F" (P4-M5) is for the F Rank trial: a little more than a new character's 100 Power, so the
+	tutorial's Core (+20) or one level (+20) is enough.
 	Starting values, tuned after balancing.
 	Plain data (no Roblox types), so Lune tests can read it.
 ]]
@@ -35,6 +37,7 @@ local gates: { [string]: GateRank } = {
 	D = table.freeze({ DisplayName = "D Rank", MinPower = 100 }),
 	C = table.freeze({ DisplayName = "C Rank", MinPower = 250 }),
 	Unranked = table.freeze({ DisplayName = "Unranked", MinPower = 0 }),
+	F = table.freeze({ DisplayName = "F Rank", MinPower = 110 }),
 }
 RankConfig.Gates = table.freeze(gates)
 

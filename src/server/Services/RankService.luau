@@ -12,9 +12,11 @@
 	  - The server copies it to the "HunterRank" player attribute (a rank id such as "Zero" or
 	    "F"); the HUD and the character screen show its display name. A client that changes its
 	    copy changes nothing here.
-	  - Promote moves a player up exactly one rank. A trial boss calls it (the F Rank trial in
-	    P4-M5). It refuses anything else, so the same promotion can never happen twice. The
-	    player is told with PlayerStateSync("RankUp", { Rank }).
+	  - Promote moves a player up exactly one rank. A trial calls it (P4-M5: clearing the F Rank
+	    trial, through RewardService). It refuses anything else, so the same promotion can
+	    never happen twice. The player is told with PlayerStateSync("RankUp", { Rank }), and
+	    the profile is saved soon after (PlayerDataService:SaveSoon), not only at the next
+	    autosave.
 	  - No remote reaches this service: a client cannot ask for a rank.
 
 	Server-only test tools (Command Bar, docs/tests/P4-M2.md):
@@ -86,6 +88,7 @@ function RankService:Promote(player: Player, target: string, reason: string): Pr
 	publish(player, profile)
 	stateSync:FireClient(player, "RankUp", { Rank = target })
 	rankChanged:Fire(player, target, old)
+	PlayerDataService:SaveSoon(player)
 	return "Promoted"
 end
 

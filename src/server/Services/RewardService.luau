@@ -14,7 +14,8 @@
 	    profile with the reward. Both are in the same profile table and nothing in between
 	    yields, so they are always saved together: a crash before the next save loses both,
 	    never only one. A run whose id is already in the profile gives nothing more.
-	  - The player is told with PlayerStateSync("Rewards", { Materials, Item, BagFull, Core }).
+	  - The player is told with PlayerStateSync("Rewards", { Materials, Item, BagFull, Core,
+	    Promoted }).
 	  - No remote reaches this service: a client cannot ask for a reward.
 
 	P4-M3 (first 5 minutes, GDD §29): a dungeon whose loot has FirstClear (the Tutorial Gate)
@@ -22,6 +23,12 @@
 	is set in the same step as the Core is added, with nothing in between that yields, so the
 	Core is given at most once per player, ever (flags are never removed). The flag is copied
 	to the "TutorialDone" player attribute, which the client uses to show the next goal.
+
+	P4-M5: a dungeon with PromotesTo (DungeonConfig: the F Rank trial) also asks RankService to
+	promote the player. RankService promotes only to the very next rank, so the first clear by
+	a Rank Zero hunter promotes them to F, and a replay (or a player already F or above) gets
+	the loot only. After a once-ever Core or a promotion the profile is saved soon
+	(PlayerDataService:SaveSoon).
 
 	Server-only test tools (Command Bar, docs/tests/P3a-M4.md, P4-M3.md):
 	  RewardService:GrantRunRewards(player, runId, dungeonId) → status, reward
@@ -37,12 +44,15 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
+local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
+local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local LootConfig = require(ServerScriptService.ServerConfig.LootConfig)
 local RewardRules = require(ServerScriptService.ServerModules.RewardRules)
 local DungeonService = require(script.Parent.DungeonService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local RankService = require(script.Parent.RankService)
 local ProfileSchema = require(ServerScriptService.ServerModules.ProfileSchema)
 
 export type GrantStatus = "Granted" | "AlreadyGranted" | "NotLoaded" | "NoLoot"
@@ -109,6 +119,16 @@ function RewardService:GrantRunRewards(
 		coreGiven = coreType
 		print(`[VOIDRA][Reward] {player.Name}: first clear of {dungeonId}, flag {flag} set`)
 		publishFlags(player, profile)
+		PlayerDataService:SaveSoon(player)
+	end
+
+	-- P4-M5: a trial promotes. RankService refuses anything but the very next rank (and saves
+	-- soon after a promotion).
+	local dungeon = DungeonConfig.Dungeons[dungeonId]
+	local promotesTo = if dungeon then dungeon.PromotesTo else nil
+	local promoted: string? = nil
+	if promotesTo and RankService:Promote(player, promotesTo, `Trial:{dungeonId}`) == "Promoted" then
+		promoted = promotesTo
 	end
 
 	print(
@@ -121,6 +141,7 @@ function RewardService:GrantRunRewards(
 		Item = reward.Item,
 		BagFull = bagFull,
 		Core = coreGiven,
+		Promoted = promoted,
 	})
 	return "Granted", reward
 end
@@ -174,6 +195,14 @@ function RewardService:Start()
 		if not LootConfig.Runs[dungeonId] then
 			warn(`[VOIDRA][Reward] LootConfig: no loot table for dungeon {dungeonId}`)
 		end
+	end
+	-- P4-M5: a trial must promote to a real rank.
+	local rankIds = {}
+	for _, rank in RankConfig.Hunter do
+		table.insert(rankIds, rank.Id)
+	end
+	for _, problem in DungeonRules.checkPromotions(DungeonConfig.Dungeons :: any, rankIds) do
+		warn(`[VOIDRA][Reward] DungeonConfig: {problem}`)
 	end
 	DungeonService.RunCleared:Connect(onRunCleared)
 	PlayerDataService.ProfileLoaded:Connect(publishFlags)

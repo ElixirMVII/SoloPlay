@@ -12,6 +12,8 @@
 	  - Play:   other services read and change the profile on the server only, through
 	            GetProfile(player). Nothing is ever loaded from or trusted from the client.
 	  - Every AUTOSAVE_SECONDS: save (this also proves the server is alive).
+	  - SaveSoon(player) (P4-M5): an extra save soon after something worth keeping at once (a
+	    promotion, a once-ever Core), at most one per player every EARLY_SAVE_GAP_SECONDS.
 	  - Leave:  save and release the lock.
 	  - Server closing (game:BindToClose): save and release everyone, within the time limit.
 
@@ -44,6 +46,8 @@ local STORE_NAME = "PlayerProfiles"
 local AUTOSAVE_SECONDS = 60
 -- Seconds to wait for the DataStore request budget before trying anyway.
 local MAX_BUDGET_WAIT_SECONDS = 10
+-- SaveSoon (P4-M5): the shortest time between two early saves of one player.
+local EARLY_SAVE_GAP_SECONDS = 15
 -- Roblox gives BindToClose at most 30 seconds.
 local CLOSE_TIMEOUT_SECONDS = 25
 
@@ -78,6 +82,9 @@ local profiles: { [Player]: Profile } = {}
 local busyUsers: { [number]: boolean } = {}
 local activeSaves = 0
 local closing = false
+-- SaveSoon: when each player's last early save started (os.clock), and who has one waiting.
+local lastEarlySave: { [Player]: number } = {}
+local earlySaveWaiting: { [Player]: boolean } = {}
 
 local profileLoaded: Signal.Signal<Player, Profile> = Signal.new()
 
@@ -232,6 +239,8 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	lastEarlySave[player] = nil
+	earlySaveWaiting[player] = nil
 	local profile = profiles[player]
 	if not profile then
 		return
@@ -290,6 +299,36 @@ end
 -- Server only. Change it only from server code; it is saved as it is.
 function PlayerDataService:GetProfile(player: Player): Profile?
 	return profiles[player]
+end
+
+-- Server only (P4-M5): saves this player's profile soon, without waiting for the autosave,
+-- after something worth keeping at once (a promotion, a once-ever Core). At most one early
+-- save per player every EARLY_SAVE_GAP_SECONDS: a request inside that gap is saved when it
+-- ends, and requests while one is waiting add nothing. Never yields. Does nothing for a
+-- player whose data has not loaded, while the server closes, or without DataStores.
+function PlayerDataService:SaveSoon(player: Player)
+	if usingMemory or closing or not profiles[player] or earlySaveWaiting[player] then
+		return
+	end
+	earlySaveWaiting[player] = true
+	local last = lastEarlySave[player]
+	local delay = if last then math.max(0, last + EARLY_SAVE_GAP_SECONDS - os.clock()) else 0
+	task.delay(delay, function()
+		earlySaveWaiting[player] = nil
+		local profile = profiles[player]
+		-- Left (the leave save covers it) or closing (the close save covers it).
+		if not profile or closing then
+			return
+		end
+		lastEarlySave[player] = os.clock()
+		local status = saveProfile(player, player.UserId, profile, false)
+		if status == "Saved" then
+			print(string.format("[VOIDRA][Data] Saved %s early", describe(player)))
+		elseif status == "LockLost" and profiles[player] == profile then
+			profiles[player] = nil
+			player:Kick(KICK_LOCK_LOST)
+		end
+	end)
 end
 
 -- True in Studio when DataStores are not available (nothing is saved).
