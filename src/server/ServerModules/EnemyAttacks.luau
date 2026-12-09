@@ -7,6 +7,7 @@
 	Rules for enemies with several attacks (the D Rank boss, P3a-M3; GDD §8): which attack to
 	use, whether a point is inside a round attack, and how far a charge may go. EnemyService
 	shows the telegraph, deals the damage and moves the boss.
+	P3c-M2: sidestep() tells a bot companion how to step out of a telegraphed area.
 	Pure Luau (no Roblox objects), so tests/EnemyAttacks.spec.luau can test it with Lune.
 
 	Shapes (all on the ground, in front of the enemy when it starts the telegraph):
@@ -110,6 +111,45 @@ function EnemyAttacks.dashLength(length: number, targetDistance: number, wallDis
 		limit = math.min(limit, wallDistance - margin)
 	end
 	return math.max(0, limit)
+end
+
+-- How a bot steps out of a telegraphed area (P3c-M2). The point (x, z) is in the area's own
+-- space: x to the right, z along its length, (0, 0) at the centre of a strip or circle.
+-- "Box" and "Line" strips (width x length): step sideways, out of the nearer long edge.
+-- "Circle" (radius): step straight away from the centre.
+-- Returns the step (dx, dz) in the same space, ending `margin` outside the area, or nil if
+-- the point is already at least `margin` outside it.
+function EnemyAttacks.sidestep(
+	shape: Shape,
+	x: number,
+	z: number,
+	width: number,
+	length: number,
+	radius: number,
+	margin: number
+): (number?, number?)
+	if x ~= x or z ~= z then
+		return nil, nil
+	end
+	if shape == "Circle" then
+		local distance = math.sqrt(x * x + z * z)
+		local reach = radius + margin
+		if distance >= reach then
+			return nil, nil
+		end
+		if distance < 1e-3 then
+			-- Right on the centre: any way out works; step to the right.
+			return reach, 0
+		end
+		local scale = (reach - distance) / distance
+		return x * scale, z * scale
+	end
+	local halfWidth, halfLength = width / 2, length / 2
+	if math.abs(x) >= halfWidth + margin or math.abs(z) >= halfLength + margin then
+		return nil, nil
+	end
+	local side = if x >= 0 then 1 else -1
+	return side * (halfWidth + margin - math.abs(x)), 0
 end
 
 return table.freeze(EnemyAttacks)

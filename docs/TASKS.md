@@ -68,9 +68,24 @@ recommended options. Test Phase 3c only after Phase 3b passes.
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P3c-M1 | Bots: chosen at the Gate, spawn and follow | 🧪 | Test with [tests/P3c-M1.md](tests/P3c-M1.md) after P3b-M5 |
-| P3c-M2 | Bot combat | ⏳ | Targets, ~50% of a player's damage, step out of clear telegraphs; enemies target bots |
+| P3c-M2 | Bot combat | 🧪 | Test with [tests/P3c-M2.md](tests/P3c-M2.md) after P3c-M1 |
 | P3c-M3 | Bot revive, downed bots, scaling with bots | ⏳ | Same mana rule; player and all bots down = failed; a bot counts as 0.5 player |
 | P3c-M4 | Phase 3c review | ⏳ | Solo with 0, 1 and 2 bots: difficulty, cleanup, no rewards for bots |
+
+## P3c-M2 checklist
+
+- [x] `EnemyService` allies: enemies notice, chase and hit bots like players; a bot's hit
+      counts for its player's EXP and turns the enemy on the bot
+- [x] Bots: 100 HP, down at 0 (stop, fade, ignored); "BotDown" notice; revive in P3c-M3
+- [x] Targets near the player and visible to them; an enemy attacking the player first; no
+      fighting while the player cannot be followed (no boss damage alone)
+- [x] Hits once per second for half of the player's sword damage per second (14 at the start)
+- [x] Step out of red areas after 0.25 s with a 75% chance per telegraph
+      (`EnemyService:DangerAt`, `EnemyAttacks.sidestep`)
+- [x] Enemies whose target is lost turn to another fighter nearby instead of going home
+- [x] Unit tests: 6 BotBrain, 2 EnemyAttacks, 2 EnemyBrain (258 in total)
+- [x] Thai test checklist [tests/P3c-M2.md](tests/P3c-M2.md)
+- [ ] Developer: Studio test after P3c-M1
 
 ## P3c-M1 checklist
 

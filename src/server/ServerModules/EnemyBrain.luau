@@ -16,6 +16,10 @@
 	            walks home, ignores players, and is healed when it arrives ("Reset")
 	  Defeated  health reached 0; comes back after RespawnSeconds ("Respawn")
 
+	P3c-M2: when the target is lost while chasing or after an attack (a teammate or bot went
+	down, left or was defeated), the enemy turns to another fighter who hit it or is near
+	(Aggressor, NearestTarget) instead of walking home, as long as it is within LeashRange.
+
 	step() only decides the next state; EnemyService moves the enemy, shows the telegraph,
 	and deals the damage when step() returns the "Attack" event.
 	P3a-M3: a boss has several attacks with their own timing. EnemyService sets the state's
@@ -37,8 +41,9 @@ export type Perception = {
 	Alive: boolean,
 	TargetValid: boolean, -- State.Target still exists, is alive and in the same context
 	TargetDistance: number,
-	NearestTarget: any?, -- closest valid, visible player within DetectRange (nil if none)
-	Aggressor: any?, -- a valid player who hit this enemy since the last tick
+	NearestTarget: any?, -- closest valid, visible player or ally within DetectRange (nil if none);
+	-- measured while Idle, and while chasing or recovering without a valid target (P3c-M2)
+	Aggressor: any?, -- a valid player or ally who hit this enemy since the last tick
 	DistanceFromSpawn: number,
 }
 
@@ -90,7 +95,13 @@ function EnemyBrain.step(state: State, p: Perception, now: number, config: Confi
 			return enter("Chase", now, state.Target), "Chase"
 		end
 	elseif name == "Chase" then
-		if not p.TargetValid or p.TargetDistance > config.LoseRange or p.DistanceFromSpawn > config.LeashRange then
+		if not p.TargetValid then
+			local other = p.Aggressor or p.NearestTarget
+			if other ~= nil and p.DistanceFromSpawn <= config.LeashRange then
+				return enter("Chase", now, other), "Chase"
+			end
+			return enter("Return", now, nil), "Return"
+		elseif p.TargetDistance > config.LoseRange or p.DistanceFromSpawn > config.LeashRange then
 			return enter("Return", now, nil), "Return"
 		elseif p.TargetDistance <= config.AttackRange then
 			return enter("Telegraph", now, state.Target), "Telegraph"
@@ -107,6 +118,10 @@ function EnemyBrain.step(state: State, p: Perception, now: number, config: Confi
 				and p.DistanceFromSpawn <= config.LeashRange
 			if keepFighting then
 				return enter("Chase", now, state.Target), "Chase"
+			end
+			local other = if p.TargetValid then nil else p.Aggressor or p.NearestTarget
+			if other ~= nil and p.DistanceFromSpawn <= config.LeashRange then
+				return enter("Chase", now, other), "Chase"
 			end
 			return enter("Return", now, nil), "Return"
 		end

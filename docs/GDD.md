@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.8.0
+**Document version:** 0.8.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -579,6 +579,10 @@ M5 implementation (Grunt, the Phase 1 enemy):
 - Return: the grunt gives up when the target is more than 45 studs away
   or it is pulled 55 studs from its spawn. It ignores players on the way
   home and is healed when it arrives; if stuck for 8 s it is moved home.
+  Since P3c-M2, when its target is lost while chasing or after an attack
+  (a teammate or bot went down or left), it turns to whoever hit it or
+  the nearest visible fighter within 30 studs instead, as long as it is
+  within 55 studs of its spawn; only with nobody else does it go home.
 - Graybox body built in code (`ServerModules/EnemyFactory`), a Humanoid
   for walking, no animations yet. It walks straight at its target (no
   pathfinding), so it can get stuck behind obstacles.
@@ -963,7 +967,7 @@ ServerScriptService
 │  ├─ RewardService                      [P3a] exactly-once grants, one-time grants (tutorial Core)
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out
-│  ├─ BotService                         [P3c] bot companions: spawn, follow (one loop for all bots); fight and revive later
+│  ├─ BotService                         [P3c] bot companions: spawn, follow, fight (one loop for all bots); revive later
 │  ├─ RankService                        [P4] Hunter rank, trial results, promotion
 │  ├─ WorldService                       [P4]
 │  ├─ QuestService                       [P4] main quests; [P5+] daily / weekly
@@ -975,7 +979,7 @@ ServerScriptService
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
    ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure)
-   ├─ BotBrain                           [P3c] bot decisions: stand, walk, run, jump, move next to the player (pure)
+   ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage (pure)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
@@ -1678,6 +1682,15 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.8.1
+- P3c-M2: bot combat (§25): bots are enemy targets with 100 HP and are
+  down at 0; they pick targets near the player, hit for half the
+  player's sword damage per second and step out of red areas (75%).
+  `EnemyService` allies (`AddAlly`, `GetFighters`, `DangerAt`),
+  `EnemyAttacks.sidestep`, `BotBrain` combat decisions (§14.2).
+- Enemies whose target is lost turn to another fighter nearby instead of
+  walking home to heal (§8, M5 notes).
+
 ### v0.8.0
 - Phase 3c started at the developer's request before the Phase 3b tests
   (§17.6). P3c-M1: bot companions spawn and follow (§25): the Gate's
@@ -1946,6 +1959,23 @@ to the player when more than 60 studs away or stuck for 2.5 s
 (`BotConfig.Follow`). Bot bodies do not collide with player characters
 (collision groups), and enemies see and charge through them. In M1 bots
 do not fight, cannot be hurt and do not change enemy scaling.
+
+**P3c-M2 implementation (v0.8.1):** every bot is an `EnemyService` ally:
+enemies notice, chase and hit it like a player (`AddAlly`). A bot has
+100 HP (`BotConfig.Combat`), no armor and no i-frames; at 0 it is down
+(stops, fades, ignored by enemies) until the run ends; reviving it comes
+in P3c-M3. Before following, a bot fights (`BotBrain.chooseTarget`,
+`combatAction`): only enemies within 30 studs of its player that the
+player can see, an enemy attacking the player first, otherwise its
+current target or the closest; never while the player cannot be followed
+(so it cannot hit a boss alone). It steps out of a red area that has
+shown for 0.25 s, with a 75% chance per telegraph
+(`EnemyService:DangerAt`, `EnemyAttacks.sidestep`). It hits within
+4 studs of an enemy's edge once per second for half of its player's sword
+damage per second, with their Attack and STR (`BotBrain.hitDamage`: 14 at
+the start). The hit goes through `EnemyService:ApplyDamage` with the
+player as the attacker, so it counts for the player's EXP, and the enemy
+turns on the bot. Bots get no rewards.
 
 ## 26. Combat Feel (starting proposals)
 - Combo continues if the next attack is pressed within ~0.6 s after the

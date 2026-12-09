@@ -118,4 +118,65 @@ test("strange numbers never move the bot by mistake", function()
 	equal(back.Travelled, 0, "negative movement counts as none")
 end)
 
+-- ===== Fighting (P3c-M2) =====
+
+local COMBAT: BotBrain.CombatConfig = { EngageRange = 30, AttackRange = 4 }
+
+local function enemy(id: string, toBot: number, toOwner: number, attackingOwner: boolean?): BotBrain.Candidate
+	return { Id = id, DistanceToBot = toBot, DistanceToOwner = toOwner, AttackingOwner = attackingOwner == true }
+end
+
+test("a bot fights only enemies near its player", function()
+	local far = { enemy("A", 5, 31) }
+	equal(BotBrain.chooseTarget(far, nil, true, COMBAT), nil, "31 studs from the player")
+	equal(BotBrain.chooseTarget({ enemy("A", 5, 30) }, nil, true, COMBAT), "A", "30 studs")
+end)
+
+test("no fighting while the player cannot be followed (no boss damage alone)", function()
+	equal(BotBrain.chooseTarget({ enemy("Boss", 2, 5, true) }, "Boss", false, COMBAT), nil, "player out")
+end)
+
+test("an enemy attacking the player comes first, then the closest", function()
+	local list = { enemy("Near", 3, 10), enemy("Hunter", 12, 4, true), enemy("Far", 20, 20) }
+	equal(BotBrain.chooseTarget(list, nil, true, COMBAT), "Hunter", "protects the player")
+	local calm = { enemy("Near", 3, 10), enemy("Far", 20, 20) }
+	equal(BotBrain.chooseTarget(calm, nil, true, COMBAT), "Near", "closest to the bot")
+end)
+
+test("a bot keeps its target unless another enemy attacks the player", function()
+	local list = { enemy("Near", 3, 10), enemy("Mine", 9, 12) }
+	equal(BotBrain.chooseTarget(list, "Mine", true, COMBAT), "Mine", "no switching back and forth")
+	local danger = { enemy("Mine", 9, 12), enemy("Hunter", 15, 3, true) }
+	equal(BotBrain.chooseTarget(danger, "Mine", true, COMBAT), "Hunter", "switches to protect the player")
+	local gone = { enemy("Near", 3, 10) }
+	equal(BotBrain.chooseTarget(gone, "Mine", true, COMBAT), "Near", "target gone: next one")
+	local strange = { enemy("Bad", 0 / 0, 5), enemy("Good", 8, 5) }
+	equal(BotBrain.chooseTarget(strange, nil, true, COMBAT), "Good", "NaN distance is skipped")
+end)
+
+test("combat actions: dodge first, then attack, hold or approach", function()
+	local function facts2(overrides: { [string]: any }): BotBrain.CombatFacts
+		local f: { [string]: any } = { Dodge = false, HasTarget = true, TargetDistance = 3, ReadyToAttack = true }
+		for key, value in overrides do
+			f[key] = value
+		end
+		return f :: any
+	end
+	equal(BotBrain.combatAction(facts2({ Dodge = true }), COMBAT), "Dodge", "dodge beats attack")
+	equal(BotBrain.combatAction(facts2({}), COMBAT), "Attack", "in range and ready")
+	equal(BotBrain.combatAction(facts2({ ReadyToAttack = false }), COMBAT), "Hold", "waits for its next hit")
+	equal(BotBrain.combatAction(facts2({ TargetDistance = 9 }), COMBAT), "Approach", "goes closer")
+	equal(BotBrain.combatAction(facts2({ HasTarget = false }), COMBAT), nil, "no target: follow")
+	equal(BotBrain.combatAction(facts2({ HasTarget = false, Dodge = true }), COMBAT), "Dodge", "dodges even then")
+end)
+
+test("a bot deals about half of its player's sword damage per second", function()
+	-- The basic combo: 10, 10, 20 damage over 0.35 + 0.35 + 0.7 s = 28.6 per second.
+	equal(BotBrain.hitDamage({ 10, 10, 20 }, { 0.35, 0.35, 0.7 }, 0.5, 1), 14, "half, one hit per second")
+	equal(BotBrain.hitDamage({ 20, 20, 40 }, { 0.35, 0.35, 0.7 }, 0.5, 1), 29, "grows with the player")
+	equal(BotBrain.hitDamage({ 10 }, { 0 }, 0.5, 1), 1, "no time: at least 1")
+	equal(BotBrain.hitDamage({ 0 / 0 }, { 1 }, 0.5, 1), 1, "NaN: at least 1")
+	equal(BotBrain.hitDamage({ 1 }, { 1 }, 0.1, 1), 1, "never 0")
+end)
+
 Harness.finish("BotBrain")

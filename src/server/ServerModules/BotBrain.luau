@@ -18,6 +18,16 @@
 	    stuck after StuckSeconds it is moved next to the player.
 	  - While the player cannot be followed (out of the run, defeated), it stands still.
 
+	Fighting (P3c-M2), checked before following:
+	  - chooseTarget(): only enemies within EngageRange of the player (and that the player can
+	    see; BotService checks that). An enemy that is attacking the player comes first;
+	    otherwise the bot keeps its target, or takes the one closest to itself. No target
+	    while the player cannot be followed, so bots never fight on (or hit a boss) alone.
+	  - combatAction(): step out of a telegraph first ("Dodge"), then hit a target within
+	    AttackRange ("Attack", or "Hold" until its next hit is ready), or go to it
+	    ("Approach"). nil means follow the player.
+	  - hitDamage(): a bot deals DamageShare of its player's sword damage per second.
+
 	Pure Luau (no Roblox objects), so tests/BotBrain.spec.luau can test it with Lune.
 ]]
 
@@ -111,6 +121,108 @@ function BotBrain.step(state: State, facts: Facts, now: number, config: Config):
 		return nextState, "Jump"
 	end
 	return nextState, if toSlot > config.CatchUpDistance then "Run" else "Walk"
+end
+
+-- ===== Fighting (P3c-M2) =====
+
+-- An enemy a bot could fight, measured by BotService.
+export type Candidate = {
+	Id: any, -- anything that identifies the enemy
+	DistanceToBot: number, -- from the bot to the enemy's edge, studs
+	DistanceToOwner: number, -- from the player to the enemy, studs
+	AttackingOwner: boolean, -- the enemy is fighting the player
+}
+
+-- BotConfig.Combat
+export type CombatConfig = {
+	EngageRange: number,
+	AttackRange: number,
+}
+
+export type CombatAction = "Dodge" | "Attack" | "Hold" | "Approach"
+
+export type CombatFacts = {
+	Dodge: boolean, -- inside a telegraph and decided to step out of it
+	HasTarget: boolean,
+	TargetDistance: number, -- to the target's edge, studs
+	ReadyToAttack: boolean, -- the bot's next hit is ready
+}
+
+local function better(a: Candidate, b: Candidate): boolean
+	if a.AttackingOwner ~= b.AttackingOwner then
+		return a.AttackingOwner
+	end
+	return a.DistanceToBot < b.DistanceToBot
+end
+
+-- The enemy the bot fights now, or nil. `current` is the one it fought last update.
+function BotBrain.chooseTarget(
+	candidates: { Candidate },
+	current: any?,
+	ownerAvailable: boolean,
+	config: CombatConfig
+): any?
+	if not ownerAvailable then
+		return nil
+	end
+	local best: Candidate? = nil
+	local kept: Candidate? = nil
+	local anyAttackingOwner = false
+	for _, candidate in candidates do
+		local near = candidate.DistanceToOwner <= config.EngageRange
+			and candidate.DistanceToBot == candidate.DistanceToBot
+		if near then
+			if candidate.AttackingOwner then
+				anyAttackingOwner = true
+			end
+			if current ~= nil and candidate.Id == current then
+				kept = candidate
+			end
+			if not best or better(candidate, best) then
+				best = candidate
+			end
+		end
+	end
+	-- Keep the current target unless someone else is attacking the player and it is not.
+	if kept and (kept.AttackingOwner or not anyAttackingOwner) then
+		return kept.Id
+	end
+	return if best then best.Id else nil
+end
+
+-- What a fighting bot does now, or nil to follow the player.
+function BotBrain.combatAction(facts: CombatFacts, config: CombatConfig): CombatAction?
+	if facts.Dodge then
+		return "Dodge"
+	end
+	if not facts.HasTarget then
+		return nil
+	end
+	if facts.TargetDistance <= config.AttackRange then
+		return if facts.ReadyToAttack then "Attack" else "Hold"
+	end
+	return "Approach"
+end
+
+-- Damage of one bot hit: `share` of the player's sword damage per second, over `interval`
+-- seconds. `comboDamage` are the player's combo hits (with their Attack and STR) and
+-- `comboIntervals` the recovery after each. Whole number, at least 1.
+function BotBrain.hitDamage(
+	comboDamage: { number },
+	comboIntervals: { number },
+	share: number,
+	interval: number
+): number
+	local total, time = 0, 0
+	for index, damage in comboDamage do
+		total += damage
+		time += comboIntervals[index] or 0
+	end
+	local value = if time > 0 then total / time * share * interval else 0
+	if value ~= value or value == math.huge then
+		return 1
+	end
+	return math.max(1, math.floor(value + 0.5))
 end
 
 return table.freeze(BotBrain)

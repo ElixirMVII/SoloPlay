@@ -100,6 +100,8 @@ local MEMBER_NOTICES: { [string]: string } = {
 	Revived = "{Name} revived you",
 	YouRevived = "You revived {Name}",
 	MemberRevived = "{Name} is back up",
+	-- Bot companions (P3c-M2). {Name} is the bot's name.
+	BotDown = "{Name} (bot) is down",
 }
 
 type RunView = {

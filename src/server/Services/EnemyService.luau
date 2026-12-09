@@ -29,6 +29,12 @@
 	(ServerModules.EnemyAttacks): a box in front, a circle around it, or a line it charges
 	along. Each has its own telegraph and recovery time. EnemyEngaged fires when an enemy
 	notices a player (DungeonService seals the boss arena then).
+
+	P3c-M2: allies (bot companions, BotService) are fighters on the players' side. Enemies
+	notice, chase and hit them like players (AddAlly / RemoveAlly; a target is a Player or an
+	Ally). An ally's hits go through ApplyDamage with its player as the attacker (EXP) and the
+	ally as the one the enemy turns on. GetFighters lists the living enemies of a run for the
+	bots, and DangerAt tells a bot how to step out of a red area.
 ]]
 
 local Players = game:GetService("Players")
@@ -50,6 +56,24 @@ local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombat
 
 type Combatant = CombatantRegistry.Combatant
 
+-- A fighter on the players' side that is not a player (P3c-M2: a bot companion).
+export type Ally = {
+	Name: string,
+	ContextId: string,
+	Root: BasePart,
+	CanBeTargeted: () -> boolean, -- false while down or removed
+	TakeHit: (damage: number, enemy: Combatant) -> (),
+}
+
+-- A living enemy that moves and fights, for bot companions (P3c-M2).
+export type FighterInfo = {
+	Record: Combatant,
+	Position: Vector3,
+	Radius: number, -- about half its width (studs)
+	IsBoss: boolean,
+	Target: any, -- the player or ally it is fighting, or nil
+}
+
 -- Everything the service knows about one enemy.
 type Enemy = {
 	record: Combatant,
@@ -61,9 +85,10 @@ type Enemy = {
 	humanoid: Humanoid?,
 	root: BasePart?,
 	spawnCFrame: CFrame?,
-	aggressor: Player?, -- last player who hit it, until the next AI tick
+	aggressor: any, -- last player or ally (P3c-M2) who hit it, until the next AI tick
 	attackCFrame: CFrame?, -- where the current attack will land (fixed when the telegraph starts)
 	telegraph: BasePart?, -- the red area on the ground during a telegraph
+	telegraphAt: number?, -- os.clock() when the current telegraph started (P3c-M2)
 	-- Players who damaged it in this life (P2-M2: they share the EXP on defeat).
 	contributors: { [Player]: boolean },
 	respawns: boolean, -- false for dungeon enemies (P3a-M1): removed after defeat instead
@@ -102,6 +127,12 @@ local enemyEngaged: Signal.Signal<Combatant, Player?> = Signal.new()
 local lethalHitHandler: ((Player, Humanoid) -> boolean)? = nil
 -- Folders that enemies see and charge through (P3c-M1: bot companions, BotService).
 local seeThrough: { Instance } = {}
+-- Fighters on the players' side that are not players (P3c-M2).
+local allies: { [Ally]: boolean } = {}
+-- Bots are about as wide as a player's root; this much is added to their point when
+-- checking whether a hit area reaches them (studs).
+local ALLY_SLACK = 1
+local ENGAGED_STATES = { Detect = true, Chase = true, Telegraph = true, Recover = true }
 
 local EnemyService = {}
 
@@ -130,6 +161,36 @@ local function livingRoot(player: Player?): BasePart?
 		return root
 	end
 	return nil
+end
+
+-- P3c-M2: a target is a Player or an Ally.
+local function isPlayer(target: any): boolean
+	return typeof(target) == "Instance"
+end
+
+-- The target's root while it can be fought, or nil.
+local function targetRoot(target: any): BasePart?
+	if target == nil then
+		return nil
+	end
+	if isPlayer(target) then
+		return livingRoot(target :: Player)
+	end
+	local ally = target :: Ally
+	if allies[ally] and ally.CanBeTargeted() and ally.Root.Parent then
+		return ally.Root
+	end
+	return nil
+end
+
+local function targetContext(target: any): string?
+	if target == nil then
+		return nil
+	end
+	if isPlayer(target) then
+		return playerContext(target :: Player)
+	end
+	return (target :: Ally).ContextId
 end
 
 local function allCharacters(): { Instance }
@@ -293,6 +354,7 @@ local function clearTelegraph(enemy: Enemy)
 	end
 	enemy.attackCFrame = nil
 	enemy.attack = nil
+	enemy.telegraphAt = nil
 end
 
 -- Takes an enemy out of the game for good: no more AI, hits or targeting (P3a-M1).
@@ -321,34 +383,41 @@ local function perceive(enemy: Enemy): EnemyBrain.Perception
 	local record = enemy.record
 	local config = enemy.config
 
-	local target = brain.Target :: Player?
-	local targetRoot = if target and playerContext(target) == record.ContextId then livingRoot(target) else nil
-	local targetDistance = if targetRoot then (targetRoot.Position - root.Position).Magnitude else math.huge
+	local target = brain.Target
+	local currentRoot = if targetContext(target) == record.ContextId then targetRoot(target) else nil
+	local targetDistance = if currentRoot then (currentRoot.Position - root.Position).Magnitude else math.huge
 
-	-- Looking for a new target is only needed while idle.
-	local nearest: Player? = nil
-	if brain.Name == "Idle" then
+	-- Looking for a new target is only needed while idle, or while fighting without a valid
+	-- target (P3c-M2: turn to someone else instead of going home). Allies count too.
+	local fighting = brain.Name == "Chase" or brain.Name == "Recover"
+	local nearest: any = nil
+	if brain.Name == "Idle" or (fighting and currentRoot == nil) then
 		local nearestDistance = config.DetectRange
-		for _, player in Players:GetPlayers() do
-			local playerRoot = if playerContext(player) == record.ContextId then livingRoot(player) else nil
-			if playerRoot then
-				local distance = (playerRoot.Position - root.Position).Magnitude
-				if distance <= nearestDistance and canSee(root, playerRoot) then
-					nearest, nearestDistance = player, distance
+		local function consider(candidate: any, candidateRoot: BasePart?)
+			if candidateRoot then
+				local distance = (candidateRoot.Position - root.Position).Magnitude
+				if distance <= nearestDistance and canSee(root, candidateRoot) then
+					nearest, nearestDistance = candidate, distance
 				end
 			end
+		end
+		for _, player in Players:GetPlayers() do
+			consider(player, if playerContext(player) == record.ContextId then livingRoot(player) else nil)
+		end
+		for ally in allies do
+			consider(ally, if ally.ContextId == record.ContextId then targetRoot(ally) else nil)
 		end
 	end
 
 	local aggressor = enemy.aggressor
 	enemy.aggressor = nil
-	if aggressor and not livingRoot(aggressor) then
+	if aggressor and not targetRoot(aggressor) then
 		aggressor = nil
 	end
 
 	return {
 		Alive = record.Alive,
-		TargetValid = targetRoot ~= nil,
+		TargetValid = currentRoot ~= nil,
 		TargetDistance = targetDistance,
 		NearestTarget = nearest,
 		Aggressor = aggressor,
@@ -374,9 +443,9 @@ end
 
 local function faceTarget(enemy: Enemy)
 	local brain = enemy.brain :: EnemyBrain.State
-	local targetRoot = livingRoot(brain.Target :: Player?)
-	if targetRoot then
-		face(enemy, targetRoot.Position)
+	local root = targetRoot(brain.Target)
+	if root then
+		face(enemy, root.Position)
 	end
 end
 
@@ -412,8 +481,8 @@ end
 local function startBossTelegraph(enemy: Enemy, attacks: { EnemyAttacks.Attack })
 	local root = enemy.root :: BasePart
 	local brain = enemy.brain :: EnemyBrain.State
-	local targetRoot = livingRoot(brain.Target :: Player?)
-	local distance = if targetRoot then flatDistance(targetRoot.Position, root.Position) else 0
+	local aimRoot = targetRoot(brain.Target)
+	local distance = if aimRoot then flatDistance(aimRoot.Position, root.Position) else 0
 	local attack = EnemyAttacks.choose(attacks, distance, enemy.lastAttack, math.random()) or attacks[1]
 	enemy.attack = attack
 	enemy.lastAttack = attack.Name
@@ -441,6 +510,7 @@ local function startBossTelegraph(enemy: Enemy, attacks: { EnemyAttacks.Attack }
 	end
 	area.Parent = enemy.record.Model
 	enemy.telegraph = area
+	enemy.telegraphAt = os.clock()
 end
 
 -- Fixes where the attack will land and shows it as a red area on the ground.
@@ -461,6 +531,7 @@ local function startTelegraph(enemy: Enemy)
 	area.CFrame = CFrame.new(position.X, groundY(enemy) + 0.1, position.Z) * attackCFrame.Rotation
 	area.Parent = enemy.record.Model
 	enemy.telegraph = area
+	enemy.telegraphAt = os.clock()
 end
 
 -- Living players in the enemy's context with a part inside the box.
@@ -500,6 +571,46 @@ local function playersInCircle(enemy: Enemy, centre: Vector3, radius: number): {
 				if humanoid then
 					found[player] = humanoid
 				end
+			end
+		end
+	end
+	return found
+end
+
+-- True if `point` is inside the box (with `slack` studs to spare on every side).
+local function insideBox(cframe: CFrame, size: Vector3, point: Vector3, slack: number): boolean
+	local offset = cframe:PointToObjectSpace(point)
+	return math.abs(offset.X) <= size.X / 2 + slack
+		and math.abs(offset.Y) <= size.Y / 2 + slack
+		and math.abs(offset.Z) <= size.Z / 2 + slack
+end
+
+-- Allies (P3c-M2) in the enemy's context that the attack area reaches.
+local function alliesHit(enemy: Enemy, attackCFrame: CFrame): { Ally }
+	local attack = enemy.attack
+	local found: { Ally } = {}
+	for ally in allies do
+		local root = if ally.ContextId == enemy.record.ContextId then targetRoot(ally) else nil
+		if root then
+			local position = root.Position
+			local inside: boolean
+			if attack and attack.Shape == "Circle" then
+				local centre = attackCFrame.Position
+				inside = EnemyAttacks.inCircle(
+					centre.X,
+					centre.Z,
+					(attack.Radius or 0) + ALLY_SLACK,
+					position.X,
+					position.Z
+				) and math.abs(position.Y - centre.Y) <= ATTACK_HEIGHT
+			elseif attack then
+				local size = Vector3.new(attack.Width or 0, ATTACK_HEIGHT, attack.Length or 0)
+				inside = insideBox(attackCFrame * CFrame.new(0, ATTACK_HEIGHT / 2, 0), size, position, ALLY_SLACK)
+			else
+				inside = insideBox(attackCFrame, enemy.config.HitboxSize, position, ALLY_SLACK)
+			end
+			if inside then
+				table.insert(found, ally)
 			end
 		end
 	end
@@ -553,6 +664,7 @@ local function performAttack(enemy: Enemy)
 	end
 
 	damage = math.floor(damage + 0.5)
+	local allyHits = alliesHit(enemy, attackCFrame)
 	local now = os.clock()
 	for player, humanoid in hits do
 		-- Downing the last player standing fails the run at once (P3b-M3), which removes this
@@ -572,6 +684,13 @@ local function performAttack(enemy: Enemy)
 				humanoid:TakeDamage(amount)
 			end
 		end
+	end
+	-- Allies have no armor and cannot dodge through a hit (P3c-M2); they step out instead.
+	for _, ally in allyHits do
+		if enemy.removed then
+			return
+		end
+		ally.TakeHit(damage, enemy.record)
 	end
 
 	if attack and attack.Dash and not enemy.removed then
@@ -609,7 +728,8 @@ local function onEvent(enemy: Enemy, event: string)
 		end
 		stopMoving(enemy)
 		faceTarget(enemy)
-		enemyEngaged:Fire(enemy.record, (enemy.brain :: EnemyBrain.State).Target :: Player?)
+		local target = (enemy.brain :: EnemyBrain.State).Target
+		enemyEngaged:Fire(enemy.record, if isPlayer(target) then target :: Player else nil)
 	elseif event == "Lost" or event == "Chase" or event == "Return" then
 		if alert then
 			alert.Enabled = false
@@ -657,10 +777,10 @@ local function move(enemy: Enemy, now: number)
 	local brain = enemy.brain :: EnemyBrain.State
 	local humanoid = enemy.humanoid :: Humanoid
 	if brain.Name == "Chase" then
-		local targetRoot = livingRoot(brain.Target :: Player?)
-		if targetRoot then
+		local chaseRoot = targetRoot(brain.Target)
+		if chaseRoot then
 			humanoid.WalkSpeed = enemy.config.WalkSpeed
-			humanoid:MoveTo(targetRoot.Position)
+			humanoid:MoveTo(chaseRoot.Position)
 		end
 	elseif brain.Name == "Return" then
 		local home = enemy.spawnCFrame :: CFrame
@@ -768,14 +888,16 @@ end
 
 -- Lowers a combatant's health. Returns the damage actually dealt (0 if it was already
 -- defeated). Only server code calls this, with damage the server calculated.
-function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: Player?): number
+-- P3c-M2: `ally` is the bot that hit (the enemy turns on it); `attacker` is still the player
+-- who gets the EXP (the bot's player).
+function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: Player?, ally: Ally?): number
 	local enemy = enemies[record]
 	if not enemy or not record.Alive or amount ~= amount or amount <= 0 then
 		return 0
 	end
 	local dealt = math.min(amount, record.Health)
 	record.Health -= dealt
-	enemy.aggressor = attacker
+	enemy.aggressor = if ally then ally else attacker
 	if attacker and dealt > 0 then
 		enemy.contributors[attacker] = true
 	end
@@ -846,6 +968,79 @@ function EnemyService:DespawnContext(contextId: string): number
 		removeEnemy(enemy)
 	end
 	return #found
+end
+
+-- P3c-M2: enemies notice, chase and hit `ally` like a player until RemoveAlly.
+function EnemyService:AddAlly(ally: Ally)
+	allies[ally] = true
+end
+
+function EnemyService:RemoveAlly(ally: Ally)
+	allies[ally] = nil
+end
+
+-- P3c-M2: the living enemies that move and fight in `contextId`, for bot companions.
+function EnemyService:GetFighters(contextId: string): { FighterInfo }
+	local list: { FighterInfo } = {}
+	for _, enemy in aiEnemies do
+		local record = enemy.record
+		local root = enemy.root
+		local brain = enemy.brain
+		if not enemy.removed and record.Alive and record.ContextId == contextId and root and brain then
+			table.insert(list, {
+				Record = record,
+				Position = root.Position,
+				Radius = 1.3 * (enemy.config.Scale or 1),
+				IsBoss = enemy.config.IsBoss == true,
+				Target = if ENGAGED_STATES[brain.Name] then brain.Target else nil,
+			})
+		end
+	end
+	return list
+end
+
+-- The area of the attack an enemy is telegraphing: shape, width, length, radius.
+local function areaOf(enemy: Enemy): (EnemyAttacks.Shape, number, number, number)
+	local attack = enemy.attack
+	if attack then
+		return attack.Shape, attack.Width or 0, attack.Length or 0, attack.Radius or 0
+	end
+	local size = enemy.config.HitboxSize
+	return "Box", size.X, size.Z, 0
+end
+
+-- P3c-M2: if `position` is inside the red area of an attack in `contextId` that has shown for
+-- at least `shownFor` seconds, returns where to step to leave it (`margin` studs outside) and
+-- a key for that telegraph (the same key until a new telegraph starts); otherwise nil.
+function EnemyService:DangerAt(
+	contextId: string,
+	position: Vector3,
+	shownFor: number,
+	margin: number
+): (Vector3?, string?)
+	local now = os.clock()
+	for _, enemy in aiEnemies do
+		local cframe = enemy.attackCFrame
+		local since = enemy.telegraphAt
+		if
+			not enemy.removed
+			and cframe
+			and since
+			and enemy.record.ContextId == contextId
+			and now - since >= shownFor
+		then
+			local offset = cframe:PointToObjectSpace(position)
+			if math.abs(offset.Y) <= ATTACK_HEIGHT then
+				local shape, width, length, radius = areaOf(enemy)
+				local dx, dz = EnemyAttacks.sidestep(shape, offset.X, offset.Z, width, length, radius, margin)
+				if dx and dz then
+					local step = cframe:VectorToWorldSpace(Vector3.new(dx, 0, dz))
+					return position + Vector3.new(step.X, 0, step.Z), `{enemy.record.Id}:{since}`
+				end
+			end
+		end
+	end
+	return nil, nil
 end
 
 -- How many enemies in `contextId` are still alive.

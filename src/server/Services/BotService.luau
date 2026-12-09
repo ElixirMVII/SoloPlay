@@ -20,10 +20,23 @@
 	    (collision groups), and enemies see and charge through them (EnemyService:SeeThrough).
 	  - When the player leaves the run (DungeonService.PlayerLeftRun, also when the run ends)
 	    the bots are removed at once.
-	  - In M1 bots do not fight and cannot be hurt; nothing targets them. Combat comes in
-	    P3c-M2, downed bots and revives in P3c-M3. Bots never get rewards.
+
+	P3c-M2 (combat):
+	  - Every bot is an EnemyService ally: enemies notice, chase and hit it like a player. It has
+	    its own health (BotConfig.Combat.MaxHealth, shown above it); at 0 it is down: it stops,
+	    fades and enemies ignore it. Reviving bots comes in P3c-M3.
+	  - Before following, a bot fights (BotBrain.chooseTarget / combatAction): it steps out of
+	    a red area that has shown for ReactSeconds (with DodgeChance per telegraph), then hits
+	    an enemy within AttackRange every AttackInterval, or goes to it. Only enemies within
+	    EngageRange of the player that the player can see, and none while the player cannot be
+	    followed, so bots never clear rooms ahead of the player or hit a boss alone.
+	  - A hit deals DamageShare of the player's sword damage per second (BotBrain.hitDamage,
+	    with the player's Attack and STR). It goes through EnemyService:ApplyDamage with the
+	    player as the attacker, so it counts for the player's EXP; the enemy turns on the bot.
+	  - Bots never get rewards (RewardService only rewards players in the run).
 ]]
 
+local Debris = game:GetService("Debris")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,11 +44,18 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BotConfig = require(ReplicatedStorage.Shared.Config.BotConfig)
+local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
+local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local BotBrain = require(ServerScriptService.ServerModules.BotBrain)
+local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 local DungeonService = require(script.Parent.DungeonService)
 local EnemyService = require(script.Parent.EnemyService)
+
+type Combatant = CombatantRegistry.Combatant
 
 type Bot = {
 	Index: number, -- 1 or 2: its name, colour and side
@@ -43,23 +63,38 @@ type Bot = {
 	Model: Model,
 	Humanoid: Humanoid,
 	Root: BasePart,
+	View: EnemyFactory.View,
+	Ally: EnemyService.Ally,
 	Owner: Player,
 	SessionId: string, -- the run's id, also its ContextId
 	Brain: BotBrain.State,
 	LastPosition: Vector3,
-	LastAction: BotBrain.Action?,
+	LastAction: string?, -- a BotBrain.Action or BotBrain.CombatAction
 	Removed: boolean,
+	-- P3c-M2:
+	Health: number,
+	MaxHealth: number,
+	Down: boolean,
+	Target: Combatant?,
+	NextAttackAt: number,
+	DodgeKey: string?, -- the telegraph the bot last decided about
+	WillDodge: boolean,
 }
 
 local BOT_GROUP = "VoidraBots"
 local CHARACTER_GROUP = "VoidraCharacters"
--- Shown above a bot. Bots cannot be hurt until P3c-M3.
-local SHOWN_HEALTH = 100
 -- A bot's root floats this high above the ground (EnemyFactory: hip height 2 + half root 1).
 local ROOT_HEIGHT = 3
 local GROUND_SEARCH = 20
+local DOWN_TRANSPARENCY = 0.6
+local SWING_SECONDS = 0.15
+local BAR_COLOR = Color3.fromRGB(90, 210, 110)
+local BAR_DOWN_COLOR = Color3.fromRGB(120, 120, 130)
+local attributeConfig: AttributeRules.Config = ProgressionConfig.Attributes :: any
 
 local botsFolder: Folder
+local enemiesFolder: Instance?
+local stateSync: RemoteEvent
 local bots: { Bot } = {}
 local bySession: { [string]: { Bot } } = {}
 local updateTimer = 0
@@ -108,10 +143,14 @@ local function slotPosition(index: number, root: BasePart): Vector3
 	return root.Position - look * follow.SlotBack + right * (side * follow.SlotSide)
 end
 
+-- Rays that only stop at walls and floors: characters, bots and enemies are ignored.
 local function rayParams(): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude: { Instance } = { botsFolder }
+	if enemiesFolder then
+		table.insert(exclude, enemiesFolder)
+	end
 	for _, player in Players:GetPlayers() do
 		if player.Character then
 			table.insert(exclude, player.Character)
@@ -121,12 +160,15 @@ local function rayParams(): RaycastParams
 	return params
 end
 
+local function clearPath(from: Vector3, to: Vector3): boolean
+	return workspace:Raycast(from, to - from, rayParams()) == nil
+end
+
 -- Where a bot may appear next to the player: its spot if no wall is in the way, else where
 -- the player stands (bots and players do not collide, so that is safe).
 local function arrivalPoint(index: number, root: BasePart): Vector3
 	local slot = slotPosition(index, root)
-	local hit = workspace:Raycast(root.Position, slot - root.Position, rayParams())
-	return if hit then root.Position else slot
+	return if clearPath(root.Position, slot) then slot else root.Position
 end
 
 local function teleport(bot: Bot, root: BasePart)
@@ -144,6 +186,59 @@ local function setGroup(instance: Instance, group: string)
 	end
 end
 
+local function refreshDisplay(bot: Bot)
+	local view = bot.View
+	local max = math.max(1, bot.MaxHealth)
+	view.Bar.Size = UDim2.fromScale(math.clamp(bot.Health / max, 0, 1), 1)
+	view.Bar.BackgroundColor3 = if bot.Down then BAR_DOWN_COLOR else BAR_COLOR
+	view.HealthText.Text = if bot.Down then "Down" else string.format("%d / %d", bot.Health, bot.MaxHealth)
+end
+
+-- One bot hit: DamageShare of the player's sword damage per second (GDD §25).
+local function hitDamage(owner: Player): number
+	local attack = PlayerCombatState.getAttributePoints(owner, "Attack")
+	local str = PlayerCombatState.getAttributePoints(owner, "STR")
+	local basic = CombatConfig.BasicAttack
+	local combo: { number } = {}
+	for index, base in basic.Damage do
+		combo[index] = AttributeRules.swordDamage(base + attack, str, attributeConfig)
+	end
+	local combat = BotConfig.Combat
+	return BotBrain.hitDamage(combo, basic.Combo.HitInterval, combat.DamageShare, combat.AttackInterval)
+end
+
+local function notifyOwner(bot: Bot, reason: string)
+	if bot.Owner.Parent == Players then
+		stateSync:FireClient(bot.Owner, "DungeonNotice", { Reason = reason, Name = bot.Name, Power = 0, Required = 0 })
+	end
+end
+
+-- Health 0: the bot stops and fades, and enemies ignore it (revives come in P3c-M3).
+local function knockDown(bot: Bot)
+	bot.Down = true
+	bot.Target = nil
+	bot.Humanoid:MoveTo(bot.Root.Position)
+	bot.LastAction = "Stand"
+	for _, part in bot.View.Parts do
+		part.Transparency = DOWN_TRANSPARENCY
+	end
+	refreshDisplay(bot)
+	print(`[VOIDRA][Bot] {bot.Name} is down in {bot.SessionId}`)
+	notifyOwner(bot, "BotDown")
+end
+
+-- An enemy hit the bot (EnemyService, through the bot's Ally). Damage the server worked out.
+local function takeHit(bot: Bot, damage: number)
+	if bot.Down or bot.Removed or damage ~= damage or damage <= 0 then
+		return
+	end
+	bot.Health = math.max(0, bot.Health - math.floor(damage + 0.5))
+	refreshDisplay(bot)
+	if bot.Health <= 0 then
+		knockDown(bot)
+	end
+end
+
 local function buildBot(index: number, owner: Player, sessionId: string, root: BasePart): Bot
 	local name = BotConfig.Names[index] or `Bot {index}`
 	local point = arrivalPoint(index, root)
@@ -158,7 +253,6 @@ local function buildBot(index: number, owner: Player, sessionId: string, root: B
 	model:SetAttribute("BotOwner", owner.UserId)
 	model:SetAttribute("ContextId", sessionId)
 	local view = EnemyFactory.addHealthDisplay(model, botRoot, `{name} · Bot`, 5.5, false)
-	view.HealthText.Text = string.format("%d / %d", SHOWN_HEALTH, SHOWN_HEALTH)
 	for _, descendant in model:GetDescendants() do
 		setGroup(descendant, BOT_GROUP)
 	end
@@ -166,19 +260,44 @@ local function buildBot(index: number, owner: Player, sessionId: string, root: B
 	-- The server simulates the bot; no client can move or fling it.
 	botRoot:SetNetworkOwner(nil)
 
-	return {
+	local maxHealth = BotConfig.Combat.MaxHealth
+	local bot: Bot
+	local ally: EnemyService.Ally = {
+		Name = name,
+		ContextId = sessionId,
+		Root = botRoot,
+		CanBeTargeted = function(): boolean
+			return not bot.Down and not bot.Removed
+		end,
+		TakeHit = function(damage: number, _enemy: Combatant)
+			takeHit(bot, damage)
+		end,
+	}
+	bot = {
 		Index = index,
 		Name = name,
 		Model = model,
 		Humanoid = humanoid,
 		Root = botRoot,
+		View = view,
+		Ally = ally,
 		Owner = owner,
 		SessionId = sessionId,
 		Brain = BotBrain.newState(os.clock()),
 		LastPosition = botRoot.Position,
 		LastAction = nil,
 		Removed = false,
+		Health = maxHealth,
+		MaxHealth = maxHealth,
+		Down = false,
+		Target = nil,
+		NextAttackAt = 0,
+		DodgeKey = nil,
+		WillDodge = false,
 	}
+	refreshDisplay(bot)
+	EnemyService:AddAlly(ally)
+	return bot
 end
 
 local function removeBot(bot: Bot)
@@ -186,6 +305,7 @@ local function removeBot(bot: Bot)
 		return
 	end
 	bot.Removed = true
+	EnemyService:RemoveAlly(bot.Ally)
 	local index = table.find(bots, bot)
 	if index then
 		table.remove(bots, index)
@@ -250,6 +370,114 @@ local function onPlayerLeftRun(player: Player, sessionId: string)
 	end
 end
 
+local function stop(bot: Bot)
+	if bot.LastAction ~= "Stand" and bot.LastAction ~= "Hold" and bot.LastAction ~= "Attack" then
+		bot.Humanoid:MoveTo(bot.Root.Position)
+	end
+end
+
+-- Turns the bot to look at a point (left/right only).
+local function face(bot: Bot, point: Vector3)
+	local from = bot.Root.Position
+	local target = Vector3.new(point.X, from.Y, point.Z)
+	if (target - from).Magnitude > 0.1 then
+		bot.Root.CFrame = CFrame.lookAt(from, target)
+	end
+end
+
+-- A short flash in front of the bot, so players can see it hit (bots have no animations).
+local function showSwing(bot: Bot, toward: Vector3)
+	local origin = bot.Root.Position
+	local direction = flat(toward - origin)
+	direction = if direction.Magnitude < 0.01 then flatLook(bot.Root) else direction.Unit
+	local swing = Instance.new("Part")
+	swing.Name = "BotSwing"
+	swing.Anchored = true
+	swing.CanCollide = false
+	swing.CanQuery = false
+	swing.CanTouch = false
+	swing.CastShadow = false
+	swing.Material = Enum.Material.Neon
+	swing.Color = colorOf(bot.Index)
+	swing.Transparency = 0.3
+	swing.Size = Vector3.new(3.5, 0.3, 2)
+	swing.CFrame = CFrame.lookAt(origin + direction * 2.5, origin + direction * 5)
+	swing.Parent = botsFolder
+	Debris:AddItem(swing, SWING_SECONDS)
+end
+
+-- Fighting (P3c-M2). Returns true if the bot did something, false to follow the player.
+local function fight(bot: Bot, root: BasePart?, now: number): boolean
+	local combat = BotConfig.Combat
+	local position = bot.Root.Position
+
+	-- 1. Is it standing in a red area? Decide once per telegraph whether it steps out.
+	local escape, key = EnemyService:DangerAt(bot.SessionId, position, combat.ReactSeconds, combat.DodgeMargin)
+	if key and key ~= bot.DodgeKey then
+		bot.DodgeKey = key
+		bot.WillDodge = math.random() < combat.DodgeChance
+	end
+	local dodging = escape ~= nil and bot.WillDodge
+
+	-- 2. Which enemy to fight: near the player and visible to them.
+	local candidates: { BotBrain.Candidate } = {}
+	local found: { [Combatant]: EnemyService.FighterInfo } = {}
+	local edgeDistance: { [Combatant]: number } = {}
+	if root then
+		for _, info in EnemyService:GetFighters(bot.SessionId) do
+			local toOwner = (info.Position - root.Position).Magnitude
+			if toOwner <= combat.EngageRange and clearPath(root.Position, info.Position) then
+				local edge = math.max(0, flat(info.Position - position).Magnitude - info.Radius)
+				found[info.Record] = info
+				edgeDistance[info.Record] = edge
+				table.insert(candidates, {
+					Id = info.Record,
+					DistanceToBot = edge,
+					DistanceToOwner = toOwner,
+					AttackingOwner = info.Target == bot.Owner,
+				})
+			end
+		end
+	end
+	local chosen = BotBrain.chooseTarget(candidates, bot.Target, root ~= nil, combat)
+	local target: Combatant? = if chosen then chosen :: Combatant else nil
+	bot.Target = target
+	local info = if target then found[target] else nil
+
+	local action = BotBrain.combatAction({
+		Dodge = dodging,
+		HasTarget = info ~= nil,
+		TargetDistance = if target then edgeDistance[target] or math.huge else math.huge,
+		ReadyToAttack = now >= bot.NextAttackAt,
+	}, combat)
+	if not action then
+		return false
+	end
+
+	local humanoid = bot.Humanoid
+	local follow = BotConfig.Follow
+	if action == "Dodge" and escape then
+		humanoid.WalkSpeed = follow.RunSpeed
+		humanoid:MoveTo(escape)
+	elseif action == "Approach" and info then
+		local far = (edgeDistance[info.Record] or 0) > follow.CatchUpDistance
+		humanoid.WalkSpeed = if far then follow.RunSpeed else follow.WalkSpeed
+		humanoid:MoveTo(info.Position)
+	elseif action == "Hold" and info then
+		stop(bot)
+		face(bot, info.Position)
+	elseif action == "Attack" and info and root then
+		stop(bot)
+		face(bot, info.Position)
+		bot.NextAttackAt = now + combat.AttackInterval
+		-- root is set: the player is in the run and can fight, so a boss may be hit (GDD §25).
+		EnemyService:ApplyDamage(info.Record, hitDamage(bot.Owner), bot.Owner, bot.Ally)
+		showSwing(bot, info.Position)
+	end
+	bot.LastAction = action
+	return true
+end
+
 local function act(bot: Bot, action: BotBrain.Action, root: BasePart?)
 	local humanoid = bot.Humanoid
 	if action == "Stand" then
@@ -278,15 +506,34 @@ local function updateBot(bot: Bot, now: number)
 		removeBot(bot)
 		return
 	end
+	if bot.Down then
+		return
+	end
 	local root = ownerRoot(bot)
 	local position = bot.Root.Position
+	local moved = flat(position - bot.LastPosition).Magnitude
+	bot.LastPosition = position
+	local toOwner = if root then (root.Position - position).Magnitude else math.huge
+
+	-- Far from the player (a fall, a sealed door): back next to them before anything else.
+	if root and toOwner > BotConfig.Follow.TeleportDistance then
+		teleport(bot, root)
+		bot.Brain = BotBrain.newState(now)
+		bot.LastAction = "Teleport"
+		return
+	end
+	if fight(bot, root, now) then
+		-- Following starts afresh after fighting (no stale "stuck" time).
+		bot.Brain = BotBrain.newState(now)
+		return
+	end
+
 	local facts: BotBrain.Facts = {
 		OwnerAvailable = root ~= nil,
-		DistanceToOwner = if root then (root.Position - position).Magnitude else math.huge,
+		DistanceToOwner = toOwner,
 		DistanceToSlot = if root then flat(slotPosition(bot.Index, root) - position).Magnitude else 0,
-		Moved = flat(position - bot.LastPosition).Magnitude,
+		Moved = moved,
 	}
-	bot.LastPosition = position
 	local nextState, action = BotBrain.step(bot.Brain, facts, now, BotConfig.Follow)
 	bot.Brain = nextState
 	act(bot, action, root)
@@ -357,6 +604,9 @@ function BotService:Init()
 	folder.Name = "Bots"
 	folder.Parent = runtime
 	botsFolder = folder
+	-- EnemyService (listed above) has created it in its own Init.
+	enemiesFolder = runtime:FindFirstChild("Enemies")
+	stateSync = Remotes.get("PlayerStateSync")
 	EnemyService:SeeThrough(folder)
 	setUpCollisionGroups()
 end

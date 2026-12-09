@@ -475,6 +475,12 @@ test("bot settings are sensible", function()
 	equal(follow.WalkSpeed >= 16, true, "keeps up with a walking player (16)")
 	equal(follow.JumpAfterSeconds < follow.StuckSeconds, true, "jumps before it is moved")
 	equal(BotConfig.UpdateRate >= 5, true, "updates often enough")
+	local combat = BotConfig.Combat
+	equal(combat.DamageShare > 0 and combat.DamageShare <= 0.6, true, "GDD §25: about half a player's damage")
+	equal(combat.MaxHealth > 0 and combat.AttackInterval > 0, true, "health and hit interval")
+	equal(combat.DodgeChance >= 0 and combat.DodgeChance < 1, true, "good, not perfect")
+	equal(combat.ReactSeconds < 0.6, true, "reacts before a Grunt hit lands (0.6 s telegraph)")
+	equal(combat.EngageRange < follow.TeleportDistance, true, "fights inside follow range")
 	-- A bot's spot must be closer than the distance at which it is moved.
 	local slot = math.sqrt(follow.SlotBack ^ 2 + follow.SlotSide ^ 2)
 	equal(slot + follow.StartDistance < follow.TeleportDistance, true, "spot well inside teleport range")

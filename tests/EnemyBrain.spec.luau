@@ -165,4 +165,27 @@ test("Defeated -> Idle after RespawnSeconds with Respawn", function()
 	equal(event, "Respawn", "event")
 end)
 
+test("a lost target is replaced by another fighter nearby instead of going home (P3c-M2)", function()
+	-- Chasing a bot that went down while the player stands close.
+	local state, event = stepTo(inState("Chase", 0), sees({ TargetValid = false, NearestTarget = "player2" }), 1)
+	equal(state.Name, "Chase", "keeps fighting")
+	equal(state.Target, "player2", "new target")
+	equal(event, "Chase", "event")
+	-- Whoever hit it comes first.
+	local hit =
+		stepTo(inState("Chase", 0), sees({ TargetValid = false, NearestTarget = "near", Aggressor = "hitter" }), 1)
+	equal(hit.Target, "hitter", "the one who hit it")
+	-- After an attack, too.
+	local after = stepTo(inState("Recover", 0), sees({ TargetValid = false, NearestTarget = "player2" }), 1.0)
+	equal(after.Name, "Chase", "after Recover")
+	equal(after.Target, "player2", "after Recover: new target")
+end)
+
+test("with nobody else near, or beyond its leash, a lost target still sends it home", function()
+	equal((stepTo(inState("Chase", 0), sees({ TargetValid = false }), 1)).Name, "Return", "nobody else")
+	local leashed = sees({ TargetValid = false, NearestTarget = "player2", DistanceFromSpawn = 60 })
+	equal((stepTo(inState("Chase", 0), leashed, 1)).Name, "Return", "too far from home")
+	equal((stepTo(inState("Recover", 0), leashed, 1.0)).Name, "Return", "too far from home after Recover")
+end)
+
 Harness.finish("EnemyBrain")

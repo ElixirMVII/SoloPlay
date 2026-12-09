@@ -55,4 +55,25 @@ BotConfig.Follow = table.freeze({
 	StuckStuds = 1.5,
 })
 
+-- Fighting (P3c-M2).
+BotConfig.Combat = table.freeze({
+	-- Health of each bot. Players have 100 at 0 VIT.
+	MaxHealth = 100,
+	-- A bot deals this share of its player's sword damage per second (GDD §25: about 50%).
+	DamageShare = 0.5,
+	-- Time between two hits of one bot (seconds).
+	AttackInterval = 1.0,
+	-- A bot hits an enemy whose edge is this close (studs).
+	AttackRange = 4,
+	-- Bots only fight enemies this close to their player that the player can see, so they
+	-- never clear rooms ahead of the player.
+	EngageRange = 30,
+	-- A bot notices a telegraph once it has shown this long (seconds), then steps out of it
+	-- with this chance, so bots are good but not perfect.
+	ReactSeconds = 0.25,
+	DodgeChance = 0.75,
+	-- A bot steps this far outside the red area (studs).
+	DodgeMargin = 2,
+})
+
 return table.freeze(BotConfig)

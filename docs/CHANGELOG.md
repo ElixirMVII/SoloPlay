@@ -5,6 +5,19 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3c-M2 Bot combat
+- Bots fight: they pick enemies near the player that the player can see (an enemy attacking
+  the player first), hit once per second for about half of the player's sword damage per
+  second (14 at the start; more with STR and Attack), and step out of red areas (about 3
+  times in 4).
+- Enemies notice, chase and hit bots too. A bot has 100 HP; at 0 it is down until the run
+  ends (reviving bots comes in P3c-M3). The player sees "Rook (bot) is down".
+- A bot's hits count for its player's EXP. Bots stop fighting when the player is down or out,
+  so they never beat a boss alone. Bots get no rewards.
+- Enemies whose target is lost (a bot or teammate went down) now turn to another fighter
+  nearby instead of walking home to heal.
+- 10 new unit tests (258 in total). `docs/tests/P3c-M2.md`: test checklist (Thai).
+
 ### Added: P3c-M1 Bot companions (spawn and follow)
 - Phase 3c started at the developer's request while Phase 3b waits for Studio tests.
 - The Gate has a second button, **Bots** (G, right trigger, or tap): each press changes how
