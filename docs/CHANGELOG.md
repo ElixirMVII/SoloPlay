@@ -5,6 +5,14 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### P3a-M5 Phase 3a review
+- `docs/PHASE3A_REVIEW.md` (draft): session isolation, cleanup and duplicate-reward review,
+  known limits, proposed Phase 3b plan. `docs/tests/P3a-M5.md`: cross-cutting checks (Thai).
+- Fixed: a run whose enemies could not all be spawned was cleared as soon as the player
+  entered (a free reward since P3a-M4). It is now cancelled with "The Gate could not open".
+- Fixed: a run cleared just before the 15-minute limit ended as "Time is up" instead of
+  closing normally.
+
 ### Added: P3a-M4 Dungeon rewards
 - Clearing a dungeon gives every player in the run their own reward: 2–4 Magic Stones,
   1–3 Monster Remains and a 40% chance of a piece of starter equipment (D Rank). A full bag

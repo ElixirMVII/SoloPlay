@@ -44,7 +44,18 @@ pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 pass
 | P3a-M2 | Fixed graybox layout (rooms, doors) | 🧪 | Test with [tests/P3a-M2.md](tests/P3a-M2.md) after P3a-M1 |
 | P3a-M3 | D Rank boss, run cleared / failed | 🧪 | Test with [tests/P3a-M3.md](tests/P3a-M3.md) after P3a-M2 |
 | P3a-M4 | Rewards exactly once, saved materials | 🧪 | Test with [tests/P3a-M4.md](tests/P3a-M4.md) after P3a-M3 |
-| P3a-M5 | Phase 3a review | ⏳ | |
+| P3a-M5 | Phase 3a review | 🔨 | Draft in [PHASE3A_REVIEW.md](PHASE3A_REVIEW.md); cross-cutting tests in [tests/P3a-M5.md](tests/P3a-M5.md) |
+
+## P3a-M5 checklist
+
+- [x] Code review: session isolation, cleanup, duplicate and free rewards
+      ([PHASE3A_REVIEW.md](PHASE3A_REVIEW.md) §3–§5)
+- [x] Fix: a run whose enemies could not all be spawned is cancelled ("OpenFailed") instead
+      of being cleared at once (it would have paid a free reward)
+- [x] Fix: the 15-minute limit no longer ends a run that is already cleared
+- [x] Cross-cutting test checklist in Thai ([tests/P3a-M5.md](tests/P3a-M5.md))
+- [x] Proposed Phase 3b plan (review §9)
+- [ ] Developer: P3a-M1 to P3a-M4 tests, then tests/P3a-M5.md; results go into review §6
 
 ## P3a-M4 checklist
 

@@ -265,9 +265,6 @@ local function watchCharacter(session: Session, player: Player, humanoid: Humano
 	)
 end
 
--- Defined below; moveIn needs it for a layout without enemies.
-local clearRun: (session: Session) -> ()
-
 -- Waits for the area to stream to the player, then moves them in.
 local function moveIn(session: Session, player: Player)
 	local area = session.Area
@@ -302,10 +299,6 @@ local function moveIn(session: Session, player: Player)
 	session.State = DungeonRules.nextState(session.State, "Ready") or session.State
 	sendRun(session)
 	print(`[VOIDRA][Dungeon] {player.Name} entered {session.Id}`)
-	if DungeonRules.allCleared(session.Progress) then
-		-- Nothing to fight (no enemy could be spawned): the run is cleared at once.
-		clearRun(session)
-	end
 end
 
 -- `panel` is the exit portal the prompt belongs to (the first room's, or the last room's
@@ -327,7 +320,7 @@ local function onExitTriggered(session: Session, player: Player, panel: BasePart
 end
 
 -- Every room is cleared (P3a-M2): the run is won. Runs exactly once per run.
-function clearRun(session: Session)
+local function clearRun(session: Session)
 	local nextState = DungeonRules.nextState(session.State, "Cleared")
 	if nextState ~= "Cleared" then
 		return
@@ -451,13 +444,16 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 			onExitTriggered(session, who, area.ExitPanel)
 		end)
 	)
-	-- Every enemy belongs to its room; the room's count is what was really spawned.
+	-- Every enemy belongs to its room.
 	local counts = {}
+	local expected, spawned = 0, 0
 	for index, room in area.Rooms do
 		counts[index] = 0
 		for _, spot in room.Enemies do
+			expected += 1
 			local record = EnemyService:SpawnEnemy(spot.Type, spot.GroundPosition, spot.Facing, id)
 			if record then
+				spawned += 1
 				session.EnemyRoom[record] = index
 				counts[index] += 1
 				if (EnemyConfig :: any)[spot.Type].IsBoss then
@@ -466,16 +462,22 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 			end
 		end
 	end
-	session.Progress = DungeonRules.newProgress(counts)
-	for index, cleared in session.Progress.Cleared do
-		if cleared then
-			-- A room whose enemies could not be spawned must not stay sealed.
-			DungeonBuilder.openDoor(area, index, true)
-		end
+	if expected == 0 or spawned < expected then
+		-- A broken layout must never give an easy or free clear (and its rewards, P3a-M4).
+		warn(`[VOIDRA][Dungeon] {id}: {spawned} of {expected} enemies spawned; run cancelled`)
+		endRun(session, "Cancelled")
+		notice(player, "OpenFailed")
+		return
 	end
+	session.Progress = DungeonRules.newProgress(counts)
 
-	-- The time limit. Does nothing if the run has already ended by then.
-	task.delay(DungeonConfig.Session.MaxRunSeconds, endRun, session, "TimedOut")
+	-- The time limit. Does nothing if the run has ended by then; a cleared run closes on
+	-- its own timer instead (ClearedCloseSeconds).
+	task.delay(DungeonConfig.Session.MaxRunSeconds, function()
+		if session.State ~= "Cleared" then
+			endRun(session, "TimedOut")
+		end
+	end)
 
 	print(`[VOIDRA][Dungeon] {player.Name} opened {id} ({gate.DungeonId}, area {slot})`)
 	task.spawn(moveIn, session, player)

@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.6.3
+**Document version:** 0.6.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -254,9 +254,13 @@ isolation, scale, or session management justifies the complexity.
 - A run's id is its `ContextId` (§14.5). Players enter with full HP and
   mana. A run ends exactly once (`DungeonRules.nextState`): exit
   ("Left"), death ("Failed", §9.1), leaving the game ("Disconnected") or
-  a 15-minute limit ("TimedOut"; the D target is 3–5 minutes). Living
-  players return in front of the Gate; a dead player respawns at the
-  spawn. The area and its enemies are removed.
+  a 15-minute limit ("TimedOut"; the D target is 3–5 minutes; a cleared
+  run closes on its own 60 s timer instead). Living players return in
+  front of the Gate; a dead player respawns at the spawn. The area and
+  its enemies are removed.
+- If any enemy of the layout cannot be spawned, the run is cancelled
+  ("The Gate could not open"), so a broken layout never gives an easy or
+  free clear.
 - Up to 12 runs at once per server (one per player in Phase 3a).
 
 ### 5.3 Future World Expansion
@@ -1418,6 +1422,19 @@ recorded in §5.2 and §20.1. Each milestone has a Thai test checklist in
 | P3a-M4 | Rewards (`RewardService`) | Per-player rolls from server-only `LootConfig`, granted exactly once with stored grant ids; materials saved |
 | P3a-M5 | Phase 3a review | Session isolation, cleanup and duplicate-reward checks |
 
+### 17.5 Phase 3b — Detailed Milestones
+
+Proposed in the Phase 3a review (v0.6.4, `docs/PHASE3A_REVIEW.md` §9).
+Same-server parties only (§12); downed and revive follow §9.1.
+
+| # | Milestone | Done when |
+|---|---|---|
+| P3b-M1 | Parties (`PartyService`, `PartyRequest`) | Create, invite players in the same server, accept, leave, kick (leader); 1–4 members; every request validated on the server; party shown in the HUD |
+| P3b-M2 | Party runs | The leader's Gate press takes every member near the Gate who passes the Power check into one run; no joining in progress; each member's rewards exactly once |
+| P3b-M3 | Downed and revive (`ReviveService`) | HP 0 in a party → Downed with a bleed-out timer; a teammate's held revive costs 30% of max mana (checked at start and end); all down = run failed |
+| P3b-M4 | Scaling and disconnects | Enemy health and damage scale with party size (`DungeonConfig`); a member who leaves is removed and the run continues; an empty run is cleaned up at once |
+| P3b-M5 | Phase 3b review | Two- to four-player tests: isolation between parties, cleanup, rewards for each member exactly once |
+
 ### Phase gates
 - Do not build the dungeon until the combat sandbox is fun and stable.
 - Do not build the Open World until the graybox dungeon loop works.
@@ -1575,6 +1592,12 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.6.4
+- P3a-M5: Phase 3a review drafted (`docs/PHASE3A_REVIEW.md`). A run
+  whose enemies cannot all be spawned is cancelled instead of being
+  cleared at once (no free rewards, §5.2); the time limit no longer ends
+  a cleared run. Phase 3b milestones proposed (§17.5).
 
 ### v0.6.3
 - P3a-M4: dungeon rewards (§10): `RewardService`, server-only
