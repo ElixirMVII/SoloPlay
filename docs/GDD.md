@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.4
+**Document version:** 0.9.5
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -89,8 +89,9 @@ original worldbuilding, enemies, quests, and visual identity.
   while the Phase 3 tests wait (§17.7). P4-M1 (the overworld graybox) is
   written: players now spawn in the Hunter Hub south of the test arena.
   P4-M2 (Hunter rank, profile version 3), P4-M3 (Tutorial Gate, first
-  Monster Core), P4-M4 (Core socketing, three Cores) and P4-M5 (F Rank
-  trial and promotion) are written.
+  Monster Core), P4-M4 (Core socketing, three Cores), P4-M5 (F Rank
+  trial and promotion) and P4-M6 (three regular enemy types) are
+  written.
 
 ------------------------------------------------------------------------
 
@@ -680,6 +681,36 @@ P4-M5 implementation (F Rank trial boss, placeholder name; dungeon only):
   7×22, 8–20, 1.1 s, 18, dash). 500 HP, 120 EXP, 1.6× grunt size, detect
   range 28.
 
+P4-M6 implementation (three regular enemy types, placeholder names;
+they respawn after 8 s in the Outskirts and appear in the D Rank Gate):
+
+- **Rift Spitter** (`EnemyConfig.RiftSpitter`, ranged): Bolt (line 3×30,
+  7–26 studs, 0.9 s, 12 damage) is a **Shot**: the server cuts the strip
+  at the first wall or door (`EnemyAttacks.shotLength`, a raycast when
+  the telegraph starts), and an orange bolt flashes along it for 0.15 s
+  when it hits. Swat (box 6×6, 0–7, 0.7 s, 8) up close. It only starts
+  an attack when it can see its target (`NeedsSightToAttack`; the
+  perception's `TargetVisible`, one raycast while chasing within attack
+  range); otherwise it keeps walking closer. During Recover it steps
+  back while the target is within 10 studs (`RetreatRange`,
+  `EnemyBrain.shouldRetreat`), so the player has to close the gap
+  between shots. 70 HP, 35 EXP, detect range 32, walk speed 11.
+- **Rift Hound** (`EnemyConfig.RiftHound`, fast charger): walk speed 15
+  (players 16), detect range 34. Charge (line 5×20, 6–16 studs, 0.7 s,
+  14, dash: it charges along the strip and stops at the target's
+  distance and before walls) and Bite (box 5×6, 0–6, 0.5 s, 10). 90 HP,
+  35 EXP.
+- Both use the existing `Attacks` list (§8, P3a-M3), so bots step out of
+  their red areas through `EnemyService:DangerAt` with no change.
+  `EnemyService` now spawns any non-boss fighter from an `EnemySpawns`
+  marker (it warns about unknown or boss types) and logs the count per
+  type.
+- Placement: Outskirts — a Spitter next to the middle rock, a Spitter
+  near the D Gate (more than 32 studs from where players come out), two
+  Hounds in the open field to the left of the way in. D Rank Gate — Hall:
+  Grunt + Rift Hound; Barracks: two Grunts in front, two Rift Spitters
+  behind them.
+
 ------------------------------------------------------------------------
 
 ## 9. Dungeon Design
@@ -994,7 +1025,7 @@ ReplicatedStorage
 │  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout
 │  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
 │  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
-│  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel
+│  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
 │  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo
@@ -1056,9 +1087,9 @@ ServerScriptService
 └─ ServerModules/
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
    ├─ RateLimiter                        [P1] token bucket per player per remote
-   ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
+   ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested); [P4-M6] sight to attack, retreat
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
-   ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure)
+   ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure); [P4-M6] shot length
    ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
@@ -1117,7 +1148,7 @@ PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 Workspace                                (graybox from Rojo models in src/world; real art will live in the place file)
 ├─ TestArena/  (+ EnemySpawns/, Gates/)  [P1] graybox, built by Rojo from src/world; [P3a] Gate marker
 ├─ Overworld/  (Ground, Walls, Buildings, Obstacles, Areas, EnemySpawns, Gates, HubSpawn)
-│                                        [P4-M1] graybox Hub and Outskirts, built by Rojo from src/world
+│                                        [P4-M1] graybox Hub and Outskirts, built by Rojo from src/world; [P4-M6] Spitter and Hound spawns
 └─ Runtime/
    ├─ Enemies/                           [P1] spawned by the server (dungeon enemies too)
    ├─ Gates/                             [P3a] Gate portals built at the TestArena markers; [P4-M1] and the Overworld markers
@@ -1803,6 +1834,15 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.9.5
+- P4-M6: enemy roster to three types (§8, §17.7): the Rift Spitter
+  (ranged Shot that stops at walls, attacks only with sight of its
+  target, steps back after attacking) and the Rift Hound (fast, charges);
+  `EnemyBrain` `NeedsSightToAttack` / `TargetVisible` / `RetreatRange` /
+  `shouldRetreat`, `EnemyAttacks` `Shot` / `shotLength`; any non-boss
+  fighter can spawn from an `EnemySpawns` marker; placed in the Outskirts
+  and the D Rank Gate. §14.2, §1.3.
 
 ### v0.9.4
 - P4-M5: F Rank trial and promotion (§29, §8, §6.4, §14.7): the F Rank

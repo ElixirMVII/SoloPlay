@@ -2849,6 +2849,230 @@
             "EnemyType": "Grunt",
             "FacingDegrees": 90
           }
+        },
+        {
+          "name": "SpitterB1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  226,
+                  0.7,
+                  168
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "RiftSpitter",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "SpitterC1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  296,
+                  0.7,
+                  262
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "RiftSpitter",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "HoundA1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  262,
+                  0.7,
+                  84
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "RiftHound",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "HoundA2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  274,
+                  0.7,
+                  96
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "RiftHound",
+            "FacingDegrees": 90
+          }
         }
       ]
     },

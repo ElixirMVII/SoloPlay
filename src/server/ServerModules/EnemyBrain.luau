@@ -24,6 +24,10 @@
 	and deals the damage when step() returns the "Attack" event.
 	P3a-M3: a boss has several attacks with their own timing. EnemyService sets the state's
 	Duration when a Telegraph or Recover starts; without it the config's seconds are used.
+	P4-M6: a ranged enemy (NeedsSightToAttack) only starts an attack when no wall is between
+	it and the target (TargetVisible); otherwise it keeps walking closer. With RetreatRange it
+	steps back during Recover while the target is that close (shouldRetreat; EnemyService
+	moves it).
 	Pure Luau (no Roblox objects), so tests/EnemyBrain.spec.luau can test it with Lune.
 ]]
 
@@ -45,6 +49,9 @@ export type Perception = {
 	-- measured while Idle, and while chasing or recovering without a valid target (P3c-M2)
 	Aggressor: any?, -- a valid player or ally who hit this enemy since the last tick
 	DistanceFromSpawn: number,
+	-- P4-M6: true if no wall is between the enemy and its target. Only measured for enemies
+	-- with NeedsSightToAttack while chasing (nil otherwise).
+	TargetVisible: boolean?,
 }
 
 export type Config = {
@@ -57,6 +64,8 @@ export type Config = {
 	RecoverSeconds: number,
 	RespawnSeconds: number,
 	ReturnArriveDistance: number,
+	NeedsSightToAttack: boolean?, -- P4-M6: attack only when TargetVisible is true
+	RetreatRange: number?, -- P4-M6: step back during Recover while the target is closer
 }
 
 local EnemyBrain = {}
@@ -104,7 +113,9 @@ function EnemyBrain.step(state: State, p: Perception, now: number, config: Confi
 		elseif p.TargetDistance > config.LoseRange or p.DistanceFromSpawn > config.LeashRange then
 			return enter("Return", now, nil), "Return"
 		elseif p.TargetDistance <= config.AttackRange then
-			return enter("Telegraph", now, state.Target), "Telegraph"
+			if not config.NeedsSightToAttack or p.TargetVisible == true then
+				return enter("Telegraph", now, state.Target), "Telegraph"
+			end
 		end
 	elseif name == "Telegraph" then
 		-- The hit always happens at the end of the telegraph, on whoever is in the area.
@@ -132,6 +143,13 @@ function EnemyBrain.step(state: State, p: Perception, now: number, config: Confi
 	end
 
 	return state, nil
+end
+
+-- P4-M6: true if the enemy should step away from its target now: it is recovering after an
+-- attack, it has a RetreatRange, and the target is closer than that.
+function EnemyBrain.shouldRetreat(state: State, targetDistance: number, config: Config): boolean
+	local range = config.RetreatRange
+	return state.Name == "Recover" and range ~= nil and targetDistance < range
 end
 
 return table.freeze(EnemyBrain)

@@ -17,7 +17,8 @@ Every name here is a placeholder until the story is written (GDD 17.7).
 Folders read by the server:
     Areas       invisible boxes; attributes AreaName (shown on the HUD) and Safe (no combat).
                 Keep them unrotated: WorldService treats them as axis-aligned boxes.
-    EnemySpawns markers like the test arena's (EnemyType, optional FacingDegrees).
+    EnemySpawns markers like the test arena's (EnemyType, optional FacingDegrees). P4-M6: Rift
+                Spitters and Rift Hounds too.
     Gates       markers like the test arena's (DungeonId, FacingDegrees): the Outskirts' D Rank
                 Gate, (P4-M3) the Tutorial Gate and (P4-M5) the F Rank trial in the Hub.
     HubSpawn    the SpawnLocation every player (re)spawns at (WorldService sets RespawnLocation).
@@ -183,6 +184,13 @@ spawns = [
     marker("GruntB3", 248, 214, MARKER_ENEMY, {"EnemyType": "Grunt", "FacingDegrees": 90}),
     # Guards on the way to the Gate (40 studs from it, so players coming out are not hit at once).
     marker("GruntC1", 275, 245, MARKER_ENEMY, {"EnemyType": "Grunt", "FacingDegrees": 90}),
+    # P4-M6: a Rift Spitter next to RockC, covering the middle group from a distance.
+    marker("SpitterB1", 226, 168, MARKER_ENEMY, {"EnemyType": "RiftSpitter", "FacingDegrees": 90}),
+    # P4-M6: a Rift Spitter near the Gate guard (over 32 studs from where players come out).
+    marker("SpitterC1", 296, 262, MARKER_ENEMY, {"EnemyType": "RiftSpitter", "FacingDegrees": 90}),
+    # P4-M6: a pair of Rift Hounds in the open north-east field, away from the way to the Gate.
+    marker("HoundA1", 262, 84, MARKER_ENEMY, {"EnemyType": "RiftHound", "FacingDegrees": 90}),
+    marker("HoundA2", 274, 96, MARKER_ENEMY, {"EnemyType": "RiftHound", "FacingDegrees": 90}),
 ]
 
 gates = [

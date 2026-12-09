@@ -14,7 +14,8 @@
 	  "Box"     Width x Length area in front of the enemy
 	  "Circle"  Radius around the enemy
 	  "Line"    Width x Length strip from the enemy forwards; with Dash the enemy charges along
-	            it when the hit happens
+	            it when the hit happens; with Shot (P4-M6) it is a ranged shot that stops at the
+	            first wall (shotLength) and flashes along the strip when it hits
 ]]
 
 export type Shape = "Box" | "Circle" | "Line"
@@ -32,6 +33,7 @@ export type Attack = {
 	RecoverSeconds: number,
 	Weight: number, -- relative chance among the attacks that fit
 	Dash: boolean?, -- Line only: the enemy charges to the end of the strip
+	Shot: boolean?, -- Line only (P4-M6): a ranged shot; walls cut the strip short
 }
 
 local EnemyAttacks = {}
@@ -111,6 +113,17 @@ function EnemyAttacks.dashLength(length: number, targetDistance: number, wallDis
 		limit = math.min(limit, wallDistance - margin)
 	end
 	return math.max(0, limit)
+end
+
+-- How long a shot's strip is (P4-M6): its full length, or up to the first wall
+-- (`wallDistance`, nil if none), but never shorter than `minimum` (a wall right in front still
+-- shows a small red area, so the player sees the shot coming).
+function EnemyAttacks.shotLength(length: number, wallDistance: number?, minimum: number): number
+	local limit = length
+	if wallDistance and wallDistance == wallDistance then
+		limit = math.min(limit, wallDistance)
+	end
+	return math.max(minimum, limit)
 end
 
 -- How a bot steps out of a telegraphed area (P3c-M2). The point (x, z) is in the area's own

@@ -131,24 +131,25 @@ local dungeons: { [string]: Dungeon } = {
 		Rank = "D",
 		Rooms = {
 			{ Name = "Entry", Size = { X = 36, Z = 36 }, Enemies = {} },
-			-- First encounter: two grunts.
+			-- First encounter: a grunt and (P4-M6) a Rift Hound that charges.
 			{
 				Name = "Hall",
 				Size = { X = 44, Z = 48 },
 				Enemies = {
 					{ Type = "Grunt", X = -8, Z = -6 },
-					{ Type = "Grunt", X = 8, Z = -12 },
+					{ Type = "RiftHound", X = 8, Z = -12 },
 				},
 			},
-			-- Main combat room: a front pair, then a back pair that notices you later.
+			-- Main combat room: a front pair of grunts, then (P4-M6) two Rift Spitters at the back
+			-- that shoot over them.
 			{
 				Name = "Barracks",
 				Size = { X = 56, Z = 60 },
 				Enemies = {
 					{ Type = "Grunt", X = -12, Z = 6 },
 					{ Type = "Grunt", X = 12, Z = 6 },
-					{ Type = "Grunt", X = -10, Z = -18 },
-					{ Type = "Grunt", X = 10, Z = -18 },
+					{ Type = "RiftSpitter", X = -10, Z = -18 },
+					{ Type = "RiftSpitter", X = 10, Z = -18 },
 				},
 			},
 			-- The boss stands in the far half, so it only wakes up when the player is well inside

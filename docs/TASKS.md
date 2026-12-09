@@ -85,9 +85,24 @@ only after Phase 3c passes.
 | P4-M3 | Tutorial Gate and the first Core | 🧪 | Test with [tests/P4-M3.md](tests/P4-M3.md) after P4-M2 |
 | P4-M4 | Core socketing | 🧪 | Test with [tests/P4-M4.md](tests/P4-M4.md) after P4-M3 |
 | P4-M5 | F Rank trial and promotion | 🧪 | Test with [tests/P4-M5.md](tests/P4-M5.md) after P4-M4 |
-| P4-M6 | Enemy roster to three types | ⏳ | A ranged enemy and a fast charger |
+| P4-M6 | Enemy roster to three types | 🧪 | Test with [tests/P4-M6.md](tests/P4-M6.md) |
 | P4-M7 | Main quests 1–3 | ⏳ | `QuestService`, quest tracker |
 | P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+
+## P4-M6 checklist
+
+- [x] `EnemyConfig.RiftSpitter` (ranged): Bolt is a Shot (the red strip stops at the first wall,
+      a bolt flashes along it), Swat up close; shoots only with sight of its target; steps back
+      during Recover while the target is within 10 studs
+- [x] `EnemyConfig.RiftHound` (fast charger): Charge (line with dash) and Bite; walk speed 15
+- [x] `EnemyBrain`: `NeedsSightToAttack` / `TargetVisible`, `RetreatRange` / `shouldRetreat`;
+      `EnemyAttacks`: `Shot`, `shotLength`
+- [x] `EnemyService`: any non-boss fighter spawns from an `EnemySpawns` marker (warning for
+      unknown or boss types); spawn log counts each type
+- [x] Outskirts: 2 Spitters and 2 Hounds (`tools/gen_overworld.py`); D Rank Gate: Hall gets a
+      Hound, Barracks' back pair are Spitters
+- [x] 4 new tests (295 in total); GDD v0.9.5; test checklist in Thai ([tests/P4-M6.md](tests/P4-M6.md))
+- [ ] Developer: Studio test with tests/P4-M6.md
 
 ## P4-M5 checklist
 

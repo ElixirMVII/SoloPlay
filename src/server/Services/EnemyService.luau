@@ -6,7 +6,8 @@
 
 	Owns enemies: spawning, health, the AI loop, attacks on players, defeat, respawn
 	(GDD §8, §14.4). Spawns one enemy for every part in Workspace.TestArena.EnemySpawns with an
-	EnemyType attribute ("TrainingDummy" or "Grunt"). A marker may also have a ContextId
+	EnemyType attribute ("TrainingDummy", or since P4-M6 any fighter that is not a boss, like
+	"Grunt"). A marker may also have a ContextId
 	attribute (the purple test dummy uses "OtherContext").
 
 	  TrainingDummy (M3): never moves; resets ResetSeconds after its health reaches 0.
@@ -43,6 +44,12 @@
 
 	P4-M4: PlayerEvaded(player, enemy) fires when an enemy hit lands on a player during their
 	dodge (and does no damage). CombatService gives the Echo Core's mana then.
+
+	P4-M6: any fighter in EnemyConfig (not a boss) can stand on an EnemySpawns marker. Two new
+	Outskirts enemies use the Attacks list: the Rift Spitter shoots from a distance (a Shot:
+	the red strip stops at the first wall, and it only shoots when it can see the target) and
+	steps back after attacking a player who is too close (RetreatRange); the Rift Hound runs
+	fast and charges (Dash).
 ]]
 
 local Players = game:GetService("Players")
@@ -106,6 +113,8 @@ type Enemy = {
 	attack: EnemyAttacks.Attack?, -- the attack being telegraphed
 	lastAttack: string?, -- the one used before (not repeated when another fits)
 	attackDistance: number?, -- how far the target was when the telegraph started
+	attackLength: number?, -- P4-M6: the strip's real length (a Shot stops at a wall)
+	retreating: boolean?, -- P4-M6: stepping back from its target (RetreatRange)
 	damageScale: number, -- P3b-M4: dungeon enemies hit harder with more players (1 otherwise)
 }
 
@@ -124,6 +133,13 @@ local ATTACK_HEIGHT = 8
 local DASH_WALL_MARGIN = 3
 local EYE_OFFSET = Vector3.new(0, 2, 0)
 local DEFEATED_TRANSPARENCY = 0.7
+-- P4-M6: a shot's red strip is never shorter than this (studs), even with a wall in front.
+local MIN_SHOT_LENGTH = 2
+-- P4-M6: the bolt that flashes along a shot when it hits: thickness (studs) and how long.
+local SHOT_THICKNESS = 0.8
+local SHOT_SHOW_SECONDS = 0.15
+-- P4-M6: how far ahead a retreating enemy walks each AI tick (studs).
+local RETREAT_STEP = 8
 
 local enemiesFolder: Folder
 local combatFeedback: RemoteEvent
@@ -333,7 +349,8 @@ local function spawnDummy(groundPosition: Vector3, contextId: string, otherConte
 	return record
 end
 
--- An enemy that moves and fights with EnemyBrain: "Grunt" or "HollowWarden" (P3a-M3).
+-- An enemy that moves and fights with EnemyBrain: any EnemyConfig entry with a WalkSpeed
+-- ("Grunt", "HollowWarden" since P3a-M3, "RiftSpitter" and "RiftHound" since P4-M6).
 local function spawnFighter(
 	enemyType: string,
 	groundPosition: Vector3,
@@ -384,6 +401,7 @@ local function clearTelegraph(enemy: Enemy)
 	end
 	enemy.attackCFrame = nil
 	enemy.attack = nil
+	enemy.attackLength = nil
 	enemy.telegraphAt = nil
 end
 
@@ -445,6 +463,12 @@ local function perceive(enemy: Enemy): EnemyBrain.Perception
 		aggressor = nil
 	end
 
+	-- P4-M6: a ranged enemy only shoots at a target it can see (one ray, only when it could).
+	local visible: boolean? = nil
+	if config.NeedsSightToAttack and brain.Name == "Chase" and currentRoot and targetDistance <= config.AttackRange then
+		visible = canSee(root, currentRoot)
+	end
+
 	return {
 		Alive = record.Alive,
 		TargetValid = currentRoot ~= nil,
@@ -452,6 +476,7 @@ local function perceive(enemy: Enemy): EnemyBrain.Perception
 		NearestTarget = nearest,
 		Aggressor = aggressor,
 		DistanceFromSpawn = flatDistance(root.Position, (enemy.spawnCFrame :: CFrame).Position),
+		TargetVisible = visible,
 	}
 end
 
@@ -507,6 +532,22 @@ local function makeTelegraphPart(enemy: Enemy): Part
 	return area
 end
 
+-- The length of the strip being telegraphed: a Shot may be cut short by a wall (P4-M6).
+local function attackLength(enemy: Enemy): number
+	local attack = enemy.attack
+	return enemy.attackLength or (attack and attack.Length) or 0
+end
+
+-- P4-M6: how far a shot along `direction` goes before the first wall or door.
+local function shotLength(enemy: Enemy, direction: Vector3, length: number): number
+	local root = enemy.root :: BasePart
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = rayIgnoreList()
+	local result = workspace:Raycast(root.Position, direction * length, params)
+	return EnemyAttacks.shotLength(length, if result then result.Distance else nil, MIN_SHOT_LENGTH)
+end
+
 -- Chooses a boss attack for the current target and shows its area (P3a-M3).
 local function startBossTelegraph(enemy: Enemy, attacks: { EnemyAttacks.Attack })
 	local root = enemy.root :: BasePart
@@ -532,8 +573,12 @@ local function startBossTelegraph(enemy: Enemy, attacks: { EnemyAttacks.Attack }
 		area.Size = Vector3.new(0.2, radius * 2, radius * 2)
 		area.CFrame = base * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	else
-		-- "Box" and "Line": a strip from the enemy forwards.
+		-- "Box" and "Line": a strip from the enemy forwards. A Shot stops at a wall (P4-M6).
 		local width, length = attack.Width or 0, attack.Length or 0
+		if attack.Shot then
+			length = shotLength(enemy, forward, length)
+		end
+		enemy.attackLength = length
 		enemy.attackCFrame = base * CFrame.new(0, 0, -length / 2)
 		area.Size = Vector3.new(width, 0.2, length)
 		area.CFrame = (enemy.attackCFrame :: CFrame) * CFrame.new(0, 0.1, 0)
@@ -635,7 +680,7 @@ local function alliesHit(enemy: Enemy, attackCFrame: CFrame): { Ally }
 					position.Z
 				) and math.abs(position.Y - centre.Y) <= ATTACK_HEIGHT
 			elseif attack then
-				local size = Vector3.new(attack.Width or 0, ATTACK_HEIGHT, attack.Length or 0)
+				local size = Vector3.new(attack.Width or 0, ATTACK_HEIGHT, attackLength(enemy))
 				inside = insideBox(attackCFrame * CFrame.new(0, ATTACK_HEIGHT / 2, 0), size, position, ALLY_SLACK)
 			else
 				inside = insideBox(attackCFrame, enemy.config.HitboxSize, position, ALLY_SLACK)
@@ -670,6 +715,21 @@ local function dash(enemy: Enemy, attack: EnemyAttacks.Attack)
 	end
 end
 
+-- P4-M6: a bolt flashes along a shot's strip, at the height of the enemy's body, as it hits.
+local function showShot(enemy: Enemy, attackCFrame: CFrame, length: number)
+	local root = enemy.root :: BasePart
+	local bolt = makeTelegraphPart(enemy)
+	bolt.Name = "Shot"
+	bolt.Color = enemy.config.TelegraphColor
+	bolt.Transparency = 0.1
+	bolt.Size = Vector3.new(SHOT_THICKNESS, SHOT_THICKNESS, length)
+	bolt.CFrame = attackCFrame * CFrame.new(0, root.Position.Y - attackCFrame.Position.Y, 0)
+	bolt.Parent = enemy.record.Model
+	task.delay(SHOT_SHOW_SECONDS, function()
+		bolt:Destroy()
+	end)
+end
+
 -- The hit: every player (same context) inside the area takes damage once,
 -- unless they are dodging (invulnerable, M6). Armor's Defense (P2-M4) takes some off.
 local function performAttack(enemy: Enemy)
@@ -686,8 +746,12 @@ local function performAttack(enemy: Enemy)
 		if attack.Shape == "Circle" then
 			hits = playersInCircle(enemy, attackCFrame.Position, attack.Radius or 0)
 		else
-			local size = Vector3.new(attack.Width or 0, ATTACK_HEIGHT, attack.Length or 0)
+			local length = attackLength(enemy)
+			local size = Vector3.new(attack.Width or 0, ATTACK_HEIGHT, length)
 			hits = playersInBox(enemy, attackCFrame * CFrame.new(0, ATTACK_HEIGHT / 2, 0), size)
+			if attack.Shot then
+				showShot(enemy, attackCFrame, length)
+			end
 		end
 	else
 		damage = config.Damage * enemy.damageScale
@@ -804,11 +868,38 @@ local function onEvent(enemy: Enemy, event: string)
 	refreshDisplay(enemy)
 end
 
+-- P4-M6: a ranged enemy steps back from a target who is too close while it recovers
+-- (EnemyBrain.shouldRetreat), and stops when the target is far enough.
+local function retreat(enemy: Enemy, brain: EnemyBrain.State)
+	local humanoid = enemy.humanoid :: Humanoid
+	local root = enemy.root :: BasePart
+	local fromRoot = targetRoot(brain.Target)
+	local distance = if fromRoot then flatDistance(fromRoot.Position, root.Position) else math.huge
+	if fromRoot and EnemyBrain.shouldRetreat(brain, distance, enemy.config) then
+		local away = root.Position - fromRoot.Position
+		away = Vector3.new(away.X, 0, away.Z)
+		local direction = if away.Magnitude > 0.1 then away.Unit else -flatForward(root)
+		humanoid.WalkSpeed = enemy.config.WalkSpeed
+		humanoid:MoveTo(root.Position + direction * RETREAT_STEP)
+		enemy.retreating = true
+	elseif enemy.retreating then
+		enemy.retreating = false
+		stopMoving(enemy)
+	end
+end
+
 -- Continuous movement for the current state.
 local function move(enemy: Enemy, now: number)
 	local brain = enemy.brain :: EnemyBrain.State
 	local humanoid = enemy.humanoid :: Humanoid
-	if brain.Name == "Chase" then
+	if brain.Name ~= "Recover" then
+		enemy.retreating = false
+	end
+	if brain.Name == "Recover" then
+		if enemy.config.RetreatRange then
+			retreat(enemy, brain)
+		end
+	elseif brain.Name == "Chase" then
 		local chaseRoot = targetRoot(brain.Target)
 		if chaseRoot then
 			humanoid.WalkSpeed = enemy.config.WalkSpeed
@@ -870,7 +961,8 @@ end
 -- Runs once after every service has finished Init(). Connect events and start loops here.
 function EnemyService:Start()
 	-- The test arena (Phase 1) and the overworld (P4-M1) both have an EnemySpawns folder.
-	local counts = { TrainingDummy = 0, Grunt = 0 }
+	local dummies = 0
+	local fighters: { [string]: number } = {}
 	for _, placeName in SPAWN_PLACES do
 		local place = workspace:WaitForChild(placeName, SPAWN_WAIT_SECONDS)
 		local spawns = place and place:FindFirstChild("EnemySpawns")
@@ -883,18 +975,31 @@ function EnemyService:Start()
 				local enemyType = marker:GetAttribute("EnemyType")
 				local contextId = markerContext(marker)
 				local otherContext = contextId ~= CombatConfig.DefaultContextId
+				local config = if type(enemyType) == "string" then (EnemyConfig :: any)[enemyType] else nil
 				if enemyType == "TrainingDummy" then
 					spawnDummy(groundUnder(marker), contextId, otherContext)
-					counts.TrainingDummy += 1
-				elseif enemyType == "Grunt" then
-					-- Grunts outside dungeons come back after defeat.
-					spawnFighter("Grunt", groundUnder(marker), facingPoint(marker), contextId, true, otherContext)
-					counts.Grunt += 1
+					dummies += 1
+				elseif type(config) == "table" and config.WalkSpeed ~= nil and not config.IsBoss then
+					-- Fighters outside dungeons come back after defeat (P4-M6: any type, not bosses).
+					spawnFighter(enemyType, groundUnder(marker), facingPoint(marker), contextId, true, otherContext)
+					fighters[enemyType] = (fighters[enemyType] or 0) + 1
+				else
+					warn(`[VOIDRA][Enemy] {placeName}.EnemySpawns.{marker.Name}: cannot spawn "{enemyType}" here`)
 				end
 			end
 		end
 	end
-	print(`[VOIDRA][Enemy] Spawned {counts.TrainingDummy} training dummies and {counts.Grunt} grunt(s)`)
+	local names: { string } = {}
+	local total = 0
+	for enemyType in fighters do
+		table.insert(names, enemyType)
+	end
+	table.sort(names)
+	for index, enemyType in names do
+		total += fighters[enemyType]
+		names[index] = `{enemyType} {fighters[enemyType]}`
+	end
+	print(`[VOIDRA][Enemy] Spawned {dummies} training dummies and {total} fighter(s): {table.concat(names, ", ")}`)
 
 	-- Config check (P3a-M3): an enemy with several attacks needs one for every distance.
 	for name, config in EnemyConfig :: any do
@@ -1038,7 +1143,7 @@ end
 local function areaOf(enemy: Enemy): (EnemyAttacks.Shape, number, number, number)
 	local attack = enemy.attack
 	if attack then
-		return attack.Shape, attack.Width or 0, attack.Length or 0, attack.Radius or 0
+		return attack.Shape, attack.Width or 0, attackLength(enemy), attack.Radius or 0
 	end
 	local size = enemy.config.HitboxSize
 	return "Box", size.X, size.Z, 0

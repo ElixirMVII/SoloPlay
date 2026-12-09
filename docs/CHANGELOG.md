@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P4-M6 two new enemy types
+- **Rift Spitter** (green, placeholder name): stops about 26 studs away and shoots along a
+  narrow red line; an orange bolt flashes along it when it fires. Walls and rocks stop the shot,
+  and it only shoots when it can see you, so cover works. Up close it swats, then steps back.
+  Weak (70 HP): close the distance between shots.
+- **Rift Hound** (brown, placeholder name): runs almost as fast as you and charges along a long
+  red line from up to 16 studs away; step sideways out of it. Bites up close.
+- Both live in the Outskirts (two Spitters, two Hounds) and in the D Rank Gate: the Hall has a
+  Grunt and a Hound, and two Spitters stand behind the Grunts in the Barracks.
+- The server log now counts each enemy type it spawned.
+- 4 new unit tests (295 in total). `docs/tests/P4-M6.md`: test checklist (Thai).
+
 ### Added: P4-M5 F Rank trial and promotion
 - The **F Rank Trial** Gate stands in front of the Hunter Association in the Hub. It needs
   110 Power (socket the Echo Core or reach level 2). Inside: a hall with two Grunts, then the

@@ -13,7 +13,15 @@ local ProgressionConfig = require("../src/shared/Config/ProgressionConfig")
 local test, equal = Harness.test, Harness.equal
 
 -- Enemy types DungeonService can spawn (EnemyService:SpawnEnemy).
-local SPAWNABLE = { Grunt = true, HollowWarden = true, RiftImp = true, RiftWhelp = true, TrialSentinel = true }
+local SPAWNABLE = {
+	Grunt = true,
+	HollowWarden = true,
+	RiftImp = true,
+	RiftWhelp = true,
+	TrialSentinel = true,
+	RiftSpitter = true,
+	RiftHound = true,
+}
 -- Bosses and their DetectRange (EnemyConfig cannot be loaded here: it uses Roblox types).
 local BOSS_DETECT_RANGE = { HollowWarden = 30, RiftWhelp = 24, TrialSentinel = 28 }
 
@@ -418,6 +426,18 @@ test("the F Rank trial promotes to F and needs the tutorial Core or a level (P4-
 	equal(minPower <= base + ProgressionConfig.Power.PerLevel, true, "one level is enough")
 	for _, room in trial.Rooms do
 		equal(type(room.Hint), "string", `{room.Name} has a hint`)
+	end
+end)
+
+test("the D Rank Gate has all three regular enemy types (P4-M6)", function()
+	local found = {}
+	for _, room in DungeonConfig.Dungeons.GrayboxD.Rooms do
+		for _, placement in room.Enemies do
+			found[placement.Type] = true
+		end
+	end
+	for _, enemyType in { "Grunt", "RiftSpitter", "RiftHound" } do
+		equal(found[enemyType], true, enemyType)
 	end
 end)
 

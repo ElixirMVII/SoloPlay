@@ -13,6 +13,8 @@
 	long telegraphs so new players can learn to dodge. Names are placeholders.
 	P4-M5: TrialSentinel, the F Rank trial's boss (dungeon only): between the Rift Whelp and the
 	Hollow Warden. Placeholder name.
+	P4-M6: RiftSpitter (shoots from a distance, steps back) and RiftHound (fast, charges), the
+	Outskirts' second and third kinds of enemy. Placeholder names.
 	All numbers are starting values for playtesting.
 ]]
 
@@ -314,6 +316,126 @@ EnemyConfig.TrialSentinel = table.freeze({
 	}),
 
 	Color = Color3.fromRGB(70, 95, 135),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P4-M6: a ranged enemy. It shoots a narrow bolt along a red strip from up to 26 studs away
+-- (the strip stops at the first wall, and it only shoots when it can see you), swats at
+-- anyone right next to it, and steps back after attacking a player who is too close. Weak:
+-- close the distance between shots.
+EnemyConfig.RiftSpitter = table.freeze({
+	DisplayName = "Rift Spitter",
+	MaxHealth = 70,
+	ExpReward = 35,
+	Scale = 0.9,
+
+	WalkSpeed = 11,
+	ReturnWalkSpeed = 18,
+
+	DetectRange = 32,
+	LoseRange = 50,
+	LeashRange = 60,
+	AttackRange = 26, -- the Bolt's MaxRange
+	ReturnArriveDistance = 3,
+	-- Shoots only when no wall is between it and the target (EnemyBrain).
+	NeedsSightToAttack = true,
+	-- After an attack it walks away while the target is closer than this (studs).
+	RetreatRange = 10,
+
+	DetectSeconds = 0.6,
+	TelegraphSeconds = 0.9,
+	RecoverSeconds = 1.4,
+	RespawnSeconds = 8,
+	ReturnTimeoutSeconds = 8,
+
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "Bolt",
+			Shape = "Line",
+			Width = 3,
+			Length = 30, -- a little past AttackRange, so stepping back does not escape it
+			MinRange = 7,
+			MaxRange = 26,
+			Damage = 12,
+			TelegraphSeconds = 0.9,
+			RecoverSeconds = 1.4,
+			Weight = 1,
+			Shot = true,
+		}),
+		table.freeze({
+			Name = "Swat",
+			Shape = "Box",
+			Width = 6,
+			Length = 6,
+			MinRange = 0,
+			MaxRange = 7,
+			Damage = 8,
+			TelegraphSeconds = 0.7,
+			RecoverSeconds = 1.2,
+			Weight = 1,
+		}),
+	}),
+
+	Color = Color3.fromRGB(85, 140, 80),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P4-M6: a fast enemy that charges. It runs almost as fast as a player, charges along a red
+-- strip from up to 16 studs away and bites up close. Step sideways out of the strip.
+EnemyConfig.RiftHound = table.freeze({
+	DisplayName = "Rift Hound",
+	MaxHealth = 90,
+	ExpReward = 35,
+	Scale = 0.9,
+
+	WalkSpeed = 15, -- players walk at 16
+	ReturnWalkSpeed = 20,
+
+	DetectRange = 34,
+	LoseRange = 50,
+	LeashRange = 60,
+	AttackRange = 16, -- the Charge's MaxRange
+	ReturnArriveDistance = 3,
+
+	DetectSeconds = 0.4,
+	TelegraphSeconds = 0.6,
+	RecoverSeconds = 1.2,
+	RespawnSeconds = 8,
+	ReturnTimeoutSeconds = 8,
+
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "Bite",
+			Shape = "Box",
+			Width = 5,
+			Length = 6,
+			MinRange = 0,
+			MaxRange = 6,
+			Damage = 10,
+			TelegraphSeconds = 0.5,
+			RecoverSeconds = 1.0,
+			Weight = 1,
+		}),
+		table.freeze({
+			Name = "Charge",
+			Shape = "Line",
+			Width = 5,
+			Length = 20,
+			MinRange = 6,
+			MaxRange = 16,
+			Damage = 14,
+			TelegraphSeconds = 0.7,
+			RecoverSeconds = 1.6,
+			Weight = 1,
+			Dash = true,
+		}),
+	}),
+
+	Color = Color3.fromRGB(150, 100, 60),
 	TelegraphColor = Color3.fromRGB(255, 130, 40),
 	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
 	DefeatedColor = Color3.fromRGB(90, 90, 90),

@@ -188,4 +188,35 @@ test("with nobody else near, or beyond its leash, a lost target still sends it h
 	equal((stepTo(inState("Recover", 0), leashed, 1.0)).Name, "Return", "too far from home after Recover")
 end)
 
+-- P4-M6: a ranged enemy (Rift Spitter).
+local RANGED: EnemyBrain.Config = table.clone(CONFIG) :: any
+RANGED.AttackRange = 26
+RANGED.NeedsSightToAttack = true
+RANGED.RetreatRange = 10
+
+test("a ranged enemy attacks only when it can see the target, else it keeps chasing (P4-M6)", function()
+	local seen, event =
+		EnemyBrain.step(inState("Chase", 0), sees({ TargetDistance = 20, TargetVisible = true }), 1, RANGED)
+	equal(seen.Name, "Telegraph", "visible")
+	equal(event, "Telegraph", "event")
+	local hidden = EnemyBrain.step(inState("Chase", 0), sees({ TargetDistance = 20, TargetVisible = false }), 1, RANGED)
+	equal(hidden.Name, "Chase", "behind a wall")
+	local unknown = EnemyBrain.step(inState("Chase", 0), sees({ TargetDistance = 20 }), 1, RANGED)
+	equal(unknown.Name, "Chase", "not measured counts as not visible")
+	local far = EnemyBrain.step(inState("Chase", 0), sees({ TargetDistance = 30, TargetVisible = true }), 1, RANGED)
+	equal(far.Name, "Chase", "out of range")
+	-- Enemies without NeedsSightToAttack ignore TargetVisible (melee: no change).
+	local melee = stepTo(inState("Chase", 0), sees({ TargetDistance = 5, TargetVisible = false }), 1)
+	equal(melee.Name, "Telegraph", "melee")
+end)
+
+test("it steps back only while recovering and the target is inside RetreatRange (P4-M6)", function()
+	equal(EnemyBrain.shouldRetreat(inState("Recover", 0), 6, RANGED), true, "close, recovering")
+	equal(EnemyBrain.shouldRetreat(inState("Recover", 0), 10, RANGED), false, "at the edge")
+	equal(EnemyBrain.shouldRetreat(inState("Chase", 0), 6, RANGED), false, "chasing")
+	equal(EnemyBrain.shouldRetreat(inState("Telegraph", 0), 6, RANGED), false, "telegraphing")
+	equal(EnemyBrain.shouldRetreat(inState("Recover", 0), 6, CONFIG), false, "no RetreatRange")
+	equal(EnemyBrain.shouldRetreat(inState("Recover", 0), math.huge, RANGED), false, "no target")
+end)
+
 Harness.finish("EnemyBrain")
