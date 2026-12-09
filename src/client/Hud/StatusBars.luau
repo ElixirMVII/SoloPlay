@@ -16,6 +16,7 @@
 	  bars.setPower(160)                   -- nil hides it (P2-M5)
 	  bars.setRank("Rank Zero")            -- Hunter rank above the panel's left end; nil hides it (P4-M2)
 	  bars.setClass("Hunter")              -- class above the panel's right end; nil hides it (P6-M1)
+	  bars.setRiposte(1.2, 1.5)            -- Riposte timer above the class; 0 hides it (P6-M3)
 	  bars.showGain("+40 EXP")             -- short text above the panel that fades out
 	  bars.setScale(0.8)                   -- smaller on small screens
 ]]
@@ -32,6 +33,7 @@ export type Bars = {
 	setPower: (power: number?) -> (),
 	setRank: (rankName: string?) -> (),
 	setClass: (className: string?) -> (),
+	setRiposte: (remaining: number, total: number) -> (),
 	showGain: (text: string) -> (),
 	setScale: (scale: number) -> (),
 }
@@ -43,6 +45,8 @@ local MANA_COLOR = Color3.fromRGB(70, 140, 255)
 local EXP_COLOR = Color3.fromRGB(240, 200, 70)
 local POWER_COLOR = Color3.fromRGB(255, 150, 90)
 local RANK_COLOR = Color3.fromRGB(200, 170, 255)
+local RIPOSTE_COLOR = Color3.fromRGB(110, 230, 255)
+local RIPOSTE_SIZE = Vector2.new(110, 20)
 local GAIN_SECONDS = 1.2
 local BACK_COLOR = Color3.fromRGB(20, 22, 30)
 local SLOT_READY_COLOR = Color3.fromRGB(40, 46, 66)
@@ -213,6 +217,31 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	classText.TextColor3 = RANK_COLOR
 	classText.Text = ""
 
+	-- Riposte (P6-M3): a timer above the class while the window is open. Its fill shrinks as the
+	-- window runs out.
+	local riposteBack = Instance.new("Frame")
+	riposteBack.Name = "Riposte"
+	riposteBack.AnchorPoint = Vector2.new(1, 1)
+	riposteBack.Position = UDim2.new(1, -2, 0, -30)
+	riposteBack.Size = UDim2.fromOffset(RIPOSTE_SIZE.X, RIPOSTE_SIZE.Y)
+	riposteBack.BackgroundColor3 = BACK_COLOR
+	riposteBack.BackgroundTransparency = 0.2
+	riposteBack.BorderSizePixel = 0
+	riposteBack.Visible = false
+	corner(riposteBack, 4)
+	riposteBack.Parent = panel
+	local riposteFill = Instance.new("Frame")
+	riposteFill.Name = "Fill"
+	riposteFill.Size = UDim2.fromScale(1, 1)
+	riposteFill.BackgroundColor3 = RIPOSTE_COLOR
+	riposteFill.BackgroundTransparency = 0.35
+	riposteFill.BorderSizePixel = 0
+	riposteFill.ZIndex = 2
+	corner(riposteFill, 4)
+	riposteFill.Parent = riposteBack
+	local riposteText = label(riposteBack, "Text", 15)
+	riposteText.Text = ""
+
 	-- "+40 EXP" / "Level up!" above the panel.
 	local gainText = label(panel, "Gain", 20)
 	gainText.AnchorPoint = Vector2.new(0.5, 1)
@@ -283,6 +312,16 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 
 		setClass = function(className: string?)
 			classText.Text = className or ""
+		end,
+
+		setRiposte = function(remaining: number, total: number)
+			if remaining <= 0 or total <= 0 then
+				riposteBack.Visible = false
+				return
+			end
+			riposteBack.Visible = true
+			riposteFill.Size = UDim2.fromScale(math.clamp(remaining / total, 0, 1), 1)
+			riposteText.Text = string.format("Riposte %.1f", remaining)
 		end,
 
 		showGain = function(text: string)

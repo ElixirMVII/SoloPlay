@@ -22,6 +22,8 @@
 	  - socketed Monster Core (P4-M4): the "Core" player attribute (a CoreConfig key, or nil),
 	    set only by InventoryService. CombatService applies its effect; PowerService adds its
 	    Power. P5-M3: its quality is the "CoreQuality" attribute (a whole percent, or nil).
+	  - class (P6-M3): the "Class" player attribute (a ClassConfig key), set only by
+	    ClassService. CombatService gives the class's passive (the Duelist's Riposte).
 	  - downed (P3b-M3): set only by ReviveService. A downed player cannot act
 	    (CombatService refuses) and enemies ignore them (EnemyService). Mirrored in the
 	    player's "Downed" attribute so every client can show it.
@@ -82,6 +84,12 @@ end
 function PlayerCombatState.getCore(player: Player): string?
 	local core = player:GetAttribute("Core")
 	return if type(core) == "string" and core ~= "" then core else nil
+end
+
+-- The player's class as ClassService set it (P6-M3), or nil before the profile has loaded.
+function PlayerCombatState.getClass(player: Player): string?
+	local class = player:GetAttribute("Class")
+	return if type(class) == "string" and class ~= "" then class else nil
 end
 
 -- The quality of the player's socketed Core (P5-M3) as the server set it, or nil. Callers

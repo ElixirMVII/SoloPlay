@@ -123,7 +123,7 @@ the Phase 1–5 tests come first.
 |---|---|---|---|
 | P6-M1 | Class framework and the Trainer | 🧪 | Profile version 6. Test with [tests/P6-M1.md](tests/P6-M1.md) (any time) |
 | P6-M2 | Levels 11–20 | 🧪 | Test with [tests/P6-M2.md](tests/P6-M2.md) (any time) |
-| P6-M3 | Duelist: Riposte | ⏳ | |
+| P6-M3 | Duelist: Riposte | 🧪 | Test with [tests/P6-M3.md](tests/P6-M3.md) after P6-M1 |
 | P6-M4 | Skill 2 and Lunge | ⏳ | |
 | P6-M5 | Class trial and main quest 4 | ⏳ | |
 | P6-M6 | Two C enemies | ⏳ | |
@@ -139,6 +139,24 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M3 checklist
+
+- [x] `ClassConfig`: Duelist `Passive = "Riposte"`, `Riposte` (1.5 s window, +50%);
+      `ClassRules.passive` and a Passive check in `checkConfig`
+- [x] Pure `Combat/RiposteRules` (open, isOpen, remaining, damage, config check), with tests
+- [x] `CombatService`: an evaded hit (`EnemyService.PlayerEvaded`) opens the window for a
+      Duelist (plus ping, capped); the next sword swing that hits gets the bonus and closes it;
+      a miss keeps it; Spin Slash, burn and shockwave get no bonus; `RiposteUntil` attribute;
+      `AttackResult.Riposte`
+- [x] HUD: "Dodged! Riposte ready", a Riposte timer above the class, "Riposte!" and cyan
+      damage numbers
+- [x] GDD v0.11.3, test checklist in Thai ([tests/P6-M3.md](tests/P6-M3.md))
+- [ ] Developer: Studio test with tests/P6-M3.md (and say whether the timing feels right)
+
+Known limits:
+- No new animation or sound for Riposte yet (Phase 7 art and sound).
+- Bots never get Riposte (they keep the Hunter kit, GDD §17.9).
 
 ## P6-M2 checklist
 

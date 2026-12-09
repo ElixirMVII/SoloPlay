@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.2
+**Document version:** 0.11.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -115,8 +115,8 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 6 is in progress.** P6-M1 (class framework and the Trainer:
   `ClassService`, profile version 6, everyone starts as Hunter) is
   written; the Duelist can be unlocked only with a Studio test command
-  until P6-M5, and plays like the Hunter until P6-M3 and P6-M4. P6-M2
-  (level cap 20) is written.
+  until P6-M5. P6-M2 (level cap 20) and P6-M3 (the Duelist's Riposte)
+  are written; Lunge (Skill 2) comes in P6-M4.
 
 ------------------------------------------------------------------------
 
@@ -1149,10 +1149,11 @@ ReplicatedStorage
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
 │  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards
 │  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range; [P5-M3] re-roll cost
-│  │  └─ ClassConfig                     [P6-M1] classes (name, description, unlock hint), Base class, Trainer order and range
+│  │  └─ ClassConfig                     [P6-M1] classes (name, description, unlock hint), Base class, Trainer order and range; [P6-M3] Passive, Riposte window and bonus
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
 │  ├─ Combat/TargetSelection             [P1] soft lock rules: best target, next target, release
+│  ├─ Combat/RiposteRules                [P6-M3] the Duelist's Riposte window and bonus damage, config check (pure)
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
@@ -1160,7 +1161,7 @@ ReplicatedStorage
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
-│  ├─ Progression/ClassRules             [P6-M1] class repair, change check, unlock, Trainer rows, config check (pure)
+│  ├─ Progression/ClassRules             [P6-M1] class repair, change check, unlock, Trainer rows, config check (pure); [P6-M3] passive
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
 │  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks; [P5-M3] paying for a re-roll (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check; [P5-M5] special rule roll, walk speed, rule text, rule check
@@ -1174,7 +1175,7 @@ ReplicatedStorage
 │     └─ Validate                        [P1] type / NaN / range helpers
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
-   ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph; [P4-M4] ("CoreEffect", { Core, Mana }), Core hits as AttackResult ("CoreBurn", "CoreShockwave")
+   ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph; [P4-M4] ("CoreEffect", { Core, Mana }), Core hits as AttackResult ("CoreBurn", "CoreShockwave"); [P6-M3] AttackResult Riposte = true
    ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...}), ("Rewards", {...}); [P4-M2] ("RankUp", { Rank })
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4-M4] ("SocketCore", coreId) / ("UnsocketCore")
@@ -1189,7 +1190,7 @@ ServerScriptService
 │  ├─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
 │  └─ MovementConfig                     [P5-M6] movement check slack, allowance, grace times (server-only)
 ├─ Services/
-│  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave)
+│  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave); [P6-M3] Riposte (RiposteUntil attribute)
 │  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock; [P4-M5] SaveSoon (early save after a promotion or a once-ever Core)
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
@@ -1217,7 +1218,7 @@ ServerScriptService
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks; [P5-M5] material bonus (pure)
    ├─ MovementRules                      [P5-M6] movement allowance: step, grace, grant, config check; [P5-M9] isAccepted (pure)
-   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute)
+   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute); [P6-M3] class (Class attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines, server stats lines and warnings [P5-M7] (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
@@ -1243,7 +1244,7 @@ StarterPlayer
 │  │  ├─ TargetLockController            [P1]
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
-│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message
+│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message; [P6-M3] Riposte timer, "Riposte!" and its damage numbers
 │  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3–M5] next goal line (moved to QuestController in P4-M7)
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
@@ -1254,7 +1255,7 @@ StarterPlayer
 │  │  ├─ ShopController                  [P5-M1] Market screen: sell materials, sale results; closes when walking away; [P5-M2] Forge screen
 │  │  └─ ClassController                 [P6-M1] Trainer screen: change class, reset attribute points, "unlocked" message; closes when walking away
 │  └─ Hud/
-│     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController); [P6-M1] class label
+│     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController); [P6-M1] class label; [P6-M3] Riposte timer
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 │     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController); [P4-M4] "Cores" button
 │     ├─ CorePanel                       [P4-M4] Monster Core screen: socket, owned Cores (drawn for InventoryController); [P5-M3] quality and scaled numbers
@@ -2088,6 +2089,20 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.3
+- P6-M3: the Duelist's passive **Riposte** (§17.9). An enemy hit that
+  lands during the dodge opens a 1.5 s window (plus the player's ping,
+  capped, as for the dodge); the next sword swing that hits deals +50%
+  and closes it. Decided under the developer's standing instruction
+  (recommended options): a swing that hits nothing keeps the window, so
+  a miss does not waste it; every enemy the swing hits gets the bonus;
+  Spin Slash and the Ember burn get no bonus; the Quake shockwave uses
+  the hit's damage without the bonus; a new evaded hit restarts the
+  window. `ClassConfig` gains `Passive` and `Riposte`, pure
+  `Combat/RiposteRules` and `ClassRules.passive` (with tests),
+  `CombatService` (the `RiposteUntil` attribute, `AttackResult`
+  `Riposte`), HUD timer and cyan damage numbers. §1.3, §14.2.
 
 ### v0.11.2
 - P6-M2: levels 11–20 (§6.1, §17.9). `ProgressionConfig.MaxLevel` 20

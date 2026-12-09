@@ -41,6 +41,21 @@ test("checkConfig finds a missing base, empty texts, a missing hint and a bad or
 	equal(string.find(text, "Duelist is missing", 1, true) ~= nil, true, "missing from order")
 end)
 
+test("P6-M3: passive reads a class's passive; checkConfig refuses an unknown one", function()
+	equal(ClassRules.passive(ClassConfig.Classes, "Duelist"), "Riposte", "real Duelist")
+	equal(ClassRules.passive(ClassConfig.Classes, "Hunter"), nil, "real Hunter")
+	equal(ClassRules.passive(ClassConfig.Classes, "Nobody"), nil, "unknown class")
+	equal(ClassRules.passive(ClassConfig.Classes, nil), nil, "attribute not set")
+	equal(ClassRules.passive(ClassConfig.Classes, 5), nil, "not a string")
+	local classes: ClassRules.Classes = {
+		Hunter = { DisplayName = "Hunter", Description = "Base" },
+		Duelist = { DisplayName = "Duelist", Description = "D", UnlockHint = "Trial", Passive = "Teleport" },
+	}
+	local problems = ClassRules.checkConfig(classes, { "Hunter", "Duelist" }, "Hunter")
+	equal(#problems, 1, "one problem")
+	equal(string.find(problems[1], "unknown Passive Teleport", 1, true) ~= nil, true, problems[1])
+end)
+
 test("repair keeps a valid class and adds the base to the unlocked set", function()
 	local class, unlocked, problems = ClassRules.repair(CLASSES, "Hunter", "Duelist", { Hunter = true, Duelist = true })
 	equal(class, "Duelist", "kept")

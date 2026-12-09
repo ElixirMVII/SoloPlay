@@ -24,7 +24,9 @@
 	the skill are not sent at all; dodging still works. The server checks the position itself.
 
 	Signals for the HUD:
-	  AttackResult(action, step, hits)  the server resolved one of our attacks
+	  AttackResult(action, step, hits, riposte)
+	                                    the server resolved one of our attacks; riposte is true
+	                                    when the Duelist's Riposte bonus was dealt (P6-M3)
 	  Rejected(reason)                  the server refused a request
 	  Blocked(action, reason)           this client did not send (reason: "Cooldown", "NotEnoughMana",
 	                                    "SafeZone")
@@ -72,7 +74,7 @@ local bufferedAttack = false
 local predictedReadyAt: { [string]: number } = {}
 local predictionEndsAt: { [string]: number } = {}
 
-local attackResult: Signal.Signal<string, number, { Hit }> = Signal.new()
+local attackResult: Signal.Signal<string, number, { Hit }, boolean> = Signal.new()
 local rejected: Signal.Signal<string> = Signal.new()
 local blocked: Signal.Signal<string, string> = Signal.new()
 local evaded: Signal.Signal<()> = Signal.new()
@@ -350,7 +352,7 @@ local function onFeedback(kind: unknown, payload: unknown)
 	local data = payload :: { [string]: any }
 	if kind == "AttackResult" and type(data.Step) == "number" and type(data.Hits) == "table" then
 		local action = if type(data.Action) == "string" then data.Action else "BasicAttack"
-		attackResult:Fire(action, data.Step, data.Hits)
+		attackResult:Fire(action, data.Step, data.Hits, data.Riposte == true)
 	elseif kind == "Rejected" and type(data.Reason) == "string" then
 		rejected:Fire(data.Reason)
 	elseif kind == "Evaded" then

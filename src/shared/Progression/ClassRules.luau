@@ -19,6 +19,7 @@ export type ClassDef = {
 	DisplayName: string,
 	Description: string,
 	UnlockHint: string?,
+	Passive: string?, -- P6-M3
 }
 
 export type Classes = { [string]: ClassDef }
@@ -35,6 +36,19 @@ export type Row = {
 	Unlocked: boolean,
 	Current: boolean,
 }
+
+-- P6-M3: the passive abilities the game knows. A class's Passive must be one of these.
+ClassRules.PASSIVES = table.freeze({ Riposte = true })
+
+-- The class's passive ability (P6-M3), or nil (no passive, or a class the config does not
+-- know). `classId` may be anything: a player attribute that is not set yet is nil.
+function ClassRules.passive(classes: Classes, classId: unknown): string?
+	if type(classId) ~= "string" then
+		return nil
+	end
+	local def = classes[classId]
+	return if def then def.Passive else nil
+end
 
 -- The class's display name, or the id itself for a class the config does not know.
 function ClassRules.displayName(classes: Classes, classId: string): string
@@ -140,6 +154,10 @@ function ClassRules.checkConfig(classes: Classes, order: { string }, base: strin
 		end
 		if classId ~= base and (type(def.UnlockHint) ~= "string" or def.UnlockHint == "") then
 			table.insert(problems, `Classes.{classId}: a class that must be unlocked needs an UnlockHint`)
+		end
+		local passive = def.Passive
+		if passive ~= nil and not (type(passive) == "string" and ClassRules.PASSIVES[passive]) then
+			table.insert(problems, `Classes.{classId}: unknown Passive {tostring(passive)}`)
 		end
 	end
 	local listed: { [string]: boolean } = {}

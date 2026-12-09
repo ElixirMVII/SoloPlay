@@ -39,6 +39,10 @@
 	    burn (small) and the Quake Core's shockwave (big).
 	P6-M1:
 	  - The class (the server's "Class" player attribute) above the panel's right end.
+	P6-M3:
+	  - Riposte (Duelist): "Dodged! Riposte ready" after an evaded hit, a "Riposte" timer above
+	    the class while the server's "RiposteUntil" window is open, and a "Riposte!" message
+	    with bigger cyan damage numbers when the bonus hit lands.
 ]]
 
 local Players = game:GetService("Players")
@@ -57,6 +61,7 @@ local ClassConfig = require(ReplicatedStorage.Shared.Config.ClassConfig)
 local LevelRules = require(ReplicatedStorage.Shared.Progression.LevelRules)
 local RankRules = require(ReplicatedStorage.Shared.Progression.RankRules)
 local ClassRules = require(ReplicatedStorage.Shared.Progression.ClassRules)
+local RiposteRules = require(ReplicatedStorage.Shared.Combat.RiposteRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
@@ -70,6 +75,7 @@ local RANK_UP_SECONDS = 4
 local DAMAGE_NUMBER_SECONDS = 0.7
 local DAMAGE_NUMBER_COLOR = Color3.fromRGB(255, 220, 90)
 local FINISHER_COLOR = Color3.fromRGB(255, 120, 60)
+local RIPOSTE_NUMBER_COLOR = Color3.fromRGB(110, 230, 255) -- P6-M3
 local LOCK_COLOR = Color3.fromRGB(255, 70, 70)
 
 -- Same rule as the touch buttons: smaller HUD when the shorter screen side is at most this.
@@ -197,7 +203,7 @@ local function onActionTriggered(actionName: string, source: string, result: str
 end
 
 -- A number that floats up from the enemy and fades out. Shown only for server-confirmed hits.
-local function showDamageNumber(model: Model, damage: number, isFinisher: boolean)
+local function showDamageNumber(model: Model, damage: number, isFinisher: boolean, isRiposte: boolean?)
 	local adornee = model.PrimaryPart
 	if not adornee or not playerGui then
 		return
@@ -215,8 +221,11 @@ local function showDamageNumber(model: Model, damage: number, isFinisher: boolea
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.BuilderSansBold
-	label.TextSize = if isFinisher then 30 else 24
-	label.TextColor3 = if isFinisher then FINISHER_COLOR else DAMAGE_NUMBER_COLOR
+	label.TextSize = if isRiposte then 32 elseif isFinisher then 30 else 24
+	label.TextColor3 = if isRiposte
+		then RIPOSTE_NUMBER_COLOR
+		elseif isFinisher then FINISHER_COLOR
+		else DAMAGE_NUMBER_COLOR
 	label.TextStrokeTransparency = 0.3
 	label.Text = tostring(damage)
 	label.Parent = billboard
@@ -231,13 +240,14 @@ local function showDamageNumber(model: Model, damage: number, isFinisher: boolea
 	end)
 end
 
-local function onAttackResult(action: string, step: number, hits: { CombatController.Hit })
-	-- Big orange numbers for the combo finisher and for the skill.
+local function onAttackResult(action: string, step: number, hits: { CombatController.Hit }, riposte: boolean)
+	-- Big orange numbers for the combo finisher and for the skill; bigger cyan ones for a
+	-- Riposte hit (P6-M3).
 	local isBig = action ~= "CoreBurn" and (action == "Skill1" or step == CombatConfig.BasicAttack.Combo.HitCount)
 	local parts = {}
 	for _, hit in hits do
 		if typeof(hit.Model) == "Instance" and hit.Model:IsA("Model") and type(hit.Damage) == "number" then
-			showDamageNumber(hit.Model, hit.Damage, isBig)
+			showDamageNumber(hit.Model, hit.Damage, isBig, riposte)
 		end
 		table.insert(parts, string.format("%s -%s", tostring(hit.TargetId), tostring(hit.Damage)))
 	end
@@ -249,7 +259,10 @@ local function onAttackResult(action: string, step: number, hits: { CombatContro
 	elseif action == "CoreShockwave" then
 		lastCombatLine = "Quake shockwave: " .. summary
 	else
-		lastCombatLine = string.format("hit %d: %s", step, summary)
+		lastCombatLine = string.format("hit %d: %s%s", step, if riposte then "Riposte! " else "", summary)
+	end
+	if riposte then
+		showMessage("Riposte!")
 	end
 	refreshDebug()
 end
@@ -270,7 +283,10 @@ local function onBlocked(action: string, reason: string)
 end
 
 local function onEvaded()
-	showMessage("Dodged!")
+	-- P6-M3: the server opens the Duelist's Riposte window on this same hit.
+	local class = localPlayer:GetAttribute("Class")
+	local hasRiposte = ClassRules.passive(ClassConfig.Classes :: any, class) == "Riposte"
+	showMessage(if hasRiposte then "Dodged! Riposte ready: strike now" else "Dodged!")
 	lastCombatLine = "dodged an enemy hit"
 	refreshDebug()
 end
@@ -355,6 +371,12 @@ local function refreshCooldowns()
 		"Skill1",
 		CombatController:GetReadyAt("Skill1") - now,
 		CombatController:GetCooldownSeconds("Skill1")
+	)
+	-- P6-M3: the Duelist's Riposte window (server time; 0 = closed).
+	local riposteUntil = localPlayer:GetAttribute("RiposteUntil")
+	bars.setRiposte(
+		RiposteRules.remaining(if type(riposteUntil) == "number" then riposteUntil else nil, now),
+		ClassConfig.Riposte.WindowSeconds
 	)
 end
 

@@ -49,6 +49,15 @@
 	  Shockwave (Quake) the last combo hit also hits a strip in front of the hit box, cut short
 	                    by the first wall; enemies the hit struck are not hit twice. Feedback
 	                    AttackResult with Action "CoreShockwave".
+	Class passives (P6-M3, GDD §17.9): the class is the server-set "Class" player attribute
+	(ClassService); its Passive is in ClassConfig.
+	  Riposte (Duelist) an enemy hit that lands during the dodge (EnemyService.PlayerEvaded)
+	                    opens a window (ClassConfig.Riposte.WindowSeconds, plus the player's
+	                    ping like the dodge, capped). The next sword swing that hits something
+	                    deals DamageBonus more and closes it; a swing that hits nothing keeps it.
+	                    Clients see the window as the "RiposteUntil" player attribute (server
+	                    time; 0 = closed), and the swing's AttackResult carries Riposte = true.
+	                    The Quake shockwave uses the hit's damage without the bonus.
 	All damage is calculated here; the client only sees the results.
 ]]
 
@@ -57,10 +66,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local ClassConfig = require(ReplicatedStorage.Shared.Config.ClassConfig)
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local ComboRules = require(ReplicatedStorage.Shared.Combat.ComboRules)
+local RiposteRules = require(ReplicatedStorage.Shared.Combat.RiposteRules)
+local ClassRules = require(ReplicatedStorage.Shared.Progression.ClassRules)
 local CoreRules = require(ReplicatedStorage.Shared.Inventory.CoreRules)
 local AttributeRules = require(ReplicatedStorage.Shared.Progression.AttributeRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
@@ -91,6 +103,8 @@ type PlayerState = {
 	-- Accepted dodges so far, and the last one the Echo Core paid mana for (P4-M4).
 	dodges: number,
 	echoPaidFor: number?,
+	-- P6-M3: when the Riposte window closes (os.clock time), or nil when it is closed.
+	riposteUntil: number?,
 	-- Rejection logging: last log time and how many were not logged since, per reason.
 	lastLog: { [string]: number },
 	suppressed: { [string]: number },
@@ -103,6 +117,8 @@ local attributeConfig: AttributeRules.Config = ProgressionConfig.Attributes :: a
 local playerStates: { [Player]: PlayerState } = {}
 local manaTimer = 0
 local coreCatalog: CoreRules.Catalog = CoreConfig.Cores :: any
+local classes: ClassRules.Classes = ClassConfig.Classes :: any
+local riposteConfig: RiposteRules.Config = ClassConfig.Riposte :: any
 local effectsFolder: Folder
 
 local CombatService = {}
@@ -226,12 +242,36 @@ local function hitAll(
 	return hits
 end
 
--- Echo Core: an enemy hit landed during this player's dodge. Pays once per dodge.
+-- ===== Class passives (P6-M3) =====
+
+local function hasRiposte(player: Player): boolean
+	return ClassRules.passive(classes, PlayerCombatState.getClass(player)) == "Riposte"
+end
+
+-- An evaded hit opens (or restarts) the window. The player's ping is added on the server, as
+-- for the dodge, so the window feels as long on their screen as the HUD shows.
+local function openRiposte(player: Player, state: PlayerState)
+	if not hasRiposte(player) then
+		return
+	end
+	local allowance = math.clamp(player:GetNetworkPing(), 0, CombatConfig.Dodge.MaxPingAllowanceSeconds)
+	state.riposteUntil = RiposteRules.openUntil(os.clock(), riposteConfig) + allowance
+	player:SetAttribute("RiposteUntil", workspace:GetServerTimeNow() + riposteConfig.WindowSeconds)
+end
+
+local function closeRiposte(player: Player, state: PlayerState)
+	state.riposteUntil = nil
+	player:SetAttribute("RiposteUntil", 0)
+end
+
+-- An enemy hit landed during this player's dodge: the Duelist's Riposte, then the Echo
+-- Core's mana (once per dodge).
 local function onPlayerEvaded(player: Player)
 	local state = playerStates[player]
 	if not state then
 		return
 	end
+	openRiposte(player, state)
 	local amount = CoreRules.dodgeMana(socketedCore(player), state.dodges, state.echoPaidFor)
 	if amount <= 0 then
 		return
@@ -371,11 +411,23 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 	local damage =
 		AttributeRules.swordDamage(base, PlayerCombatState.getAttributePoints(player, "STR"), attributeConfig)
 
+	-- P6-M3: an open Riposte window adds its bonus; it closes only when the swing hits.
+	local riposte = RiposteRules.isOpen(state.riposteUntil, now) and hasRiposte(player)
+	local hitDamage = if riposte then RiposteRules.damage(damage, riposteConfig) else damage
+
 	local boxCFrame = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -config.HitboxForwardOffset)
 	local targets = HitQuery.box(boxCFrame, config.HitboxSize, contextId)
-	local hits = hitAll(player, targets, damage, nil)
+	local hits = hitAll(player, targets, hitDamage, nil)
+	local riposteLanded = riposte and #hits > 0
+	if riposteLanded then
+		closeRiposte(player, state)
+	end
 
-	combatFeedback:FireClient(player, "AttackResult", { Action = "BasicAttack", Step = step, Hits = hits })
+	combatFeedback:FireClient(
+		player,
+		"AttackResult",
+		{ Action = "BasicAttack", Step = step, Hits = hits, Riposte = if riposteLanded then true else nil }
+	)
 
 	-- P4-M4: the Quake Core's shockwave on the last hit of the combo.
 	local core = socketedCore(player)
@@ -477,6 +529,7 @@ local function setUpPlayer(player: Player)
 	end
 	player:SetAttribute("DodgeReadyAt", 0)
 	player:SetAttribute("Skill1ReadyAt", 0)
+	player:SetAttribute("RiposteUntil", 0) -- P6-M3
 end
 
 -- Mana comes back over time, a few updates per second.
@@ -587,6 +640,9 @@ function CombatService:Start()
 	end)
 	RunService.Heartbeat:Connect(regenerateMana)
 	EnemyService.PlayerEvaded:Connect(onPlayerEvaded)
+	for _, problem in RiposteRules.checkConfig(riposteConfig) do
+		warn(`[VOIDRA][Combat] ClassConfig: {problem}`)
+	end
 end
 
 return CombatService

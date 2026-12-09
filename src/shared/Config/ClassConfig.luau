@@ -11,8 +11,12 @@
 	name and number is a placeholder to tune in playtests.
 
 	  Base          the class every player starts as (must equal ProfileSchema.STARTING_CLASS)
-	  Classes       class id → DisplayName, Description (one line for the Trainer screen) and
-	                UnlockHint (shown while it is locked)
+	  Classes       class id → DisplayName, Description (one line for the Trainer screen),
+	                UnlockHint (shown while it is locked) and Passive (P6-M3: the name of the
+	                class's passive ability, one of ClassRules.PASSIVES; none for the Hunter)
+	  Riposte       P6-M3, the Duelist's passive: an enemy hit that lands during the player's
+	                dodge opens a window of WindowSeconds; the next sword swing that hits deals
+	                DamageBonus more (0.5 = +50%) and closes it (Shared.Combat.RiposteRules)
 	  Order         the order the Trainer screen lists the classes in (every class once)
 	  TrainerRange  how close (studs) to the Trainer a player must stand to change class or
 	                reset attribute points; a bit more than the prompt's reach
@@ -24,6 +28,7 @@ export type ClassDef = {
 	DisplayName: string,
 	Description: string,
 	UnlockHint: string?,
+	Passive: string?,
 }
 
 local ClassConfig = {}
@@ -35,16 +40,22 @@ ClassConfig.Classes = table.freeze({
 		DisplayName = "Hunter",
 		Description = "Sword, 3-hit combo, dodge and Spin Slash: every Hunter starts here.",
 	}),
-	-- P6-M3 adds Riposte, P6-M4 adds Lunge; until then the Duelist plays like the Hunter.
+	-- P6-M3: Riposte. P6-M4 adds Lunge (Skill 2).
 	Duelist = table.freeze({
 		DisplayName = "Duelist",
 		Description = "Riposte: dodge an attack to make your next sword hit stronger. Skill 2: Lunge.",
 		UnlockHint = "Unlocked by the Class Trial (main quest 4).",
+		Passive = "Riposte",
 	}),
 } :: { [string]: ClassDef })
 
 ClassConfig.Order = table.freeze({ "Hunter", "Duelist" })
 
 ClassConfig.TrainerRange = 16
+
+ClassConfig.Riposte = table.freeze({
+	WindowSeconds = 1.5,
+	DamageBonus = 0.5,
+})
 
 return table.freeze(ClassConfig)

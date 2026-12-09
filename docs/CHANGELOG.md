@@ -5,6 +5,14 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M3 Riposte (Duelist)
+- A Duelist who dodges through an enemy hit gets 1.5 s of **Riposte**: the next sword swing
+  that hits deals +50% damage. A swing that misses keeps it; Spin Slash does not use it.
+- HUD: "Dodged! Riposte ready", a cyan Riposte timer above the class, "Riposte!" and bigger
+  cyan damage numbers for the bonus hit.
+- Server only: the class, the evaded hit and the window are all decided by the server.
+- New `RiposteRules` module. 6 new unit tests (393 in total).
+
 ### Changed: P6-M2 level cap 20
 - The level cap is 20 (was 10). EXP for levels 10 → 20: 1200, 1400, 1650, 1900, 2200, 2500,
   2850, 3200, 3600, 4000. Every level still gives 3 stat points and +5 max mana, and Power
