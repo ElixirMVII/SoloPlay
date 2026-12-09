@@ -100,6 +100,20 @@
 	  - Studio test switch: DungeonService:SetFixedLayouts(true) makes every run take the first
 	    middle rooms and the first enemy groups (the layout from before P5-M4), so the older
 	    test checklists still match. Refused outside Studio.
+
+	P5-M5 (special dungeons):
+	  - A Gate of a dungeon with Special (DungeonConfig) rolls its rule at startup and every
+	    DungeonConfig.SpecialRollSeconds (DungeonRules.rollRule with a server Random). The
+	    rule goes on the Gate panel's GateRule attribute (the client's Gate card) and on a
+	    second sign above the Gate. A timer, not each run: leaving and entering again does not
+	    give a new roll.
+	  - A run takes its Gate's rule when it opens (session.Rule) and keeps it. Its enemies walk
+	    faster (EnemyScale.Speed, never above DungeonConfig.MaxEnemyWalkSpeed), the run view
+	    sends Rule (the HUD shows it), and RewardService reads it with GetRunRule for the
+	    material bonus.
+	  - Studio test switch: DungeonService:SetGateRule(dungeonId, ruleId) keeps that rule on the
+	    dungeon's Gates; SetGateRule(dungeonId, nil) goes back to rolling. Refused outside
+	    Studio.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -130,6 +144,7 @@ type GateEntry = {
 	RankName: string, -- shown to players, for example "D Rank"
 	MinPower: number,
 	Built: DungeonBuilder.Gate,
+	Rule: string?, -- P5-M5: the special rule this Gate has now (a SpecialRules key)
 }
 
 type Session = {
@@ -137,6 +152,7 @@ type Session = {
 	RunId: string, -- unique across all servers (reward grant ids, P3a-M4)
 	Gate: GateEntry,
 	Layout: DungeonConfig.Dungeon, -- this run's rooms, rolled when it opens (P5-M4)
+	Rule: string?, -- the special rule the Gate had when the run opened (P5-M5)
 	Slot: number,
 	State: DungeonRules.SessionState,
 	Players: { Player }, -- the players still in the run
@@ -180,10 +196,14 @@ local playerLeftRun: Signal.Signal<Player, string, string> = Signal.new()
 -- (player, sessionId) once a player is inside a run (P3c-M1).
 local playerEnteredRun: Signal.Signal<Player, string> = Signal.new()
 local lastLogAt: { [string]: number } = {}
--- Rolls each run's layout (P5-M4). Only the server rolls.
+-- Rolls each run's layout (P5-M4) and the Gates' special rules (P5-M5). Only the server rolls.
 local layoutRandom = Random.new()
 -- Studio test switch (P5-M4): every run gets the first choices (SetFixedLayouts).
 local fixedLayouts = false
+-- Every Gate built (P5-M5: their rules are rolled together).
+local gateEntries: { GateEntry } = {}
+-- Studio test switch (P5-M5): dungeon id -> the rule its Gates keep (SetGateRule).
+local forcedRules: { [string]: string } = {}
 
 local DungeonService = {}
 
@@ -263,6 +283,8 @@ local function runView(session: Session, result: string?): { [string]: any }
 		Result = result,
 		-- P4-M3: the room's hint (Tutorial Gate), until the run is cleared.
 		Hint = if current and not ended then rooms[current].Hint else nil,
+		-- P5-M5: the run's special rule (a SpecialRules key), for the whole run.
+		Rule = session.Rule,
 	}
 	-- The boss bar, while the boss fights (P3a-M3).
 	local boss = session.Boss
@@ -606,6 +628,7 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: 
 		RunId = HttpService:GenerateGUID(false),
 		Gate = gate,
 		Layout = layout,
+		Rule = gate.Rule,
 		Slot = slot,
 		State = "Starting",
 		Players = table.clone(group),
@@ -654,6 +677,12 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: 
 	-- counts as part of a player (P3c-M3).
 	local healthScale, damageScale = DungeonRules.enemyScale(#group, bots, DungeonConfig.Scaling)
 	local strength: EnemyService.EnemyScale = { Health = healthScale, Damage = damageScale }
+	-- P5-M5: a special rule makes the enemies walk faster.
+	local rule = if session.Rule then DungeonConfig.SpecialRules[session.Rule] else nil
+	if rule then
+		strength.Speed = rule.EnemySpeed
+		strength.MaxWalkSpeed = DungeonConfig.MaxEnemyWalkSpeed
+	end
 	local counts = {}
 	local expected, spawned = 0, 0
 	for index, room in area.Rooms do
@@ -704,7 +733,8 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number, bots: 
 	for index, room in layout.Rooms do
 		table.insert(roomTexts, `{room.Name} ({counts[index]})`)
 	end
-	print(`[VOIDRA][Dungeon] {id} rooms: {table.concat(roomTexts, " > ")}`)
+	local ruleText = if session.Rule then ` (special rule {session.Rule})` else ""
+	print(`[VOIDRA][Dungeon] {id} rooms: {table.concat(roomTexts, " > ")}{ruleText}`)
 	for _, player in group do
 		task.spawn(moveIn, session, player)
 	end
@@ -831,6 +861,7 @@ local function setUpGatesIn(markers: Instance): number
 				MinPower = rank.MinPower,
 				Built = built,
 			}
+			table.insert(gateEntries, gate)
 			built.Prompt.Triggered:Connect(function(player: Player)
 				onGateTriggered(gate, player)
 			end)
@@ -857,6 +888,32 @@ local function setUpGates()
 		end
 	end
 	print(`[VOIDRA][Dungeon] Built {count} Gate(s)`)
+end
+
+-- P5-M5: gives `gate` its special rule (nil for none): the panel attribute for the Gate card,
+-- the sign above the Gate, and a log line when it changes.
+local function setGateRule(gate: GateEntry, rule: string?)
+	if gate.Rule == rule then
+		return
+	end
+	gate.Rule = rule
+	local def = if rule then DungeonConfig.SpecialRules[rule] else nil
+	gate.Built.Panel:SetAttribute("GateRule", rule)
+	DungeonBuilder.setRuleSign(gate.Built.Panel, if def then string.upper(def.DisplayName) else nil)
+	print(`[VOIDRA][Dungeon] Gate {gate.DungeonId}: {if rule then "special rule " .. rule else "no special rule"}`)
+end
+
+-- P5-M5: rolls every Gate's special rule again (a Studio-forced rule stays).
+local function rollGateRules()
+	for _, gate in gateEntries do
+		local rule = forcedRules[gate.DungeonId]
+			or DungeonRules.rollRule(gate.Dungeon.Special, function(): number
+				return layoutRandom:NextNumber()
+			end, function(min: number, max: number): number
+				return layoutRandom:NextInteger(min, max)
+			end)
+		setGateRule(gate, rule)
+	end
 end
 
 local function onPlayerRemoving(player: Player)
@@ -904,7 +961,24 @@ function DungeonService:Start()
 	for _, problem in DungeonRules.checkLayouts(DungeonConfig.Dungeons :: any) do
 		warn(`[VOIDRA][Dungeon] DungeonConfig: {problem}`)
 	end
+	-- P5-M5: the same for special rules.
+	local specialProblems = DungeonRules.checkSpecial(
+		DungeonConfig.Dungeons :: any,
+		DungeonConfig.SpecialRules,
+		DungeonConfig.SpecialRollSeconds
+	)
+	for _, problem in specialProblems do
+		warn(`[VOIDRA][Dungeon] DungeonConfig: {problem}`)
+	end
 	setUpGates()
+	-- P5-M5: the Gates' special rules, now and then every SpecialRollSeconds.
+	rollGateRules()
+	task.spawn(function()
+		while true do
+			task.wait(math.max(10, DungeonConfig.SpecialRollSeconds))
+			rollGateRules()
+		end
+	end)
 end
 
 export type RunInfo = {
@@ -913,6 +987,7 @@ export type RunInfo = {
 	DungeonId: string,
 	State: string,
 	Bots: number, -- bot companions in the run (P3c-M1)
+	Rule: string?, -- the run's special rule (P5-M5)
 }
 
 -- The run the player is in, or nil. A copy: changing it changes nothing.
@@ -927,7 +1002,15 @@ function DungeonService:GetRun(player: Player): RunInfo?
 		DungeonId = session.Gate.DungeonId,
 		State = session.State,
 		Bots = session.Bots,
+		Rule = session.Rule,
 	}
+end
+
+-- P5-M5: the special rule of run `sessionId` (a SpecialRules key), or nil for none or an
+-- unknown run. Still answers while the run is Cleared (RewardService, on RunCleared).
+function DungeonService:GetRunRule(sessionId: string): string?
+	local session = sessions[sessionId]
+	return if session then session.Rule else nil
 end
 
 -- The players still in run `sessionId` (a copy), or an empty list if it has ended.
@@ -962,6 +1045,33 @@ function DungeonService:SetFixedLayouts(on: boolean): boolean
 	fixedLayouts = on == true
 	print(`[VOIDRA][Dungeon] Fixed layouts (Studio test): {if fixedLayouts then "on" else "off"}`)
 	return fixedLayouts
+end
+
+-- Studio tests only (P5-M5): every Gate of `dungeonId` keeps special rule `ruleId` (a
+-- SpecialRules key) from now on, for runs opened after this; nil goes back to rolling (and
+-- rolls at once). Returns false for an unknown dungeon or rule, or outside Studio.
+-- Call it through DevCommands: Invoke("DungeonService", "SetGateRule", "GrayboxD", "Frenzy").
+function DungeonService:SetGateRule(dungeonId: string, ruleId: string?): boolean
+	if not RunService:IsStudio() then
+		warn("[VOIDRA][Dungeon] SetGateRule is for Studio tests only")
+		return false
+	end
+	if type(dungeonId) ~= "string" or DungeonConfig.Dungeons[dungeonId] == nil then
+		warn(`[VOIDRA][Dungeon] SetGateRule: unknown dungeon {tostring(dungeonId)}`)
+		return false
+	end
+	if ruleId ~= nil and (type(ruleId) ~= "string" or DungeonConfig.SpecialRules[ruleId] == nil) then
+		warn(`[VOIDRA][Dungeon] SetGateRule: unknown rule {tostring(ruleId)}`)
+		return false
+	end
+	if ruleId then
+		forcedRules[dungeonId] = ruleId
+	else
+		forcedRules[dungeonId] = nil
+	end
+	print(`[VOIDRA][Dungeon] Special rule for {dungeonId} (Studio test): {ruleId or "rolled again"}`)
+	rollGateRules()
+	return true
 end
 
 return DungeonService

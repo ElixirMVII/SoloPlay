@@ -504,6 +504,88 @@ test("the first choices give the D Gate's layout from before P5-M4 (Studio fixed
 	equal(types(rolled[4]), "HollowWarden", "the boss")
 end)
 
+test("rollRule gives a rule only when the chance roll hits (P5-M5)", function()
+	local special = { Chance = 0.1, Rules = { "Frenzy", "Other" } }
+	local function number(value: number): () -> number
+		return function(): number
+			return value
+		end
+	end
+	local nextInteger, calls = fakeRandom({ 2 })
+	equal(DungeonRules.rollRule(special, number(0.05), nextInteger), "Other", "hit: the second rule")
+	equal(calls(), 1, "one pick")
+	local missInteger, missCalls = fakeRandom({})
+	equal(DungeonRules.rollRule(special, number(0.1), missInteger), nil, "0.1 is not below 0.1")
+	equal(DungeonRules.rollRule(special, number(0.99), missInteger), nil, "miss")
+	equal(missCalls(), 0, "no pick on a miss")
+	equal(DungeonRules.rollRule(nil, number(0), missInteger), nil, "no Special")
+	equal(DungeonRules.rollRule({ Chance = 1, Rules = {} }, number(0), missInteger), nil, "no rules")
+end)
+
+test("ruleWalkSpeed is faster, but never above the cap or slower (P5-M5)", function()
+	equal(math.abs(DungeonRules.ruleWalkSpeed(12, 1.2, 15) - 14.4) < 1e-9, true, "12 x 1.2")
+	equal(DungeonRules.ruleWalkSpeed(10, 1.2, 15), 12, "10 x 1.2")
+	equal(DungeonRules.ruleWalkSpeed(15, 1.2, 15), 15, "capped")
+	equal(DungeonRules.ruleWalkSpeed(16, 1.2, 15), 16, "already above the cap: unchanged")
+	equal(DungeonRules.ruleWalkSpeed(12, 1, 15), 12, "no change")
+	equal(DungeonRules.ruleWalkSpeed(12, 0.5, 15), 12, "never slower")
+end)
+
+test("describeRule says what a rule does (P5-M5)", function()
+	equal(
+		DungeonRules.describeRule({ DisplayName = "Frenzy", EnemySpeed = 1.2, MaterialBonus = 0.5 }),
+		"Enemies move 20% faster · Materials +50%",
+		"Frenzy"
+	)
+	equal(
+		DungeonRules.describeRule({ DisplayName = "Rich", EnemySpeed = 1, MaterialBonus = 0.25 }),
+		"Materials +25%",
+		"bonus only"
+	)
+	equal(DungeonRules.describeRule({ DisplayName = "Calm", EnemySpeed = 1, MaterialBonus = 0 }), "", "nothing")
+end)
+
+test("checkSpecial finds broken rules (P5-M5)", function()
+	local real = DungeonRules.checkSpecial(
+		DungeonConfig.Dungeons :: any,
+		DungeonConfig.SpecialRules,
+		DungeonConfig.SpecialRollSeconds
+	)
+	equal(#real, 0, "real config: " .. table.concat(real, "; "))
+	local rules = {
+		Good = { DisplayName = "Good", EnemySpeed = 1.2, MaterialBonus = 0.5 },
+		NoName = { DisplayName = "", EnemySpeed = 1.2, MaterialBonus = 0.5 },
+		TooFast = { DisplayName = "Fast", EnemySpeed = 3, MaterialBonus = 0 },
+		Greedy = { DisplayName = "Greedy", EnemySpeed = 1, MaterialBonus = 5 },
+		Nothing = { DisplayName = "Nothing", EnemySpeed = 1, MaterialBonus = 0 },
+	}
+	local dungeons = {
+		Fine = { Special = { Chance = 0.1, Rules = { "Good" } } },
+		Plain = {},
+		Never = { Special = { Chance = 0, Rules = { "Good" } } },
+		Empty = { Special = { Chance = 0.5, Rules = {} } },
+		Ghost = { Special = { Chance = 0.5, Rules = { "Ghost" } } },
+	}
+	local problems = DungeonRules.checkSpecial(dungeons :: any, rules :: any, 5)
+	-- Roll time, NoName, TooFast, Greedy, Nothing, Never, Empty, Ghost.
+	equal(#problems, 8, table.concat(problems, "; "))
+end)
+
+test("the D Rank Gate is sometimes a Frenzy Gate; teaching Gates never are (P5-M5)", function()
+	local special = DungeonConfig.Dungeons.GrayboxD.Special
+	equal(special ~= nil, true, "the D Gate has Special")
+	equal((special :: any).Chance, 0.1, "10% per roll (GDD §17.8)")
+	equal((special :: any).Rules[1], "Frenzy", "Frenzy")
+	local frenzy = DungeonConfig.SpecialRules.Frenzy
+	equal(frenzy.EnemySpeed, 1.2, "enemies 20% faster")
+	equal(frenzy.MaterialBonus, 0.5, "50% more materials")
+	equal(DungeonConfig.Dungeons.Tutorial.Special, nil, "the Tutorial Gate stays normal")
+	equal(DungeonConfig.Dungeons.TrialF.Special, nil, "the F Rank trial stays normal")
+	-- Roblox characters walk at 16 by default; a Frenzy enemy must stay slower.
+	equal(DungeonConfig.MaxEnemyWalkSpeed < 16, true, "players can walk away")
+	equal(DungeonConfig.SpecialRollSeconds >= 60, true, "a rule lasts long enough to use")
+end)
+
 print("DungeonConfig")
 
 test("every dungeon has a known rank, rooms and spawnable enemies", function()

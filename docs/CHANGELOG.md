@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M5 special dungeon (Frenzy)
+- Every 5 minutes, each D Rank Gate has a 10% chance to become a **Frenzy** Gate until the
+  next roll. It shows an orange `FRENZY` sign, and its Gate card says what the rule does.
+- A Frenzy run: enemies (the boss too) walk 20% faster, never faster than 15 (players walk at
+  16), and clearing it gives 50% more materials. The run banner and the rewards card show it.
+- The server rolls the rule on a timer (leaving and entering again does not roll it again);
+  a run keeps the rule it opened with. Speed and the bonus are worked out on the server.
+- Studio only: `DungeonService:SetGateRule("GrayboxD", "Frenzy")` (through DevCommands) keeps
+  the rule for tests.
+- 6 new unit tests (355 in total). Test with `docs/tests/P5-M5.md` (Thai).
+
 ### Added: P5-M4 random room order and enemy groups
 - Every D Rank run (Graybox Gate) is different: it uses 2 of 3 middle rooms (Hall, Barracks
   and the new **Guard Post**) in a random order, and each room gets one of its 2–3 enemy

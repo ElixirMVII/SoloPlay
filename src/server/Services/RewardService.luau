@@ -15,7 +15,7 @@
 	    yields, so they are always saved together: a crash before the next save loses both,
 	    never only one. A run whose id is already in the profile gives nothing more.
 	  - The player is told with PlayerStateSync("Rewards", { Materials, Item, BagFull, Core,
-	    Promoted }).
+	    Promoted, Rule }).
 	  - No remote reaches this service: a client cannot ask for a reward.
 
 	P4-M3 (first 5 minutes, GDD §29): a dungeon whose loot has FirstClear (the Tutorial Gate)
@@ -30,8 +30,12 @@
 	the loot only. After a once-ever Core or a promotion the profile is saved soon
 	(PlayerDataService:SaveSoon).
 
+	P5-M5: a run with a special rule (DungeonService:GetRunRule) adds the rule's MaterialBonus
+	to the rolled materials (RewardRules.withBonus; Frenzy: +50%), before a full bag swaps
+	the item. The message then has Rule, so the client can say why.
+
 	Server-only test tools (Command Bar, docs/tests/P3a-M4.md, P4-M3.md):
-	  RewardService:GrantRunRewards(player, runId, dungeonId) → status, reward
+	  RewardService:GrantRunRewards(player, runId, dungeonId [, rule]) → status, reward
 	  The same runId a second time returns "AlreadyGranted" and gives nothing.
 	  RewardService:ResetTutorial(player) → the player is a new hunter again for the tutorial:
 	  the flag is cleared and their tutorial Cores are removed.
@@ -80,7 +84,8 @@ end
 function RewardService:GrantRunRewards(
 	player: Player,
 	runId: string,
-	dungeonId: string
+	dungeonId: string,
+	rule: string?
 ): (GrantStatus, RewardRules.Reward?)
 	local profile = PlayerDataService:GetProfile(player)
 	if not profile then
@@ -102,6 +107,13 @@ function RewardService:GrantRunRewards(
 	-- together.
 	profile.Grants = RewardRules.recordGrant(profile.Grants, grantId, os.time(), RewardRules.MAX_GRANTS)
 	local reward = RewardRules.roll(loot, nextNumber)
+	-- P5-M5: a special rule's material bonus (Frenzy).
+	local ruleDef = if type(rule) == "string" then DungeonConfig.SpecialRules[rule] else nil
+	local bonusRule: string? = nil
+	if ruleDef and ruleDef.MaterialBonus > 0 then
+		reward = { Materials = RewardRules.withBonus(reward.Materials, ruleDef.MaterialBonus), Item = reward.Item }
+		bonusRule = rule
+	end
 	local bagFull = false
 	local itemType = reward.Item
 	if itemType and not InventoryService:GrantItem(player, itemType) then
@@ -135,6 +147,7 @@ function RewardService:GrantRunRewards(
 		`[VOIDRA][Reward] {player.Name} got {RewardRules.describe(reward, catalog)}`
 			.. `{if bagFull then " (bag full: materials instead of an item)" else ""}`
 			.. `{if coreGiven then " and " .. CoreConfig.Cores[coreGiven].DisplayName else ""}`
+			.. `{if bonusRule then ` ({bonusRule} bonus)` else ""}`
 	)
 	stateSync:FireClient(player, "Rewards", {
 		Materials = added,
@@ -142,6 +155,7 @@ function RewardService:GrantRunRewards(
 		BagFull = bagFull,
 		Core = coreGiven,
 		Promoted = promoted,
+		Rule = bonusRule, -- P5-M5
 	})
 	return "Granted", reward
 end
@@ -172,9 +186,11 @@ function RewardService:ResetTutorial(player: Player): boolean
 end
 
 local function onRunCleared(sessionId: string, runId: string, dungeonId: string, players: { Player })
+	-- P5-M5: the run's special rule, read once for everyone in it.
+	local rule = DungeonService:GetRunRule(sessionId)
 	for _, player in players do
 		-- One player's problem must not stop the others' rewards (or the run).
-		local ok, err = pcall(RewardService.GrantRunRewards, RewardService, player, runId, dungeonId)
+		local ok, err = pcall(RewardService.GrantRunRewards, RewardService, player, runId, dungeonId, rule)
 		if not ok then
 			warn(`[VOIDRA][Reward] Reward for {player.Name} in {sessionId} failed: {err}`)
 		end

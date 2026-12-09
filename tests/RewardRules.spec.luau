@@ -89,6 +89,19 @@ test("roll: no item when the chance roll misses; zero amounts are left out", fun
 	equal(reward.Item, nil, "chance missed")
 end)
 
+test("withBonus adds a share of each material, rounded half up (P5-M5)", function()
+	local materials = { MagicStone = 3, MonsterRemains = 1 }
+	local more = RewardRules.withBonus(materials, 0.5)
+	equal(more.MagicStone, 5, "3 x 1.5 = 4.5 -> 5")
+	equal(more.MonsterRemains, 2, "1 x 1.5 = 1.5 -> 2")
+	equal(materials.MagicStone, 3, "the input is not changed")
+	local same = RewardRules.withBonus(materials, 0)
+	equal(same ~= materials, true, "a new table")
+	equal(same.MagicStone, 3, "no bonus: same amount")
+	equal(RewardRules.withBonus({ MagicStone = 4 }, 0.5).MagicStone, 6, "4 x 1.5 = 6")
+	equal(next(RewardRules.withBonus({}, 0.5)), nil, "nothing stays nothing")
+end)
+
 test("replaceItem swaps the item for the BagFull materials without changing the reward", function()
 	local reward: RewardRules.Reward = { Materials = { MagicStone = 3 }, Item = "HunterBlade" }
 	local replaced = RewardRules.replaceItem(reward, SMALL)

@@ -14,6 +14,7 @@
 	  buildFinalExit(area)         P3a-M2: an exit portal in the last room once a run is cleared
 	  sealEntrance(area, index)    P3a-M3: closes the way into a room (the boss arena) while
 	                               the boss fights; openEntrance opens it again
+	  setRuleSign(panel, text)     P5-M5: a second sign above a Gate with its special rule
 
 	It only builds. DungeonService decides who may enter and what happens in a run.
 	When real art exists, areas can become templates in ServerStorage (GDD §5.2).
@@ -159,6 +160,35 @@ local function addSign(adornee: BasePart, text: string, color: Color3)
 	label.Text = text
 	label.Parent = billboard
 	billboard.Parent = adornee
+end
+
+-- P5-M5: a Gate's special rule, on a second sign above its first one ("RuleSign"). nil takes
+-- the sign away.
+local RULE_COLOR = Color3.fromRGB(255, 150, 60)
+function DungeonBuilder.setRuleSign(panel: BasePart, text: string?)
+	local old = panel:FindFirstChild("RuleSign")
+	if old then
+		old:Destroy()
+	end
+	if text == nil then
+		return
+	end
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "RuleSign"
+	billboard.Size = UDim2.fromOffset(220, 36)
+	billboard.StudsOffset = Vector3.new(0, panel.Size.Y / 2 + 6.5, 0)
+	billboard.MaxDistance = 120
+	billboard.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.BuilderSansBold
+	label.TextScaled = true
+	label.TextColor3 = RULE_COLOR
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	label.Parent = billboard
+	billboard.Parent = panel
 end
 
 -- The Gate at a marker part in the test arena (P3a-M1). The marker's attribute

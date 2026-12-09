@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.3
+**Document version:** 0.10.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -98,8 +98,8 @@ original worldbuilding, enemies, quests, and visual identity.
 - **Phase 5 has started** at the developer's request while the Phase 1–4
   tests wait (§17.8). P5-M1 (Gold and selling at the Market, profile
   version 4), P5-M2 (Core crafting at the Forge), P5-M3 (Core quality
-  and re-rolls, profile version 5) and P5-M4 (random room order and enemy
-  groups in D runs) are written.
+  and re-rolls, profile version 5), P5-M4 (random room order and enemy
+  groups in D runs) and P5-M5 (the Frenzy special dungeon) are written.
 
 ------------------------------------------------------------------------
 
@@ -776,6 +776,20 @@ and the HUD all use it. The Output names the rooms
 Gates without `MiddleRooms` or `Groups` (Tutorial, F Rank trial) keep
 their fixed layout.
 
+**P5-M5 special dungeon (v0.10.4):** `GrayboxD` has
+`Special = { Chance = 0.1, Rules = { "Frenzy" } }`. At startup and every
+`SpecialRollSeconds` (300 s) `DungeonService` rolls each of its Gates
+(`DungeonRules.rollRule`, server `Random`). A Frenzy Gate has an orange
+`FRENZY` sign above its usual sign, and its Gate card says
+`Frenzy: Enemies move 20% faster · Materials +50%` (panel attribute
+`GateRule`). A run takes the Gate's rule when it opens: its enemies walk
+20% faster (`DungeonRules.ruleWalkSpeed`, at most
+`MaxEnemyWalkSpeed` = 15), the run banner shows `... · Frenzy` and the
+rule's line, and `RewardService` adds 50% to the rolled materials
+(`RewardRules.withBonus`). Studio only:
+`DungeonService:SetGateRule("GrayboxD", "Frenzy")` keeps the rule for
+tests.
+
 ### 9.1 Death, Downed State, and Revive (dungeon)
 
 | Situation | Result |
@@ -1084,7 +1098,7 @@ ReplicatedStorage
 │  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
-│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups
+│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups; [P5-M5] Special, SpecialRules (Frenzy), roll time, enemy speed cap
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first); [P4-M5] F Gate rank (Power 110)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
@@ -1105,7 +1119,7 @@ ReplicatedStorage
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
 │  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks; [P5-M3] paying for a re-roll (pure)
-│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check
+│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check; [P5-M5] special rule roll, walk speed, rule text, rule check
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
 │  ├─ World/WorldRules                   [P4-M1] overworld areas: which area a position is in, safe or not (pure)
@@ -1130,13 +1144,13 @@ ServerScriptService
 │  └─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave)
-│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal
+│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock; [P4-M5] SaveSoon (early save after a promotion or a once-ever Core)
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
 │  ├─ PowerService                       [P2] server-side Power calculation; [P4-M4] socketed Core
-│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup; [P5-M4] rolls each run's layout
-│  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute; [P4-M5] trial promotion (PromotesTo)
+│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup; [P5-M4] rolls each run's layout; [P5-M5] Gates' special rules, run rule
+│  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute; [P4-M5] trial promotion (PromotesTo); [P5-M5] special rule material bonus
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
@@ -1154,7 +1168,7 @@ ServerScriptService
    ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure); [P4-M6] shot length
    ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
-   ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
+   ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks; [P5-M5] material bonus (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines (pure)
@@ -1163,7 +1177,7 @@ ServerScriptService
    ├─ MemoryStore                        [P2] in-memory store: Studio without DataStore access, Lune tests
    ├─ TargetValidator                    [P1] exists, alive, same context, in range
    ├─ HitQuery                           [P1] wrapper around spatial queries
-   └─ DungeonBuilder                     [P3a] builds the graybox Gate and run areas in code
+   └─ DungeonBuilder                     [P3a] builds the graybox Gate and run areas in code; [P5-M5] rule sign above a Gate
 
 ServerStorage
 ├─ DevCommands (BindableFunction)       [Tools] Studio only, made by DevService; never in live servers
@@ -1185,7 +1199,7 @@ StarterPlayer
 │  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3–M5] next goal line (moved to QuestController in P4-M7)
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
-│  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
+│  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages; [P5-M5] special rule on the card, banner and rewards
 │  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
 │  │  ├─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
 │  │  ├─ QuestController                 [P4-M7] main quest tracker, "New goal" and "Quest complete" 
@@ -1198,7 +1212,7 @@ StarterPlayer
 │     ├─ MarketPanel                     [P5-M1] Market screen: Gold, prices, Sell 1 / Sell all (drawn for ShopController)
 │     ├─ ForgePanel                      [P5-M2] Forge screen: Gold, materials, Core count, recipes and Craft buttons (drawn for ShopController); [P5-M3] re-roll row
 │     ├─ Windows                         [P2] one full screen open at a time
-│     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController)
+│     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController); [P5-M5] rule line
 │     ├─ PartyPanel                      [P3b] party screen and "Party" button (drawn for PartyController)
 │     └─ PartyList                       [P3b] teammates' names and health (drawn for PartyController)
 └─ StarterCharacterScripts/
@@ -1775,6 +1789,7 @@ placeholder to tune in playtests.
 | Random rooms | Handmade rooms in a random order, random enemy groups per room, the boss room always last; rolled on the server per run | Matches §27; fair for parties because everyone shares the run |
 | Random rooms, details (P5-M4) | The D Gate has 3 middle rooms (Hall, Barracks, Guard Post) and each run uses **2 of them**, all different, in a random order; each middle room has 2–3 enemy groups. The entry and the boss arena never move. The Tutorial Gate and the F Rank trial stay fixed | Keeps the run length (two fights, then the boss; §29) while every run differs; fixed teaching Gates stay predictable |
 | Special dungeons | A rare (10%) D run with one rule (first rule: "Frenzy": enemies move 20% faster and drop 50% more materials) | One rule first; more after playtests |
+| Special dungeons, details (P5-M5) | Each D **Gate** rolls its rule every **5 minutes** (10% Frenzy) instead of each run; the Gate shows it on an orange sign and on the Gate card; a run keeps the rule it opened with. Frenzy enemies (the boss too) walk 20% faster but **never above 15** (players walk at 16); attack timings stay the same. +50% applies to the run's rolled materials (rounded half up), not to items or the bag-full swap | A timer stops "leave and enter again" fishing for Frenzy; players see the rule before they choose; walking away must stay possible |
 | Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
 | Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
 | Load tests | A Studio-only server stats readout and a 12-player test checklist (Studio Local Server with players) | Server size question (§20.2) |
@@ -1948,6 +1963,17 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.10.4
+- P5-M5: special dungeon (§9, §17.8): `DungeonConfig.SpecialRules`
+  (Frenzy: enemies walk 20% faster, at most 15; materials +50%),
+  `Special` on the D Gate (10% every 5 minutes, rolled per Gate, not per
+  run), the rule sign and Gate card line, the run banner, faster enemies
+  (`EnemyScale.Speed`), the material bonus in `RewardService`
+  (`RewardRules.withBonus`), `DungeonRules.rollRule`, `ruleWalkSpeed`,
+  `describeRule`, `checkSpecial`; Studio-only
+  `DungeonService:SetGateRule` (decision details added to the §17.8
+  table). §1.3, §14.2, §27.
 
 ### v0.10.3
 - P5-M4: random room order and enemy groups (§9, §17.8): `DungeonConfig`
@@ -2505,7 +2531,7 @@ jumps when stuck and appears next to them when stuck longer or more than
 - Normal run: handmade rooms in random order, random enemy groups, boss.
 - Special dungeon: rarer, with one extra rule or event.
 - Phase 3a uses a fixed layout; randomness and special dungeons are Phase 5
-  (random D layouts since P5-M4, §9).
+  (random D layouts since P5-M4, the Frenzy special dungeon since P5-M5, §9).
 - Loot is rolled per player on the server. No sharing or stealing.
 - Items have one main stat; Rare and above may add one bonus stat.
 - Drop rates live in server-only config.

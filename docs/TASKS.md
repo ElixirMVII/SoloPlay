@@ -106,11 +106,36 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M2 | Core crafting at the Forge | 🧪 | Test with [tests/P5-M2.md](tests/P5-M2.md) after P5-M1 |
 | P5-M3 | Random Core values | 🧪 | Profile version 5. Test with [tests/P5-M3.md](tests/P5-M3.md) after P5-M2 |
 | P5-M4 | Random room order and enemy groups | 🧪 | Test with [tests/P5-M4.md](tests/P5-M4.md) after P4-M6 |
-| P5-M5 | Special dungeon (Frenzy) | ⏳ | |
+| P5-M5 | Special dungeon (Frenzy) | 🧪 | Test with [tests/P5-M5.md](tests/P5-M5.md) after P5-M4 |
 | P5-M6 | Movement sanity checks | ⏳ | |
 | P5-M7 | Load test tools | ⏳ | |
 | P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
 | P5-M9 | Phase 5 review | ⏳ | |
+
+## P5-M5 checklist
+
+- [x] `DungeonConfig.SpecialRules` (Frenzy: enemies walk 20% faster, at most 15; materials
+      +50%), `SpecialRollSeconds` (300), `MaxEnemyWalkSpeed` (15), and `Special` on the D Gate
+      (10%)
+- [x] Pure `DungeonRules.rollRule`, `ruleWalkSpeed`, `describeRule`, `checkSpecial` and
+      `RewardRules.withBonus`, with tests
+- [x] `DungeonService`: each Gate rolls its rule at startup and every 5 minutes (a timer, so
+      leaving and entering again does not re-roll); the `GateRule` panel attribute and the
+      `FRENZY` sign (`DungeonBuilder.setRuleSign`); a run keeps its rule (`session.Rule`,
+      `GetRunRule`, `RunInfo.Rule`, run view `Rule`)
+- [x] `EnemyService`: `EnemyScale.Speed` / `MaxWalkSpeed` (walk speed only; attack timings
+      unchanged)
+- [x] `RewardService`: the material bonus before the bag-full swap; `Rule` in the rewards
+      message
+- [x] Client: the rule on the Gate card, in the run banner and on the rewards card
+- [x] Studio switch `DungeonService:SetGateRule(dungeonId, ruleId)`; DEV_COMMANDS row
+- [x] GDD v0.10.4 (§9, decision details in §17.8), test checklist in Thai
+      ([tests/P5-M5.md](tests/P5-M5.md))
+- [ ] Developer: Studio test with tests/P5-M5.md (after P5-M4)
+
+Known limits:
+- One rule (Frenzy) for now; more rules after playtests (§17.8).
+- The Rift Hound already walks at 15, so Frenzy does not make it faster.
 
 ## P5-M4 checklist
 

@@ -11,7 +11,8 @@
 	  hud.setRun("D Rank · Graybox Gate", "Enemies left 2 · 14:32")   -- nil hides it
 	  hud.setRun(title, info, "Dodge out of red areas")               -- P4-M3: a room hint line
 	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120,
-	                Bots = "Bots: 2 bots" })                          -- Bots: P3c-M1, optional
+	                Bots = "Bots: 2 bots",                            -- Bots: P3c-M1, optional
+	                Rule = "Frenzy: Enemies move 20% faster" })       -- Rule: P5-M5, optional
 	  hud.setGate(nil)                                                -- hides the Gate card
 	  hud.setBoss("Hollow Warden", 520, 700)                          -- P3a-M3; nil name hides it
 	  hud.setRewards({ "Magic Stone x3", "Hunter Blade" })            -- P3a-M4; nil hides it
@@ -26,6 +27,7 @@ export type GateCard = {
 	Required: number,
 	Power: number?, -- nil while the player's data is loading
 	Bots: string?, -- the bot choice line (P3c-M1); nil hides it
+	Rule: string?, -- the Gate's special rule line (P5-M5); nil hides it
 }
 
 export type Hud = {
@@ -47,6 +49,7 @@ local BAR_BACK_COLOR = Color3.fromRGB(30, 30, 36)
 local BOSS_BAR_SIZE = Vector2.new(360, 14)
 local REWARD_COLOR = Color3.fromRGB(240, 200, 70)
 local HINT_COLOR = Color3.fromRGB(150, 220, 255)
+local RULE_COLOR = Color3.fromRGB(255, 150, 60) -- P5-M5: a special rule (as the Gate's sign)
 -- A hint longer than this wraps onto a second line.
 local HINT_MAX_WIDTH = 420
 -- Most reward lines shown (materials, an item, a note).
@@ -126,9 +129,10 @@ function DungeonHud.create(parent: Instance): Hud
 	gate.Parent = parent
 	local gateTitle = line(gate, 1, 20, GATE_COLOR, true)
 	local gateName = line(gate, 2, 15, MUTED_COLOR, false)
-	local gateRequired = line(gate, 3, 16, TEXT_COLOR, false)
-	local gatePower = line(gate, 4, 16, TEXT_COLOR, true)
-	local gateBots = line(gate, 5, 15, MUTED_COLOR, false)
+	local gateRule = line(gate, 3, 15, RULE_COLOR, true) -- P5-M5
+	local gateRequired = line(gate, 4, 16, TEXT_COLOR, false)
+	local gatePower = line(gate, 5, 16, TEXT_COLOR, true)
+	local gateBots = line(gate, 6, 15, MUTED_COLOR, false)
 
 	-- Under the run banner, while the boss fights (P3a-M3).
 	local boss = panel("BossBar")
@@ -194,6 +198,8 @@ function DungeonHud.create(parent: Instance): Hud
 			end
 			gateBots.Text = card.Bots or ""
 			gateBots.Visible = card.Bots ~= nil
+			gateRule.Text = card.Rule or ""
+			gateRule.Visible = card.Rule ~= nil
 			gate.Visible = true
 		end,
 

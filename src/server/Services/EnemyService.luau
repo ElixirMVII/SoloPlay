@@ -45,6 +45,8 @@
 	P4-M4: PlayerEvaded(player, enemy) fires when an enemy hit lands on a player during their
 	dodge (and does no damage). CombatService gives the Echo Core's mana then.
 
+	P5-M5: a dungeon enemy's strength may also make it walk faster (a special rule's Speed),
+	never faster than its MaxWalkSpeed (DungeonRules.ruleWalkSpeed).
 	P4-M6: any fighter in EnemyConfig (not a boss) can stand on an EnemySpawns marker. Two new
 	Outskirts enemies use the Attacks list: the Rift Spitter shoots from a distance (a Shot:
 	the red strip stops at the first wall, and it only shoots when it can see the target) and
@@ -62,6 +64,7 @@ local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local InventoryRules = require(ReplicatedStorage.Shared.Inventory.InventoryRules)
+local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
 local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyBrain = require(ServerScriptService.ServerModules.EnemyBrain)
 local EnemyAttacks = require(ServerScriptService.ServerModules.EnemyAttacks)
@@ -116,12 +119,16 @@ type Enemy = {
 	attackLength: number?, -- P4-M6: the strip's real length (a Shot stops at a wall)
 	retreating: boolean?, -- P4-M6: stepping back from its target (RetreatRange)
 	damageScale: number, -- P3b-M4: dungeon enemies hit harder with more players (1 otherwise)
+	walkSpeed: number, -- P5-M5: config.WalkSpeed, faster under a special rule
 }
 
 -- Health and damage multipliers for a dungeon enemy (P3b-M4, DungeonRules.enemyScale).
+-- P5-M5: Speed multiplies its walk speed (a special rule), up to MaxWalkSpeed.
 export type EnemyScale = {
 	Health: number,
 	Damage: number,
+	Speed: number?,
+	MaxWalkSpeed: number?,
 }
 
 local SPAWN_WAIT_SECONDS = 10
@@ -342,6 +349,7 @@ local function spawnDummy(groundPosition: Vector3, contextId: string, otherConte
 		respawns = true, -- dummies always reset
 		removed = false,
 		damageScale = 1,
+		walkSpeed = 0, -- dummies never move
 	}
 	enemies[record] = enemy
 	refreshDisplay(enemy)
@@ -364,7 +372,11 @@ local function spawnFighter(
 	local scale = config.Scale or 1
 	local maxHealth = math.max(1, math.floor(config.MaxHealth * multiplier(strength and strength.Health) + 0.5))
 	local model, _, humanoid, root = EnemyFactory.buildGrunt(groundPosition, facing, config.Color, scale, enemyType)
-	humanoid.WalkSpeed = config.WalkSpeed
+	local walkSpeed = config.WalkSpeed
+	if strength and strength.Speed then
+		walkSpeed = DungeonRules.ruleWalkSpeed(walkSpeed, strength.Speed, strength.MaxWalkSpeed or walkSpeed)
+	end
+	humanoid.WalkSpeed = walkSpeed
 	local record = register(model, enemyType, contextId, maxHealth)
 	local title = titleFor(record, config, otherContextLabel)
 	local view = EnemyFactory.addHealthDisplay(model, root, title, 5.5 * scale, EnemyConfig.ShowAIStateInStudio)
@@ -383,6 +395,7 @@ local function spawnFighter(
 		respawns = respawns,
 		removed = false,
 		damageScale = multiplier(strength and strength.Damage),
+		walkSpeed = walkSpeed,
 	}
 	enemies[record] = enemy
 	table.insert(aiEnemies, enemy)
@@ -879,7 +892,7 @@ local function retreat(enemy: Enemy, brain: EnemyBrain.State)
 		local away = root.Position - fromRoot.Position
 		away = Vector3.new(away.X, 0, away.Z)
 		local direction = if away.Magnitude > 0.1 then away.Unit else -flatForward(root)
-		humanoid.WalkSpeed = enemy.config.WalkSpeed
+		humanoid.WalkSpeed = enemy.walkSpeed
 		humanoid:MoveTo(root.Position + direction * RETREAT_STEP)
 		enemy.retreating = true
 	elseif enemy.retreating then
@@ -902,7 +915,7 @@ local function move(enemy: Enemy, now: number)
 	elseif brain.Name == "Chase" then
 		local chaseRoot = targetRoot(brain.Target)
 		if chaseRoot then
-			humanoid.WalkSpeed = enemy.config.WalkSpeed
+			humanoid.WalkSpeed = enemy.walkSpeed
 			humanoid:MoveTo(chaseRoot.Position)
 		end
 	elseif brain.Name == "Return" then

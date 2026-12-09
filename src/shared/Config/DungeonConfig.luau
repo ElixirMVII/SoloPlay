@@ -23,6 +23,10 @@
 	run gets that many of the rooms between them, all different, in a random order. A room
 	with Groups (and empty Enemies) gets one of its enemy groups each run. The server rolls
 	once when the run opens (DungeonRules.rollRooms); everyone in the run shares the layout.
+	P5-M5: special dungeons. A dungeon with Special gives each of its Gates a rule now and then:
+	every Special.RollSeconds the server rolls each Gate, and with Special.Chance it gets one of
+	Special.Rules (a SpecialRules key) until the next roll. The Gate's sign and card show the
+	rule; a run takes the rule its Gate has when it opens, and keeps it.
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -41,12 +45,26 @@ export type Room = {
 	Groups: { { EnemyPlacement } }?, -- P5-M4: one is picked per run; Enemies stays empty
 }
 
+-- P5-M5: a special dungeon rule (DungeonConfig.SpecialRules).
+export type SpecialRule = {
+	DisplayName: string,
+	EnemySpeed: number, -- enemies' walk speed multiplier (never above MaxEnemyWalkSpeed)
+	MaterialBonus: number, -- extra share of the run's materials (0.5 = +50%)
+}
+
+-- P5-M5: how often a dungeon's Gates get a special rule.
+export type Special = {
+	Chance: number, -- 0..1, per roll
+	Rules: { string }, -- SpecialRules keys; one is picked when the roll succeeds
+}
+
 export type Dungeon = {
 	DisplayName: string,
 	Rank: string, -- a RankConfig.Gates key
 	Rooms: { Room },
 	PromotesTo: string?, -- P4-M5: a RankConfig.Hunter id
 	MiddleRooms: number?, -- P5-M4: rooms picked per run from those between the first and last
+	Special: Special?, -- P5-M5: special rules for this dungeon's Gates
 }
 
 local DungeonConfig = {}
@@ -103,6 +121,22 @@ DungeonConfig.Scaling = table.freeze({
 	BotWeight = 0.5,
 })
 
+-- Special dungeon rules (GDD §17.8, P5-M5). Names and numbers are placeholders.
+DungeonConfig.SpecialRules = table.freeze({
+	Frenzy = table.freeze({
+		DisplayName = "Frenzy",
+		EnemySpeed = 1.2,
+		MaterialBonus = 0.5,
+	}),
+}) :: { [string]: SpecialRule }
+
+-- Every this many seconds, each Gate of a dungeon with Special rolls its rule again (P5-M5).
+-- A timer, not each run, so leaving and entering again does not roll a new rule.
+DungeonConfig.SpecialRollSeconds = 300
+-- A faster rule never makes an enemy walk faster than this: players walk at 16, so a player
+-- can always walk away (P5-M5).
+DungeonConfig.MaxEnemyWalkSpeed = 15
+
 -- Downed and revive in a party run (GDD §9.1, P3b-M3).
 DungeonConfig.Revive = table.freeze({
 	-- A downed player is out of the run after this long unless a teammate revives them.
@@ -138,6 +172,8 @@ local dungeons: { [string]: Dungeon } = {
 		DisplayName = "Graybox Gate",
 		Rank = "D",
 		MiddleRooms = 2,
+		-- P5-M5: about one roll in ten makes the Gate a Frenzy Gate for the next 5 minutes.
+		Special = { Chance = 0.1, Rules = { "Frenzy" } },
 		Rooms = {
 			{ Name = "Entry", Size = { X = 36, Z = 36 }, Enemies = {} },
 			-- A small room: two enemies.

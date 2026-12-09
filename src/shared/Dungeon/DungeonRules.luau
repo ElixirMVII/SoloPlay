@@ -30,6 +30,9 @@
 	the last room (boss) never move; a dungeon with MiddleRooms gets that many of the rooms
 	between them, all different, in a random order. A room with Groups gets one of its enemy
 	groups. The server rolls once when the run opens, so everyone in the run shares it.
+
+	Special dungeons (P5-M5): rollRule gives a Gate its special rule (or none) from one roll;
+	ruleWalkSpeed and describeRule say what the rule does; checkSpecial finds config mistakes.
 ]]
 
 export type SessionState = "Starting" | "Active" | "Cleared" | "Ended"
@@ -83,6 +86,10 @@ export type LayoutRoom = {
 	Groups: { { Placement } }?,
 }
 export type Layout = { Rooms: { LayoutRoom }, MiddleRooms: number? }
+
+-- DungeonConfig.SpecialRule and DungeonConfig.Special (P5-M5).
+export type SpecialRule = { DisplayName: string, EnemySpeed: number, MaterialBonus: number }
+export type Special = { Chance: number, Rules: { string } }
 
 -- Living enemies per room (P3a-M2). Rooms are numbered in the order players reach them.
 export type Progress = {
@@ -383,6 +390,90 @@ function DungeonRules.checkLayouts(dungeons: { [string]: Layout }): { string }
 					if #group == 0 then
 						table.insert(problems, `{dungeonId} {room.Name}: group {index} has no enemies`)
 					end
+				end
+			end
+		end
+	end
+	return problems
+end
+
+-- P5-M5: the rule a Gate gets from one roll, or nil for none. `nextNumber()` returns a number
+-- from 0 up to (not including) 1 and `nextInteger(min, max)` a whole number from min to max:
+-- a server Random, fakes in tests.
+function DungeonRules.rollRule(
+	special: Special?,
+	nextNumber: () -> number,
+	nextInteger: (number, number) -> number
+): string?
+	if special == nil or #special.Rules == 0 then
+		return nil
+	end
+	if nextNumber() >= special.Chance then
+		return nil
+	end
+	return special.Rules[nextInteger(1, #special.Rules)]
+end
+
+-- P5-M5: an enemy's walk speed under a rule's `multiplier`. A faster rule never takes it above
+-- `cap` (players must be able to walk away), and never slows an enemy down.
+function DungeonRules.ruleWalkSpeed(base: number, multiplier: number, cap: number): number
+	if multiplier <= 1 then
+		return base
+	end
+	return math.max(base, math.min(base * multiplier, cap))
+end
+
+-- P5-M5: what a rule does, for the Gate card and the run banner, e.g.
+-- "Enemies move 20% faster · Materials +50%".
+function DungeonRules.describeRule(rule: SpecialRule): string
+	local parts: { string } = {}
+	local speed = math.floor((rule.EnemySpeed - 1) * 100 + 0.5)
+	if speed > 0 then
+		table.insert(parts, `Enemies move {speed}% faster`)
+	end
+	local bonus = math.floor(rule.MaterialBonus * 100 + 0.5)
+	if bonus > 0 then
+		table.insert(parts, `Materials +{bonus}%`)
+	end
+	return table.concat(parts, " · ")
+end
+
+-- P5-M5: mistakes in the special rules and the dungeons' Special (empty when fine).
+function DungeonRules.checkSpecial(
+	dungeons: { [string]: { Special: Special? } },
+	rules: { [string]: SpecialRule },
+	rollSeconds: number
+): { string }
+	local problems: { string } = {}
+	if type(rollSeconds) ~= "number" or rollSeconds < 10 then
+		table.insert(problems, `SpecialRollSeconds {tostring(rollSeconds)} is below 10`)
+	end
+	for ruleId, rule in rules do
+		if type(rule.DisplayName) ~= "string" or rule.DisplayName == "" then
+			table.insert(problems, `rule {ruleId}: no DisplayName`)
+		end
+		local speed, bonus = rule.EnemySpeed, rule.MaterialBonus
+		if type(speed) ~= "number" or speed < 1 or speed > 2 then
+			table.insert(problems, `rule {ruleId}: EnemySpeed {tostring(speed)} is not from 1 to 2`)
+		elseif type(bonus) ~= "number" or bonus < 0 or bonus > 2 then
+			table.insert(problems, `rule {ruleId}: MaterialBonus {tostring(bonus)} is not from 0 to 2`)
+		elseif DungeonRules.describeRule(rule) == "" then
+			table.insert(problems, `rule {ruleId}: does nothing`)
+		end
+	end
+	for dungeonId, dungeon in dungeons do
+		local special = dungeon.Special
+		if special ~= nil then
+			local chance = special.Chance
+			if type(chance) ~= "number" or chance <= 0 or chance > 1 then
+				table.insert(problems, `{dungeonId}: Special.Chance {tostring(chance)} is not above 0 and at most 1`)
+			end
+			if #special.Rules == 0 then
+				table.insert(problems, `{dungeonId}: Special has no rules`)
+			end
+			for _, ruleId in special.Rules do
+				if rules[ruleId] == nil then
+					table.insert(problems, `{dungeonId}: unknown special rule {tostring(ruleId)}`)
 				end
 			end
 		end

@@ -26,6 +26,10 @@
 	    (Tutorial Gate, first clear only).
 	  - Room hints (P4-M3): the run view's Hint is shown under the banner until the boss bar
 	    takes its place.
+	  - Special rules (P5-M5): the Gate card shows the Gate's rule (the panel's GateRule
+	    attribute), the run banner adds the run's Rule to its title and, when the room has no
+	    hint, says what the rule does; the rewards card says when the rule added materials.
+	    Unknown rule ids are ignored (display only).
 	  - Bots (P3c-M1): the Gate's second prompt ("BotsPrompt") changes how many bot
 	    companions come along. The server keeps the choice and copies it to the player's
 	    BotChoice attribute; this shows it on the prompt (a local text change only) and on
@@ -129,6 +133,7 @@ type RunView = {
 	BossId: string?,
 	BossName: string?,
 	Hint: string?, -- P4-M3
+	Rule: string?, -- P5-M5: a DungeonConfig.SpecialRules key
 }
 
 local hud: DungeonHud.Hud
@@ -138,10 +143,25 @@ local shownGate: BasePart? = nil
 -- Gate prompts on screen now (a Gate has two: Enter and Bots), and every Bots prompt seen.
 local shownPrompts: { [ProximityPrompt]: BasePart } = {}
 local botsPrompts: { [ProximityPrompt]: boolean } = {}
+-- Gate panels whose GateRule attribute is watched (P5-M5).
+local watchedPanels: { [BasePart]: boolean } = {}
 local bossModel: Model? = nil -- the boss's model, found by its CombatantId
 local rewardShownAt = 0 -- os.clock() of the latest rewards message
 
 local DungeonController = {}
+
+-- P5-M5: a known special rule (DungeonConfig.SpecialRules), or nil.
+local function ruleOf(value: unknown): DungeonConfig.SpecialRule?
+	if type(value) ~= "string" then
+		return nil
+	end
+	return DungeonConfig.SpecialRules[value]
+end
+
+-- P5-M5: "Frenzy: Enemies move 20% faster · Materials +50%".
+local function ruleLine(rule: DungeonConfig.SpecialRule): string
+	return `{rule.DisplayName}: {DungeonRules.describeRule(rule)}`
+end
 
 local function isText(value: unknown): boolean
 	return type(value) == "string" and #value > 0 and #value <= MAX_TEXT
@@ -179,6 +199,7 @@ local function readRun(payload: unknown): RunView?
 				and #data.Hint <= DungeonConfig.MaxHintLength
 			then data.Hint :: string
 			else nil,
+		Rule = if ruleOf(data.Rule) then data.Rule :: string else nil,
 	}
 end
 
@@ -228,12 +249,17 @@ local function refreshRun()
 	end
 	local clock = DungeonRules.formatClock(DungeonRules.timeLeft(view.EndsAt, workspace:GetServerTimeNow()))
 	local title = if view.Rank ~= "" then `{view.Rank} · {view.Name}` else view.Name
+	-- P5-M5: the run's special rule, in the title for the whole run.
+	local rule = ruleOf(view.Rule)
+	if rule then
+		title = `{title} · {rule.DisplayName}`
+	end
 	if view.State == "Cleared" then
 		hud.setRun(title, `Cleared! Exit portal open · closes in {clock}`)
 	elseif view.Rooms > 0 then
 		local room = `{view.RoomName} ({view.Room}/{view.Rooms})`
-		-- The hint makes way for the boss bar (P4-M3).
-		local hint = if view.BossId then nil else view.Hint
+		-- The hint makes way for the boss bar (P4-M3). P5-M5: with no room hint, the rule's.
+		local hint = if view.BossId then nil else view.Hint or (if rule then ruleLine(rule) else nil)
 		hud.setRun(title, `{room} · Enemies left {view.EnemiesLeft} · {clock}`, hint)
 	else
 		hud.setRun(title, `Enemies left {view.EnemiesLeft} · {clock}`)
@@ -264,12 +290,15 @@ local function refreshGate()
 	local required = panel:GetAttribute("GateMinPower")
 	local power = localPlayer:GetAttribute("Power")
 	local inParty = localPlayer:GetAttribute("PartyId") ~= nil
+	-- P5-M5: the Gate's special rule right now (it can change while the card is shown).
+	local rule = ruleOf(panel:GetAttribute("GateRule"))
 	hud.setGate({
 		Title = if isText(rank) then `{rank} Gate` else "Gate",
 		Name = if isText(name) then name :: string else "",
 		Required = if type(required) == "number" then required else 0,
 		Power = if type(power) == "number" then power else nil,
 		Bots = if inParty then "Bots: solo runs only" else `Bots: {botsText(botChoice())}`,
+		Rule = if rule then ruleLine(rule) else nil,
 	})
 end
 
@@ -316,6 +345,11 @@ local function rewardLines(payload: { [string]: unknown }): { string }
 	end
 	if payload.BagFull == true then
 		table.insert(lines, "Bag full: materials instead of an item")
+	end
+	-- P5-M5: the special rule added materials.
+	local rule = ruleOf(payload.Rule)
+	if rule then
+		table.insert(lines, `{rule.DisplayName} bonus: materials +{math.floor(rule.MaterialBonus * 100 + 0.5)}%`)
 	end
 	if #lines == 0 then
 		table.insert(lines, "Nothing this time")
@@ -427,6 +461,15 @@ function DungeonController:Start()
 			end
 			shownPrompts[prompt] = panel
 			shownGate = panel
+			-- P5-M5: the Gate's rule can change while its card is on screen.
+			if not watchedPanels[panel] then
+				watchedPanels[panel] = true
+				panel:GetAttributeChangedSignal("GateRule"):Connect(function()
+					if shownGate == panel then
+						refreshGate()
+					end
+				end)
+			end
 			refreshGate()
 		end
 	end)

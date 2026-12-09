@@ -56,6 +56,7 @@
 | ดู Power | `"PowerService", "GetPower", p` |
 | ดูข้อมูลทั้งหมด (profile) | `"PlayerDataService", "GetProfile", p` |
 | ดันเจียน D Rank ได้ผังแบบเดิมทุกรอบ (P5-M4; `false` = กลับไปสุ่ม) | `"DungeonService", "SetFixedLayouts", true` |
+| Gate D Rank เป็น Frenzy ค้างไว้ (P5-M5; `nil` แทน `"Frenzy"` = กลับไปสุ่ม) | `"DungeonService", "SetGateRule", "GrayboxD", "Frenzy"` |
 
 ตัวอย่างเต็ม:
 

@@ -108,6 +108,17 @@ function RewardRules.roll(loot: RunLoot, random: () -> number): Reward
 	return { Materials = materials, Item = item }
 end
 
+-- P5-M5: the materials with a special rule's `bonus` share added (0.5 = +50%), each amount
+-- rounded to the nearest whole number (half up). A new table; a bonus of 0 or less changes
+-- nothing.
+function RewardRules.withBonus(materials: { [string]: number }, bonus: number): { [string]: number }
+	local result: { [string]: number } = {}
+	for materialType, amount in materials do
+		result[materialType] = if bonus > 0 then math.floor(amount * (1 + bonus) + 0.5) else amount
+	end
+	return result
+end
+
 -- The bag was full: the item is replaced with loot.BagFull materials. Returns a new reward.
 function RewardRules.replaceItem(reward: Reward, loot: RunLoot): Reward
 	local materials = table.clone(reward.Materials)
