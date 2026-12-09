@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.6
+**Document version:** 0.10.7
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -102,7 +102,8 @@ original worldbuilding, enemies, quests, and visual identity.
   groups in D runs), P5-M5 (the Frenzy special dungeon), P5-M6
   (movement sanity checks, `MovementService`) and P5-M7 (Studio load
   test tools: DevCommands `stats`, `DungeonService:DevOpenRun`) are
-  written.
+  written. P5-M8 (daily quests) is **skipped for now**: no playtest has
+  shown that the core loop is fun yet (§17.8).
 
 ------------------------------------------------------------------------
 
@@ -1799,6 +1800,7 @@ placeholder to tune in playtests.
 | Special dungeons | A rare (10%) D run with one rule (first rule: "Frenzy": enemies move 20% faster and drop 50% more materials) | One rule first; more after playtests |
 | Special dungeons, details (P5-M5) | Each D **Gate** rolls its rule every **5 minutes** (10% Frenzy) instead of each run; the Gate shows it on an orange sign and on the Gate card; a run keeps the rule it opened with. Frenzy enemies (the boss too) walk 20% faster but **never above 15** (players walk at 16); attack timings stay the same. +50% applies to the run's rolled materials (rounded half up), not to items or the bag-full swap | A timer stops "leave and enter again" fishing for Frenzy; players see the rule before they choose; walking away must stay possible |
 | Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
+| Daily quests, P5-M8 (v0.10.7) | **Skipped for now.** Phase 5 was built while the Phase 1–4 Studio tests wait, so no playtest has judged the loop yet. Revisit after the Phase 4–5 tests and a first playtest: build them then (reusing `QuestRules`, reset by date on the server, each reward once through profile `Flags`) only if testers want to come back for the loop itself | The developer's standing instruction (recommended option): the condition in this table is not met, so the milestone waits rather than adding chores to an untested loop |
 | Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
 | Movement checks, details (P5-M6) | Every 0.25 s each character spends its horizontal distance from an allowance that grows at the **server's** WalkSpeed × 1.25 + 4 studs/s, kept up to 1.5 s' worth (lag spikes); an accepted dodge adds 18 studs; server teleports go through `MovementService:Teleport` (1 s grace); height is never checked. Too far = pulled back to the last good spot and logged (one line per player per 2 s); no kick or ban. The numbers live in server-only `ServerConfig/MovementConfig` | Catches speed and teleport cheats without flagging dodge, lag, falls or server teleports; flying and noclip are later work |
 | Load tests | A Studio-only server stats readout and a 12-player test checklist (Studio Local Server with players) | Server size question (§20.2) |
@@ -1813,7 +1815,7 @@ placeholder to tune in playtests.
 | P5-M5 | Special dungeon | A rare D run with the Frenzy rule, shown at the Gate and in the run |
 | P5-M6 | Movement sanity checks | Impossible moves are pulled back and logged; normal play (dodge, knockback, teleports by the server) is never flagged |
 | P5-M7 | Load test tools | Server stats in Studio; a 12-player test checklist with bots and runs |
-| P5-M8 | Daily quests (only if the loop is fun) | Simple daily quests that reuse `QuestRules`; reset by date on the server |
+| P5-M8 | Daily quests (only if the loop is fun) | Simple daily quests that reuse `QuestRules`; reset by date on the server. **Skipped for now** (v0.10.7): no playtests yet |
 | P5-M9 | Phase 5 review | Exactly-once and atomic checks for every transaction; economy numbers from playtests |
 
 ### Phase gates
@@ -1973,6 +1975,13 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.10.7
+- P5-M8 (daily quests) skipped for now (§17.8): its condition, playtests
+  showing the core loop is fun, is not met while the Phase 1–4 Studio
+  tests wait. Recorded under the developer's standing instruction
+  (recommended option). Revisit after the Phase 4–5 tests and a first
+  playtest. §1.3.
 
 ### v0.10.6
 - P5-M7: load test tools (§17.8, Studio only): DevCommands `stats`

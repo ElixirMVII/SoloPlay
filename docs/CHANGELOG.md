@@ -5,6 +5,9 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Changed: P5-M8 daily quests skipped for now
+- Daily quests wait until playtests show the core loop is fun (GDD §17.8). No code change.
+
 ### Added: P5-M7 load test tools (Studio only)
 - New DevCommands command `stats`: prints the server's load (players, dungeon runs, enemies,
   bots, server and physics FPS, the slowest frame, memory, instances, network) and an orange

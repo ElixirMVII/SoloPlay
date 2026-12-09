@@ -3,7 +3,7 @@
 Live status of the work. The plan and acceptance criteria are in
 [GDD.md](GDD.md) §17.
 
-Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ pending · ⛔ blocked
+Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ pending · ⛔ blocked · ⏭️ skipped for now
 
 ## Test tools
 
@@ -109,7 +109,7 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M5 | Special dungeon (Frenzy) | 🧪 | Test with [tests/P5-M5.md](tests/P5-M5.md) after P5-M4 |
 | P5-M6 | Movement sanity checks | 🧪 | Test with [tests/P5-M6.md](tests/P5-M6.md) (any time) |
 | P5-M7 | Load test tools | 🧪 | Test with [tests/P5-M7.md](tests/P5-M7.md) after P5-M6 |
-| P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
+| P5-M8 | Daily quests | ⏭️ | Skipped for now: no playtests yet (GDD §17.8, v0.10.7). Revisit after the Phase 4–5 tests |
 | P5-M9 | Phase 5 review | ⏳ | |
 
 ## P5-M7 checklist
