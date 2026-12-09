@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.7
+**Document version:** 0.10.8
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -103,7 +103,10 @@ original worldbuilding, enemies, quests, and visual identity.
   (movement sanity checks, `MovementService`) and P5-M7 (Studio load
   test tools: DevCommands `stats`, `DungeonService:DevOpenRun`) are
   written. P5-M8 (daily quests) is **skipped for now**: no playtest has
-  shown that the core loop is fun yet (§17.8).
+  shown that the core loop is fun yet (§17.8). The P5-M9 review draft is
+  `docs/PHASE5_REVIEW.md`; **Phase 5 is complete in code** and waits for
+  the Studio tests (`docs/tests/P5-M9.md`: the economy loop from a D run
+  to a crafted Core, saves after a rejoin).
 
 ------------------------------------------------------------------------
 
@@ -1161,7 +1164,7 @@ ServerScriptService
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
 │  ├─ RankService                        [P4-M2] Hunter rank in the profile, HunterRank attribute, promotion one step at a time; [P4-M5] trial results
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
-│  ├─ MovementService                    [P5-M6] movement sanity checks (pull back, log), server teleports (Teleport), dodge allowance
+│  ├─ MovementService                    [P5-M6] movement sanity checks (pull back, log), server teleports (Teleport), dodge allowance; [P5-M9] CheckNow before shop and Gate range checks
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
 │  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, stats [P5-M7], call a service method); listed last
 │  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic); [P5-M3] rolled quality, re-roll of the socketed Core
@@ -1175,7 +1178,7 @@ ServerScriptService
    ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks; [P5-M5] material bonus (pure)
-   ├─ MovementRules                      [P5-M6] movement allowance: step, grace, grant, config check (pure)
+   ├─ MovementRules                      [P5-M6] movement allowance: step, grace, grant, config check; [P5-M9] isAccepted (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines, server stats lines and warnings [P5-M7] (pure)
@@ -1802,7 +1805,7 @@ placeholder to tune in playtests.
 | Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
 | Daily quests, P5-M8 (v0.10.7) | **Skipped for now.** Phase 5 was built while the Phase 1–4 Studio tests wait, so no playtest has judged the loop yet. Revisit after the Phase 4–5 tests and a first playtest: build them then (reusing `QuestRules`, reset by date on the server, each reward once through profile `Flags`) only if testers want to come back for the loop itself | The developer's standing instruction (recommended option): the condition in this table is not met, so the milestone waits rather than adding chores to an untested loop |
 | Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
-| Movement checks, details (P5-M6) | Every 0.25 s each character spends its horizontal distance from an allowance that grows at the **server's** WalkSpeed × 1.25 + 4 studs/s, kept up to 1.5 s' worth (lag spikes); an accepted dodge adds 18 studs; server teleports go through `MovementService:Teleport` (1 s grace); height is never checked. Too far = pulled back to the last good spot and logged (one line per player per 2 s); no kick or ban. The numbers live in server-only `ServerConfig/MovementConfig` | Catches speed and teleport cheats without flagging dodge, lag, falls or server teleports; flying and noclip are later work |
+| Movement checks, details (P5-M6) | Every 0.25 s each character spends its horizontal distance from an allowance that grows at the **server's** WalkSpeed × 1.25 + 4 studs/s, kept up to 1.5 s' worth (lag spikes); an accepted dodge adds 18 studs; server teleports go through `MovementService:Teleport` (1 s grace); height is never checked. Too far = pulled back to the last good spot and logged (one line per player per 2 s); no kick or ban. The numbers live in server-only `ServerConfig/MovementConfig`. P5-M9: a sale, a craft, a re-roll and a Gate entry first call `MovementService:CheckNow`, which runs the check at once | Catches speed and teleport cheats without flagging dodge, lag, falls or server teleports; the on-demand check closes the gap between two regular checks (teleport, then request at once); flying and noclip are later work |
 | Load tests | A Studio-only server stats readout and a 12-player test checklist (Studio Local Server with players) | Server size question (§20.2) |
 | Load tests, details (P5-M7) | DevCommands `stats` prints players, runs, enemies, bots, server heartbeat FPS and the worst frame (10 s windows), physics FPS, memory, instances, network and movement pull backs; it warns below **50 FPS** or over **100 ms** a frame, and repeats every 5–120 s. `DungeonService:DevOpenRun` (Studio only) opens a run with 0–2 bots for one player without the Gate checks, so the checklist can fill every slot: Hub, all in runs, back in the Hub, at 4, 8 and the most players Studio allows (target 12) | All in the existing DevCommands, so no new remote or live-server code; Studio puts every client on one computer, so the numbers show trends and leaks, and the server size (§20.2) stays 12 until real playtests |
 
@@ -1975,6 +1978,16 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.10.8
+- P5-M9: Phase 5 review draft (`docs/PHASE5_REVIEW.md`) and the economy
+  loop test (`docs/tests/P5-M9.md`). Phase 5 is complete in code (P5-M8
+  skipped for now). Fixed in the review: a cheat could teleport to a
+  shop or a Gate and send the request before the next movement check
+  (every 0.25 s). `CraftingService` (sell, craft, re-roll) and
+  `DungeonService` (Gate entry) now call `MovementService:CheckNow`
+  first (pure `MovementRules.isAccepted`, with tests). §1.3, §14.2,
+  §17.8 table.
 
 ### v0.10.7
 - P5-M8 (daily quests) skipped for now (§17.8): its condition, playtests

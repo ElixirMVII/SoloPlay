@@ -141,6 +141,18 @@ function MovementRules.step(
 	return "TooFar", distance
 end
 
+-- P5-M9: whether the position just given to `step` may be used (for a range check). Ok: yes.
+-- TooFar: no. Skipped: during a new character's follow grace, yes; during a hold grace (after
+-- a teleport or a pull back), only within the allowance from the held spot.
+function MovementRules.isAccepted(state: State, verdict: Verdict, distance: number): boolean
+	if verdict == "Ok" then
+		return true
+	elseif verdict == "Skipped" then
+		return state.Follow or distance <= state.Budget
+	end
+	return false
+end
+
 -- Mistakes in MovementConfig (empty when fine).
 function MovementRules.checkConfig(config: Config): { string }
 	local problems: { string } = {}

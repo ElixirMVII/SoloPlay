@@ -18,7 +18,8 @@
 	    CraftingRequest:FireServer("Reroll") re-rolls the socketed Core. The server checks, in
 	    order: rate limit, the action, the number of values, profile loaded, their types (a
 	    short text; for Sell a whole amount from 1 to EconomyConfig.MaxSellAmount), the player
-	    stands near that shop's part (EconomyConfig.MarketRange / ForgeRange), then the rules:
+	    stands near that shop's part (EconomyConfig.MarketRange / ForgeRange; P5-M9: after
+	    MovementService:CheckNow, so a teleported character does not count), then the rules:
 	    SellRules.sell (for sale, enough owned, Gold limit), CraftRules.craft (a recipe in
 	    EconomyConfig.CoreRecipes, below CoreConfig.MaxCores, enough materials and Gold) or
 	    CraftRules.reroll (a usable Core in the socket, EconomyConfig.RerollGold).
@@ -52,6 +53,7 @@ local ProfileSchema = require(ServerScriptService.ServerModules.ProfileSchema)
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local InventoryService = require(script.Parent.InventoryService)
+local MovementService = require(script.Parent.MovementService)
 
 local REQUEST_BURST = 6
 local REQUEST_REFILL_PER_SECOND = 3
@@ -157,6 +159,11 @@ local function reject(player: Player, action: Action?, reason: string, detail: s
 end
 
 local function isNear(player: Player, shopName: ShopName): boolean
+	-- P5-M9: a character teleported to the shop since the last movement check is pulled back
+	-- first, so it does not count as near.
+	if not MovementService:CheckNow(player) then
+		return false
+	end
 	local part = shopParts[shopName]
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")

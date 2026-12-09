@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M9 Phase 5 review
+- Review draft `docs/PHASE5_REVIEW.md`: every Phase 5 transaction checked for exactly-once and
+  all-or-nothing changes, the economy numbers (about 5 D runs per crafted Core), known limits.
+- Economy loop test `docs/tests/P5-M9.md` (Thai): D runs → sell → craft → re-roll → rejoin.
+
+### Fixed: teleport, then sell or enter a Gate at once
+- The movement check ran every 0.25 s, so a cheat could teleport to the Market, the Forge or a
+  Gate and send the request before the next check. Selling, crafting, re-rolling and entering
+  a Gate now run `MovementService:CheckNow` first: a teleported character is pulled back and
+  refused. 2 new unit tests (372 in total).
+
 ### Changed: P5-M8 daily quests skipped for now
 - Daily quests wait until playtests show the core loop is fun (GDD §17.8). No code change.
 

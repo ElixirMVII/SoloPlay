@@ -747,11 +747,14 @@ end
 
 -- What the server measures about `player` for this Gate (DungeonRules.checkEntry).
 local function entryFacts(gate: GateEntry, player: Player, maxDistance: number, now: number): DungeonRules.EntryFacts
+	-- P5-M9: a character teleported to the Gate since the last movement check is pulled back
+	-- first, so it does not count as near.
+	local trusted = MovementService:CheckNow(player)
 	return {
 		Loaded = player:GetAttribute("DataLoaded") == true,
 		InRun = sessionOf[player] ~= nil,
 		Alive = livingParts(player) ~= nil,
-		Distance = distanceTo(player, gate.Built.Panel),
+		Distance = if trusted then distanceTo(player, gate.Built.Panel) else math.huge,
 		MaxDistance = maxDistance,
 		CoolingDown = now < (enterAllowedAt[player] or -math.huge),
 		Power = PowerService:GetPower(player),

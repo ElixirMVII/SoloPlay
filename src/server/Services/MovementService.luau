@@ -25,6 +25,10 @@
 	    back. Test checklists use DevCommands instead:
 	      Invoke("MovementService", "Teleport", player, CFrame.new(x, y, z))
 
+	P5-M9: CheckNow(player) runs the check at once. Server code calls it before a range check
+	that changes something (selling and crafting at a shop, entering a Gate), so a character
+	teleported there between two regular checks is pulled back before it counts.
+
 	Not covered yet: flying and walking through walls (only horizontal distance is checked).
 ]]
 
@@ -133,27 +137,36 @@ local function pullBack(
 	)
 end
 
+-- Checks one player's character now. Returns whether its position may be used: false when
+-- it was pulled back, is held after a teleport but too far away, or the player has no living
+-- character.
+local function checkPlayer(player: Player, now: number): boolean
+	local character, humanoid, root = livingParts(player)
+	if not character or not humanoid or not root then
+		states[player] = nil
+		characterOf[player] = nil
+		return false
+	end
+	local state = states[player]
+	if not state or characterOf[player] ~= character then
+		-- A new character (spawn or respawn): follow it for a moment first.
+		anchorAt(player, character, humanoid, root, config.TeleportGraceSeconds, true)
+		return true
+	end
+	local position = root.Position
+	local verdict, distance =
+		MovementRules.step(state, position.X, position.Y, position.Z, now, humanoid.WalkSpeed, config)
+	if verdict == "TooFar" then
+		pullBack(player, character, humanoid, root, state, distance)
+		return false
+	end
+	return MovementRules.isAccepted(state, verdict, distance)
+end
+
 local function checkAll()
 	local now = os.clock()
 	for _, player in Players:GetPlayers() do
-		local character, humanoid, root = livingParts(player)
-		if not character or not humanoid or not root then
-			states[player] = nil
-			characterOf[player] = nil
-			continue
-		end
-		local state = states[player]
-		if not state or characterOf[player] ~= character then
-			-- A new character (spawn or respawn): follow it for a moment first.
-			anchorAt(player, character, humanoid, root, config.TeleportGraceSeconds, true)
-			continue
-		end
-		local position = root.Position
-		local verdict, distance =
-			MovementRules.step(state, position.X, position.Y, position.Z, now, humanoid.WalkSpeed, config)
-		if verdict == "TooFar" then
-			pullBack(player, character, humanoid, root, state, distance)
-		end
+		checkPlayer(player, now)
 	end
 end
 
@@ -209,6 +222,13 @@ end
 -- A dodge the server accepted (CombatService): the dash distance, with slack.
 function MovementService:AllowDodge(player: Player)
 	MovementService:GrantDistance(player, CombatConfig.Dodge.DashDistance * config.DashSlack)
+end
+
+-- P5-M9: checks `player` now, before a range check that changes something (a sale, a craft,
+-- entering a Gate). Returns whether the character's position may be used; false means it was
+-- pulled back (logged) or the player has no living character.
+function MovementService:CheckNow(player: Player): boolean
+	return checkPlayer(player, os.clock())
 end
 
 -- Pull backs since the server started (all players), and this player's this session.

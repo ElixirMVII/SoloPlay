@@ -116,6 +116,36 @@ test("after a teleport or pull back, the grace time holds the server's spot", fu
 	equal(MovementRules.step(state, 2, 3, 0, later, WALK, config), "TooFar", "still at the old spot")
 end)
 
+test("isAccepted: an on-demand check between two regular checks (P5-M9)", function()
+	-- Walking normally, then checked again a moment later (CheckNow before a sale): fine.
+	local state = MovementRules.newState(0, 3, 0, 0, WALK, config, 0)
+	local verdict, distance = MovementRules.step(state, WALK * 0.1, 3, 0, 0.1, WALK, config)
+	equal(MovementRules.isAccepted(state, verdict, distance), true, "a normal walk")
+	verdict, distance = MovementRules.step(state, WALK * 0.15, 3, 0, 0.15, WALK, config)
+	equal(MovementRules.isAccepted(state, verdict, distance), true, "checked again 0.05 s later")
+	-- Teleported to a shop 200 studs away right before the request: refused at once.
+	verdict, distance = MovementRules.step(state, 200, 3, 0, 0.2, WALK, config)
+	equal(verdict, "TooFar", "the teleport")
+	equal(MovementRules.isAccepted(state, verdict, distance), false, "not accepted")
+end)
+
+test("isAccepted during grace: follow yes, hold only near the held spot", function()
+	local follow = MovementRules.newState(0, 3, 0, 0, WALK, config, config.TeleportGraceSeconds, true)
+	local verdict, distance = MovementRules.step(follow, 500, 3, 0, STEP, WALK, config)
+	equal(verdict, "Skipped", "follow grace")
+	equal(MovementRules.isAccepted(follow, verdict, distance), true, "a new character goes anywhere")
+
+	local hold = MovementRules.newState(0, 3, 0, 0, WALK, config, 0)
+	MovementRules.anchor(hold, 100, 3, 0, 1, WALK, config, config.PullBackGraceSeconds)
+	verdict, distance = MovementRules.step(hold, 102, 3, 0, 1.1, WALK, config)
+	equal(verdict, "Skipped", "hold grace")
+	equal(MovementRules.isAccepted(hold, verdict, distance), true, "near the held spot")
+	verdict, distance = MovementRules.step(hold, 400, 3, 0, 1.2, WALK, config)
+	equal(verdict, "Skipped", "still in the hold grace")
+	equal(MovementRules.isAccepted(hold, verdict, distance), false, "teleported again: not accepted")
+	equal(hold.X, 100, "the held spot stays")
+end)
+
 test("anchor starts again with a full allowance; grant adds once", function()
 	local state = MovementRules.newState(0, 3, 0, 0, WALK, config, 0)
 	MovementRules.step(state, 10, 3, 0, STEP, WALK, config)

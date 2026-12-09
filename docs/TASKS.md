@@ -110,7 +110,19 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M6 | Movement sanity checks | 🧪 | Test with [tests/P5-M6.md](tests/P5-M6.md) (any time) |
 | P5-M7 | Load test tools | 🧪 | Test with [tests/P5-M7.md](tests/P5-M7.md) after P5-M6 |
 | P5-M8 | Daily quests | ⏭️ | Skipped for now: no playtests yet (GDD §17.8, v0.10.7). Revisit after the Phase 4–5 tests |
-| P5-M9 | Phase 5 review | ⏳ | |
+| P5-M9 | Phase 5 review | 🔨 | Draft in [PHASE5_REVIEW.md](PHASE5_REVIEW.md); economy loop test in [tests/P5-M9.md](tests/P5-M9.md) |
+
+## P5-M9 checklist
+
+- [x] Code review of every Phase 5 transaction (sell, craft, re-roll, run rewards with the
+      Frenzy bonus): one step that does not yield, every client value checked
+- [x] Fixed: teleport-then-request window. Shops and Gates call `MovementService:CheckNow`
+      before their range checks (`MovementRules.isAccepted`, with tests)
+- [x] Economy numbers worked out from the configs (about 5 D runs per crafted Core)
+- [x] Review draft [PHASE5_REVIEW.md](PHASE5_REVIEW.md), economy loop test in Thai
+      ([tests/P5-M9.md](tests/P5-M9.md)), GDD v0.10.8
+- [ ] Developer: Studio tests P5-M1 to P5-M7, then tests/P5-M9.md; results go into
+      PHASE5_REVIEW.md §6 and §8
 
 ## P5-M7 checklist
 
