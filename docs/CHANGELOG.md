@@ -5,6 +5,11 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P2-M6 Phase 2 review (draft)
+- `docs/PHASE2_REVIEW.md`: what Phase 2 built, what was verified without Studio, known
+  limits, and a proposed Phase 3a plan (to confirm after the test results).
+- `docs/tests/P2-M6.md`: data-loss and duplication tests in the published VOIDRA Dev (Thai).
+
 ### Added: P2-M5 Server-side Power
 - `PowerService` calculates Power from level, spent attribute points and equipment
   (`PowerRules`, weights in `ProgressionConfig.Power`) and keeps it in the `Power` player

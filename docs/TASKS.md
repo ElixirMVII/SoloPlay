@@ -31,7 +31,7 @@ Test Phase 2 only after Phase 1 passes.
 | P2-M3 | Attributes and stat points | 🧪 | Test with [tests/P2-M3.md](tests/P2-M3.md) after P2-M2 |
 | P2-M4 | Inventory and equipment basics | 🧪 | Test with [tests/P2-M4.md](tests/P2-M4.md) after P2-M3 |
 | P2-M5 | Server-side Power | 🧪 | Test with [tests/P2-M5.md](tests/P2-M5.md) after P2-M4 |
-| P2-M6 | Phase 2 review | ⏳ | |
+| P2-M6 | Phase 2 review | 🔨 | Draft in [PHASE2_REVIEW.md](PHASE2_REVIEW.md); data tests in [tests/P2-M6.md](tests/P2-M6.md) (published VOIDRA Dev) |
 
 ## P2-M5 checklist
 
