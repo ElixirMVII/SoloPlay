@@ -244,8 +244,9 @@ StarterPlayer
 [VOIDRA][Client] Ready: 12 module(s) in 0.000 s
 ```
 
-   ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้ม
-   `[VOIDRA][Data] ... nothing will be saved` ซึ่งปกติในตอนนี้ (ดู [tests/P2-M1.md](tests/P2-M1.md))
+   ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้มสองบรรทัด
+   `[VOIDRA][Data] DataStore unavailable (...)` และ `[VOIDRA][Data] ... nothing will be saved`
+   ซึ่งปกติในตอนนี้ (ดู [tests/P2-M1.md](tests/P2-M1.md))
 
    คอลัมน์ขวาสุดของแต่ละบรรทัดบอกว่าข้อความมาจากไหน (`Server`, `Client` หรือ `Studio`)
    บรรทัดที่ลงท้ายด้วย `- Studio` มาจากตัว Studio เอง ไม่ใช่โค้ดเกมของเรา เช่น
@@ -294,7 +295,7 @@ stylua --check src tests
 ### ผ่าน M0 เมื่อ
 
 - [ ] Explorer มีของครบตามส่วนที่ 2
-- [ ] Output ตรงกับ Test 1 และไม่มีข้อความสีแดง หรือสีส้มที่ขึ้นต้นด้วย `[VOIDRA]` (ยกเว้น `[VOIDRA][Data] ... nothing will be saved`)
+- [ ] Output ตรงกับ Test 1 และไม่มีข้อความสีแดง หรือสีส้มที่ขึ้นต้นด้วย `[VOIDRA]` (ยกเว้นสองบรรทัด `[VOIDRA][Data]` ที่บอกว่า DataStore ใช้ไม่ได้)
 - [ ] Test 2 แก้และย้อนกลับได้
 - [ ] Test 3 ได้ 0 errors, 0 warnings
 - [ ] Publish place ได้
@@ -373,6 +374,20 @@ stylua --check src tests
 3. Studio → **Plugins → Rojo → Connect**
 4. ทดสอบตาม checklist ของ milestone นั้น
 5. ส่งผลกลับให้ Claude (ส่วนที่ 8)
+
+### Studio หน้าตาใหม่: ปุ่มที่คู่มือทดสอบพูดถึงอยู่ตรงไหน
+
+Studio รุ่นใหม่ (แท็บด้านบนเป็น Home, Avatar, UI, Script, Model, Plugins) ย้ายปุ่มบางอย่าง
+คู่มือทดสอบเก่าบางไฟล์ยังเขียนตามหน้าตาเดิม ให้เทียบตามตารางนี้
+
+| คู่มือเขียนว่า | Studio หน้าตาใหม่ |
+|---|---|
+| **View → Command Bar** | Command Bar อยู่ใต้หน้าต่าง Output (ช่อง *Execute a command…*) |
+| Command Bar โหมด **Server** / แท็บ **Test** ปุ่มสลับ **Client/Server** | ระหว่าง Play กดแท็บ **Server** เหนือจอเกม หัวแผงด้านขวาต้องเปลี่ยนเป็น **Explorer / Server** แล้วค่อยวางคำสั่ง กดแท็บ **Client** เพื่อกลับ |
+| Command Bar โหมด **Client** | กดแท็บ **Client** เหนือจอเกม (หัวแผงเป็น **Explorer / Client**) |
+| แท็บ **Test → Device**, **Test → Clients and Servers** | เมนู **Test** ในแถบเมนูบนสุด (File, Edit, View, Plugins, **Test**, Window, Help) |
+
+ถ้าหาปุ่มไหนไม่เจอ ให้แคปหน้าจอทั้งหน้าต่าง Studio ส่งให้ Claude
 
 ---
 

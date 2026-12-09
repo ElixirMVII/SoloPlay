@@ -8,7 +8,11 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 ### Docs: setup guide fixes from the first Studio session
 - `docs/SETUP.md` Test 2 pointed at a line (`function CombatService:Start() end`) that no
   longer exists; it now adds the `print` inside the current `Start` function.
-- Test 1 explains that Output lines ending in `- Studio` come from Studio itself, not the game.
+- Test 1 explains that Output lines ending in `- Studio` come from Studio itself, not the game,
+  and lists both expected `[VOIDRA][Data]` warnings when DataStores are unavailable.
+- New table in `docs/SETUP.md` mapping the old Studio controls named in the test checklists
+  (Command Bar, Client/Server toggle, Test tab) to the new Studio layout. `docs/tests/M1.md`
+  uses the new layout.
 
 ### P3b-M5 Phase 3b review
 - `docs/PHASE3B_REVIEW.md` (draft): isolation between parties and runs, cleanup and
