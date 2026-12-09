@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P4-M7 main quests
+- Three **main quests** guide the first session (placeholder names):
+  1. **A Hunter's First Steps**: clear the Tutorial Gate, then socket your Monster Core
+     (+60 EXP, 2 Magic Stone).
+  2. **Prove Yourself**: pass the F Rank trial (+100 EXP, 3 Magic Stone).
+  3. **Into the Gate**: clear a D Rank Gate (+150 EXP, 4 Magic Stone, 2 Monster Remains).
+- A **quest tracker** in the top left (where the goal line was) shows the quest and the step.
+  Finishing a quest shows "Quest complete" with the reward, then the next quest.
+- The server checks every step and gives each reward only once. Progress is saved; steps you
+  already did stay done.
+- 12 new unit tests (307 in total). `docs/tests/P4-M7.md`: test checklist (Thai).
+
 ### Added: P4-M6 two new enemy types
 - **Rift Spitter** (green, placeholder name): stops about 26 studs away and shoots along a
   narrow red line; an orange bolt flashes along it when it fires. Walls and rocks stop the shot,

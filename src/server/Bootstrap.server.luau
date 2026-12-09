@@ -34,4 +34,5 @@ Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"BotService", -- bot companions in solo runs (Phase 3c); uses DungeonService and EnemyService
 	"ReviveService", -- downed and revive in party runs (Phase 3b); uses DungeonService and EnemyService
 	"RewardService", -- dungeon rewards (Phase 3a); uses DungeonService and InventoryService
+	"QuestService", -- main quests (Phase 4); after RewardService, so a clear's rewards come first
 })

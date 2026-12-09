@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.5
+**Document version:** 0.9.6
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -90,8 +90,8 @@ original worldbuilding, enemies, quests, and visual identity.
   written: players now spawn in the Hunter Hub south of the test arena.
   P4-M2 (Hunter rank, profile version 3), P4-M3 (Tutorial Gate, first
   Monster Core), P4-M4 (Core socketing, three Cores), P4-M5 (F Rank
-  trial and promotion) and P4-M6 (three regular enemy types) are
-  written.
+  trial and promotion), P4-M6 (three regular enemy types) and P4-M7
+  (main quests 1–3, `QuestService`) are written.
 
 ------------------------------------------------------------------------
 
@@ -874,6 +874,40 @@ For the MVP, implement only a few straightforward quests (Phase 4) that
 explain the dungeon loop. Do not build a large quest framework before the
 core loop works.
 
+P4-M7 implementation (main quests 1–3, placeholder names):
+
+- `Shared/Config/QuestConfig.Main`, in order: **A Hunter's First Steps**
+  (clear the Tutorial Gate, then socket the Monster Core; +60 EXP, 2 Magic
+  Stone), **Prove Yourself** (pass the F Rank trial; +100 EXP, 3 Magic
+  Stone), **Into the Gate** (clear a D Rank Gate; +150 EXP, 4 Magic Stone,
+  2 Monster Remains). Fixed rewards, so they live in shared config.
+- Step kinds the server checks from the profile: `Flag` (a one-time flag,
+  here `TutorialDone`), `CoreSocketed`, `RankAtLeast` (a Hunter rank or
+  higher) and `ClearedGate` (a cleared run of a Gate rank, remembered as
+  the flag `ClearedGate:<rank>` on `DungeonService.RunCleared`). Steps go
+  in order; a step met once stays done (`QuestStep:<Id>` flag), so taking
+  the Core out does not undo it, and a D Gate cleared earlier counts as
+  soon as its quest comes up.
+- `Shared/Quest/QuestRules.advance` (pure, unit-tested) returns the new
+  flags, the quests finished just now and the current quest and step.
+  `QuestService` runs it when the profile loads and when a run is
+  cleared, the rank changes (`RankService.RankChanged`) or the server sets
+  the `Core` or `TutorialDone` attribute. A finished quest's
+  `QuestDone:<Id>` flag and its reward change the profile in one step with
+  nothing that yields in between, and `advance` never completes a quest
+  whose flag is set: each reward is given once. The profile is saved soon
+  after (`SaveSoon`). Quest progress uses the existing `Flags` table, so
+  the profile version stays 3.
+- No remote reaches `QuestService`. The client reads the `Quest` (current
+  quest id, "" when all are done) and `QuestStep` attributes and gets
+  `PlayerStateSync("QuestComplete", { Quest, Exp, Materials })`.
+- HUD (`QuestController`, replaces `WorldController`'s goal line): a
+  tracker under the area name — "Quest · <title>" and the step text, with
+  (1/2) for multi-step quests; "New goal: …" for a new step in the same
+  quest; "Quest complete: <title>" and the reward for 6 s, one after
+  another when several finish at once; hidden when all are done.
+- Server-only test tools: `QuestService:GetState`, `QuestService:ResetQuests`.
+
 ------------------------------------------------------------------------
 
 ## 12. Multiplayer and Party System
@@ -1034,6 +1068,7 @@ ReplicatedStorage
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
 │  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5] displayed value ranges
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
+│  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
@@ -1044,6 +1079,7 @@ ReplicatedStorage
 │  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line (pure)
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
+│  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
@@ -1081,7 +1117,7 @@ ServerScriptService
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
 │  ├─ RankService                        [P4-M2] Hunter rank in the profile, HunterRank attribute, promotion one step at a time; [P4-M5] trial results
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
-│  ├─ QuestService                       [P4] main quests; [P5+] daily / weekly
+│  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
 │  ├─ CraftingService                    [P5] Core crafting, material selling
 │  └─ ClassService                       [P6]
 └─ ServerModules/
@@ -1118,12 +1154,13 @@ StarterPlayer
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
 │  │  ├─ CombatController                [P1]
 │  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message
-│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3] next goal line; [P4-M4] "socket your Core" goal; [P4-M5] trial and D Gate goals
+│  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3–M5] next goal line (moved to QuestController in P4-M7)
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
 │  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages
 │  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
-│  │  └─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
+│  │  ├─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
+│  │  └─ QuestController                 [P4-M7] main quest tracker, "New goal" and "Quest complete" 
 │  └─ Hud/
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
@@ -1143,6 +1180,7 @@ PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 ├─ DungeonHud (ScreenGui)                [P3a] DungeonController
 ├─ Party (ScreenGui)                     [P3b] PartyController
 ├─ World (ScreenGui)                     [P4-M1] WorldController
+├─ Quests (ScreenGui)                    [P4-M7] QuestController
 └─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (graybox from Rojo models in src/world; real art will live in the place file)
@@ -1835,6 +1873,16 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.9.6
+- P4-M7: main quests 1–3 (§11, §29): `QuestConfig.Main` (A Hunter's
+  First Steps, Prove Yourself, Into the Gate), `Quest/QuestRules`
+  (`advance`, `checkConfig`, `describeReward`), `QuestService` (checks
+  from the profile, `ClearedGate:<rank>` flags, rewards once with
+  `QuestDone` flags, `Quest` / `QuestStep` attributes,
+  `PlayerStateSync("QuestComplete")`), the client `QuestController`
+  tracker replacing the goal line. 14 server services and 14 client
+  controllers. §14.2, §1.3.
+
 ### v0.9.5
 - P4-M6: enemy roster to three types (§8, §17.7): the Rift Spitter
   (ranged Shot that stops at walls, attacks only with sight of its
@@ -2347,7 +2395,12 @@ HUD shows the new rank, and the profile is saved early
 (`PlayerDataService:SaveSoon`). Afterwards the goal line says "Clear a D
 Rank Gate (the Outskirts, east of the Hub)" until quests (P4-M7). At
 startup `DungeonRules.checkPromotions` warns about a `PromotesTo` that is
-not a Hunter rank. QuestService replaces this goal line in P4-M7.
+not a Hunter rank.
+
+**P4-M7 implementation:** the goal line became the main quest tracker
+(§11): three main quests — tutorial and socketing the Core, the F Rank
+trial, a D Rank Gate — checked by `QuestService` on the server, each with
+a fixed reward given once.
 The Hunter rank system and the F Rank trial (a trial boss reusing the
 boss arena) are built in Phase 4, so this goal is playable.
 The tutorial Gate is an easy, unranked Gate.

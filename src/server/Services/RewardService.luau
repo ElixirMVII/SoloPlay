@@ -22,7 +22,7 @@
 	also gives a Monster Core on the player's first clear. The profile flag (Flags.TutorialDone)
 	is set in the same step as the Core is added, with nothing in between that yields, so the
 	Core is given at most once per player, ever (flags are never removed). The flag is copied
-	to the "TutorialDone" player attribute, which the client uses to show the next goal.
+	to the "TutorialDone" player attribute (P4-M7: QuestService checks the quest step then).
 
 	P4-M5: a dungeon with PromotesTo (DungeonConfig: the F Rank trial) also asks RankService to
 	promote the player. RankService promotes only to the very next rank, so the first clear by

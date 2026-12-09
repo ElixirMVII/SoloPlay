@@ -86,8 +86,24 @@ only after Phase 3c passes.
 | P4-M4 | Core socketing | 🧪 | Test with [tests/P4-M4.md](tests/P4-M4.md) after P4-M3 |
 | P4-M5 | F Rank trial and promotion | 🧪 | Test with [tests/P4-M5.md](tests/P4-M5.md) after P4-M4 |
 | P4-M6 | Enemy roster to three types | 🧪 | Test with [tests/P4-M6.md](tests/P4-M6.md) |
-| P4-M7 | Main quests 1–3 | ⏳ | `QuestService`, quest tracker |
+| P4-M7 | Main quests 1–3 | 🧪 | Test with [tests/P4-M7.md](tests/P4-M7.md) after P4-M6 |
 | P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+
+## P4-M7 checklist
+
+- [x] `QuestConfig.Main`: A Hunter's First Steps (tutorial, socket the Core), Prove Yourself
+      (F Rank trial), Into the Gate (a D Rank Gate); fixed rewards (EXP and materials)
+- [x] `Quest/QuestRules` (pure): `advance` (steps in order, met steps stay done, finished quests
+      never again), `checkConfig`, `describeReward`
+- [x] `QuestService`: checks from the profile on load, run clear (`ClearedGate:<rank>` flag), rank
+      change and the `Core` / `TutorialDone` attributes; `QuestDone` flag and reward in one step;
+      `SaveSoon`; `Quest` / `QuestStep` attributes; `PlayerStateSync("QuestComplete")`
+- [x] `QuestController` tracker under the area name (replaces `WorldController`'s goal line);
+      "New goal" and "Quest complete" with the reward
+- [x] Test tools: `QuestService:GetState`, `QuestService:ResetQuests`
+- [x] 12 new tests (307 in total); GDD v0.9.6; SETUP.md (14 services, 14 controllers); test
+      checklist in Thai ([tests/P4-M7.md](tests/P4-M7.md))
+- [ ] Developer: Studio test with tests/P4-M7.md
 
 ## P4-M6 checklist
 
