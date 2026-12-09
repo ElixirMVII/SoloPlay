@@ -5,6 +5,15 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3c-M4 Phase 3c review
+- `docs/PHASE3C_REVIEW.md` (draft until the Studio tests): isolation and trust, cleanup, no
+  rewards for bots, difficulty with 0, 1 and 2 bots, known limits.
+- Fix: a bot going to revive someone walked in a straight line and could stay stuck on a wall
+  until the downed one bled out. It now moves like following: it jumps when stuck and appears
+  next to them when stuck longer or more than 60 studs away.
+- Bots build their ray filter once per update instead of once per ray.
+- `docs/tests/P3c-M4.md`: cross-cutting test checklist (Thai).
+
 ### Added: P3c-M3 Bot revive, downed bots, scaling with bots
 - Playing solo with bots, a hit that would bring you to 0 HP downs you instead while at least one
   bot is standing; a bot comes and revives you (3 s, with its own mana: 100, 30 a revive, back at

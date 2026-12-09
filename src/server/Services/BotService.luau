@@ -145,6 +145,9 @@ local stateSync: RemoteEvent
 local bots: { Bot } = {}
 local bySession: { [string]: { Bot } } = {}
 local updateTimer = 0
+-- Built once per update (P3c-M4); nil outside an update, so a ray then sees the characters
+-- as they are now.
+local frameParams: RaycastParams? = nil
 local reviveHandler: ReviveHandler? = nil
 local reviveLimiter = RateLimiter.new(6, 3)
 local teamChanged: Signal.Signal<string> = Signal.new()
@@ -198,6 +201,10 @@ end
 
 -- Rays that only stop at walls and floors: characters, bots and enemies are ignored.
 local function rayParams(): RaycastParams
+	local cached = frameParams
+	if cached then
+		return cached
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude: { Instance } = { botsFolder }
@@ -210,6 +217,7 @@ local function rayParams(): RaycastParams
 		end
 	end
 	params.FilterDescendantsInstances = exclude
+	frameParams = params
 	return params
 end
 
@@ -222,6 +230,20 @@ end
 local function arrivalPoint(index: number, root: BasePart): Vector3
 	local slot = slotPosition(index, root)
 	return if clearPath(root.Position, slot) then slot else root.Position
+end
+
+-- Next to a downed player or bot whom the bot cannot reach on foot (P3c-M4).
+local function teleportNear(bot: Bot, point: Vector3)
+	local away = flat(bot.Root.Position - point)
+	away = if away.Magnitude < 0.1 then Vector3.xAxis else away.Unit
+	local spot = point + away * 3
+	if not clearPath(point, spot) then
+		spot = point
+	end
+	bot.Model:PivotTo(CFrame.lookAt(spot, Vector3.new(point.X, spot.Y, point.Z)))
+	bot.Root.AssemblyLinearVelocity = Vector3.zero
+	bot.Humanoid:MoveTo(spot)
+	bot.LastPosition = spot
 end
 
 local function teleport(bot: Bot, root: BasePart)
@@ -809,7 +831,8 @@ local function finishRevive(bot: Bot, target: any, facts: ReviveRules.ReviveFact
 end
 
 -- Reviving. Returns true if the bot is busy with a revive, false to fight or follow.
-local function reviveSomeone(bot: Bot, now: number): boolean
+-- `moved` is how far the bot moved since the last update.
+local function reviveSomeone(bot: Bot, now: number, moved: number): boolean
 	local cost = ReviveRules.reviveCost(bot.MaxMana, REVIVE.ManaCostFraction)
 	local enough = bot.Mana >= cost
 	local candidates, where = reviveCandidates(bot)
@@ -830,10 +853,31 @@ local function reviveSomeone(bot: Bot, now: number): boolean
 		{ Distance = distance, EnoughMana = enough, HeldSeconds = held },
 		{ ReachDistance = BotConfig.Revive.ReachDistance, HoldSeconds = REVIVE.HoldSeconds }
 	)
+	if action ~= "Approach" then
+		-- Standing still: moving starts afresh later (no stale "stuck" time).
+		bot.Brain = BotBrain.newState(now)
+	end
 	if action == "Approach" then
 		bot.ReviveStartedAt = nil
-		bot.Humanoid.WalkSpeed = BotConfig.Follow.RunSpeed
-		bot.Humanoid:MoveTo(point)
+		-- Moves like following, with the downed one as its spot: it jumps when stuck and
+		-- appears next to them if a wall is in the way or they are far (P3c-M4).
+		local nextState, move = BotBrain.step(bot.Brain, {
+			OwnerAvailable = true,
+			DistanceToOwner = (point - bot.Root.Position).Magnitude,
+			DistanceToSlot = distance,
+			Moved = moved,
+		}, now, BotConfig.Follow)
+		bot.Brain = nextState
+		if move == "Teleport" then
+			teleportNear(bot, point)
+			bot.Brain = BotBrain.newState(now)
+		else
+			bot.Humanoid.WalkSpeed = BotConfig.Follow.RunSpeed
+			bot.Humanoid:MoveTo(point)
+			if move == "Jump" then
+				bot.Humanoid.Jump = true
+			end
+		end
 	elseif action == "Wait" or action == "Hold" then
 		stop(bot)
 		face(bot, point)
@@ -918,10 +962,9 @@ local function updateBot(bot: Bot, now: number, elapsed: number)
 		refreshText(bot)
 		return
 	end
-	local reviving = reviveSomeone(bot, now)
+	local reviving = reviveSomeone(bot, now, moved)
 	refreshText(bot)
 	if reviving then
-		bot.Brain = BotBrain.newState(now)
 		return
 	end
 	if fight(bot, root, now) then
@@ -948,6 +991,7 @@ local function update(deltaTime: number)
 	end
 	local elapsed = updateTimer
 	updateTimer = 0
+	frameParams = nil
 	-- A run that ended without telling us (should not happen): its bots go too.
 	for sessionId, group in bySession do
 		local owner = group[1] and group[1].Owner
@@ -962,6 +1006,7 @@ local function update(deltaTime: number)
 			updateBot(bot, now, elapsed)
 		end
 	end
+	frameParams = nil
 end
 
 -- Bot bodies do not collide with player characters, so a bot never blocks a doorway.

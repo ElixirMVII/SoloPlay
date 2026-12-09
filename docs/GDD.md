@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.8.2
+**Document version:** 0.8.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -78,10 +78,11 @@ original worldbuilding, enemies, quests, and visual identity.
 
 - **Phase 0 (pre-production): complete.** Decisions are recorded in §3
   and §20.
-- **Phases 1 to 3b are written and wait for Studio tests** (the developer
+- **Phases 1 to 3c are written and wait for Studio tests** (the developer
   asked to keep building with the recommended options). M0 Tests 1 and 3
-  passed in Studio. Phase 3c (bots) started at the developer's request
-  before the Phase 3b tests (§17.6). Live milestone status is in `docs/TASKS.md`;
+  passed in Studio. Phase 3c (bots) was built at the developer's request
+  before the Phase 3b tests (§17.6); its review draft is
+  `docs/PHASE3C_REVIEW.md`. Live milestone status is in `docs/TASKS.md`;
   setup steps are in `docs/SETUP.md`; test checklists are in
   `docs/tests/`.
 
@@ -1690,6 +1691,13 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.8.3
+- P3c-M4: Phase 3c review draft (`docs/PHASE3C_REVIEW.md`): isolation,
+  cleanup, no rewards for bots, difficulty with 0, 1 and 2 bots, known
+  limits. Fix: a bot going to revive someone moves like following (jumps
+  when stuck, appears next to them when stuck longer or far away), so a
+  wall cannot keep it away until they bleed out (§25). §1.3 status.
+
 ### v0.8.2
 - P3c-M3: bot revive and downed bots (§9.1, §25): a solo player with a
   bot standing is downed instead of failing; bots revive the player and
@@ -2012,6 +2020,11 @@ stands downed bots back up. Each bot makes enemies stronger as half a
 player (`DungeonRules.enemyScale`: 1 bot = health x1.3, damage x1.05;
 2 bots = x1.6, x1.1). Bots never count for the Power check and get no
 rewards.
+
+**P3c-M4 review (v0.8.3):** `docs/PHASE3C_REVIEW.md`. A bot going to
+revive someone moves like following, with the downed one as its spot: it
+jumps when stuck and appears next to them when stuck longer or more than
+60 studs away, so walls never keep it from a revive.
 
 ## 26. Combat Feel (starting proposals)
 - Combo continues if the next attack is pressed within ~0.6 s after the

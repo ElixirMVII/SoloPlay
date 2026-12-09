@@ -70,7 +70,17 @@ recommended options. Test Phase 3c only after Phase 3b passes.
 | P3c-M1 | Bots: chosen at the Gate, spawn and follow | 🧪 | Test with [tests/P3c-M1.md](tests/P3c-M1.md) after P3b-M5 |
 | P3c-M2 | Bot combat | 🧪 | Test with [tests/P3c-M2.md](tests/P3c-M2.md) after P3c-M1 |
 | P3c-M3 | Bot revive, downed bots, scaling with bots | 🧪 | Test with [tests/P3c-M3.md](tests/P3c-M3.md) after P3c-M2 |
-| P3c-M4 | Phase 3c review | ⏳ | Solo with 0, 1 and 2 bots: difficulty, cleanup, no rewards for bots |
+| P3c-M4 | Phase 3c review | 🔨 | Draft in [PHASE3C_REVIEW.md](PHASE3C_REVIEW.md); cross-cutting tests in [tests/P3c-M4.md](tests/P3c-M4.md) |
+
+## P3c-M4 checklist
+
+- [x] Code review: isolation and trust, cleanup, rewards and difficulty with 0, 1 and 2 bots
+      ([PHASE3C_REVIEW.md](PHASE3C_REVIEW.md) §3–§5)
+- [x] Fix: a bot going to revive someone could stay stuck on a wall until they bled out; it
+      now moves like following (jump, then appear next to them)
+- [x] The bots' ray filter is built once per update instead of once per ray
+- [x] Cross-cutting test checklist in Thai ([tests/P3c-M4.md](tests/P3c-M4.md))
+- [ ] Developer: P3c-M1 to P3c-M3 tests, then tests/P3c-M4.md; results go into review §6
 
 ## P3c-M3 checklist
 
