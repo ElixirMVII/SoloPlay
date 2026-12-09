@@ -5,6 +5,21 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P4-M1 Overworld graybox
+- A small overworld south of the test arena (placeholder names): the **Hunter Hub**, a fenced
+  safe zone where every player now spawns, with graybox buildings; a road east to the
+  **Outskirts**, a grassy area behind cliffs with rocks, trees, six Grunts in three groups that
+  come back after defeat, and a second D Rank Gate in the far corner. The test arena has a
+  doorway in its south wall and a path to the Hub.
+- Nobody fights in a safe zone: the server refuses attacks and Spin Slash there ("No fighting in
+  a safe zone"; dodging still works), and enemies ignore players in it, so running back to the
+  Hub ends a chase.
+- The area's name shows in the top left, and "Entering Hunter Hub · Safe zone" or "Entering
+  Outskirts" when it changes.
+- New: `WorldService`, `WorldRules`, `WorldConfig`, `WorldController`; the world is
+  `src/world/Overworld.model.json` (made by `tools/gen_overworld.py`).
+- 4 new unit tests (267 in total). `docs/tests/P4-M1.md`: test checklist (Thai).
+
 ### Added: P3c-M4 Phase 3c review
 - `docs/PHASE3C_REVIEW.md` (draft until the Studio tests): isolation and trust, cleanup, no
   rewards for bots, difficulty with 0, 1 and 2 bots, known limits.

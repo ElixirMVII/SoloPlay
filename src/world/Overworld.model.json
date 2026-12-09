@@ -1,0 +1,2967 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "Ground",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "PathFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              16,
+              0.2,
+              29
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.0,
+                  0.1,
+                  85.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.55,
+              0.45
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HubFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              120,
+              0.2,
+              120
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.0,
+                  0.1,
+                  160.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.72,
+              0.7,
+              0.64
+            ],
+            "Material": "Cobblestone",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RoadFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              39,
+              0.2,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  80.5,
+                  0.1,
+                  160.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.55,
+              0.45
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "OutskirtsFloor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              240,
+              0.2,
+              240
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  220.0,
+                  0.1,
+                  160.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.38,
+              0.55,
+              0.32
+            ],
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Walls",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "PathWallWest",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              8,
+              29
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -9,
+                  4.2,
+                  85.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PathWallEast",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              8,
+              29
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  9,
+                  4.2,
+                  85.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HubWallNorthWest",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              53,
+              8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -34.5,
+                  4.2,
+                  100
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HubWallNorthEast",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              53,
+              8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  34.5,
+                  4.2,
+                  100
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HubWallSouth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              122,
+              8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.0,
+                  4.2,
+                  220
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HubWallWest",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              8,
+              120
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -60,
+                  4.2,
+                  160.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HubWallEastNorth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              8,
+              52
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  60,
+                  4.2,
+                  126.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HubWallEastSouth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              8,
+              52
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  60,
+                  4.2,
+                  194.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RoadWallNorth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              39,
+              8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  80.5,
+                  4.2,
+                  151
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RoadWallSouth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              39,
+              8,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  80.5,
+                  4.2,
+                  169
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.8,
+              0.76,
+              0.68
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CliffWestNorth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              16,
+              112
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  100,
+                  8.2,
+                  96.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.46,
+              0.41,
+              0.37
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CliffWestSouth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              16,
+              112
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  100,
+                  8.2,
+                  224.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.46,
+              0.41,
+              0.37
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CliffEast",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              16,
+              244
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  340,
+                  8.2,
+                  160.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.46,
+              0.41,
+              0.37
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CliffNorth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              240,
+              16,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  220.0,
+                  8.2,
+                  40
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.46,
+              0.41,
+              0.37
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "CliffSouth",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              240,
+              16,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  220.0,
+                  8.2,
+                  280
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.46,
+              0.41,
+              0.37
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Buildings",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "HunterAssociation",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              36,
+              18,
+              24
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30,
+                  9.2,
+                  200
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.6,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HunterAssociationRoof",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              38,
+              2,
+              26
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30,
+                  19.2,
+                  200
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.48,
+              0.27,
+              0.22
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Market",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              24,
+              12,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  35,
+                  6.2,
+                  200
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.6,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "MarketRoof",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              26,
+              2,
+              18
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  35,
+                  13.2,
+                  200
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.48,
+              0.27,
+              0.22
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Forge",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              16,
+              10,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -42,
+                  5.2,
+                  130
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.6,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "ForgeRoof",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              18,
+              2,
+              18
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -42,
+                  11.2,
+                  130
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.48,
+              0.27,
+              0.22
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Houses",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              14,
+              10,
+              14
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  42,
+                  5.2,
+                  125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.64,
+              0.6,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "HousesRoof",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              16,
+              2,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  42,
+                  11.2,
+                  125
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.48,
+              0.27,
+              0.22
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Obstacles",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "RockA",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              10,
+              6,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  150,
+                  3.2,
+                  95
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.52,
+              0.52,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RockB",
+          "className": "WedgePart",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              8,
+              5,
+              10
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  205,
+                  2.7,
+                  70
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.52,
+              0.52,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RockC",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              12,
+              8,
+              10
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  215,
+                  4.2,
+                  150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.52,
+              0.52,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RockD",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              6,
+              4,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  280,
+                  2.2,
+                  120
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.52,
+              0.52,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RockE",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              10,
+              7,
+              12
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  190,
+                  3.7,
+                  245
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.52,
+              0.52,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RockF",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              8,
+              5,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  300,
+                  2.7,
+                  190
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.52,
+              0.52,
+              0.54
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree1Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  130,
+                  5.2,
+                  60
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree1Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  130,
+                  12.2,
+                  60
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        },
+        {
+          "name": "Tree2Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  125,
+                  5.2,
+                  255
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree2Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  125,
+                  12.2,
+                  255
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        },
+        {
+          "name": "Tree3Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  175,
+                  5.2,
+                  205
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree3Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  175,
+                  12.2,
+                  205
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        },
+        {
+          "name": "Tree4Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  235,
+                  5.2,
+                  95
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree4Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  235,
+                  12.2,
+                  95
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        },
+        {
+          "name": "Tree5Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  265,
+                  5.2,
+                  160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree5Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  265,
+                  12.2,
+                  160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        },
+        {
+          "name": "Tree6Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  320,
+                  5.2,
+                  70
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree6Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  320,
+                  12.2,
+                  70
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        },
+        {
+          "name": "Tree7Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  320,
+                  5.2,
+                  270
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree7Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  320,
+                  12.2,
+                  270
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        },
+        {
+          "name": "Tree8Trunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              10,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  160,
+                  5.2,
+                  175
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.42,
+              0.3,
+              0.2
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Tree8Leaves",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              9,
+              9,
+              9
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  160,
+                  12.2,
+                  175
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.26,
+              0.46,
+              0.23
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Areas",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "HubArea",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              120,
+              40,
+              120
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.0,
+                  20.0,
+                  160.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.9,
+              0.4
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 1
+          },
+          "attributes": {
+            "AreaName": "Hunter Hub",
+            "Safe": true
+          }
+        },
+        {
+          "name": "OutskirtsArea",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              240,
+              40,
+              240
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  220.0,
+                  20.0,
+                  160.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.4,
+              0.3
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 1
+          },
+          "attributes": {
+            "AreaName": "Outskirts",
+            "Safe": false
+          }
+        },
+        {
+          "name": "TrainingGroundArea",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              140,
+              40,
+              140
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0.0,
+                  20.0,
+                  0.0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.9,
+              0.4,
+              0.3
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 1
+          },
+          "attributes": {
+            "AreaName": "Training Ground",
+            "Safe": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "EnemySpawns",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "GruntA1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  170,
+                  0.7,
+                  130
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "Grunt",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "GruntA2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  178,
+                  0.7,
+                  144
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "Grunt",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "GruntB1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  240,
+                  0.7,
+                  200
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "Grunt",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "GruntB2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  252,
+                  0.7,
+                  190
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "Grunt",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "GruntB3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  248,
+                  0.7,
+                  214
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "Grunt",
+            "FacingDegrees": 90
+          }
+        },
+        {
+          "name": "GruntC1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              4,
+              1,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  275,
+                  0.7,
+                  245
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.85,
+              0.25,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "EnemyType": "Grunt",
+            "FacingDegrees": 90
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gates",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "GateD2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              8,
+              1,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  322,
+                  0.7,
+                  230
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.59,
+              0.35,
+              1.0
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "DungeonId": "GrayboxD",
+            "FacingDegrees": 90
+          }
+        }
+      ]
+    },
+    {
+      "name": "HubSpawn",
+      "className": "SpawnLocation",
+      "properties": {
+        "Anchored": true,
+        "Locked": true,
+        "Size": [
+          6,
+          1,
+          6
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.7,
+              160
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.35,
+          0.75,
+          0.55
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Duration": 0,
+        "Neutral": true
+      }
+    }
+  ]
+}

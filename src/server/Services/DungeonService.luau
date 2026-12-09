@@ -7,8 +7,8 @@
 	Gates and dungeon runs (GDD §5.2, §9, §14.5, §29; Phase 3a).
 
 	P3a-M1:
-	  - Builds a Gate at every part in Workspace.TestArena.Gates that has a DungeonId attribute
-	    (a DungeonConfig.Dungeons key).
+	  - Builds a Gate at every part in Workspace.TestArena.Gates (and, from P4-M1,
+	    Workspace.Overworld.Gates) that has a DungeonId attribute (a DungeonConfig.Dungeons key).
 	  - A player holds the Gate's ProximityPrompt. Roblox fires Triggered on the server with the
 	    player, so no custom remote is needed. The server then checks everything itself
 	    (DungeonRules.checkEntry): rate limit, profile loaded, not already in a run, alive,
@@ -135,6 +135,8 @@ type Session = {
 }
 
 local GATE_WAIT_SECONDS = 10
+-- Workspace children whose Gates folder is read at startup (P4-M1: the overworld too).
+local GATE_PLACES = { "TestArena", "Overworld" }
 -- After a failed run the area stays until the player has respawned (Players.RespawnTime is
 -- 5 s by default), so their camera does not watch the dungeon disappear.
 local FAILED_CLEANUP_SECONDS = 6
@@ -769,13 +771,8 @@ local function onBotsTriggered(gate: GateEntry, player: Player)
 	notice(player, "BotChoice", { Count = choice })
 end
 
-local function setUpGates()
-	local arena = workspace:WaitForChild("TestArena", GATE_WAIT_SECONDS)
-	local markers = arena and arena:FindFirstChild("Gates")
-	if not markers then
-		warn("[VOIDRA][Dungeon] Workspace.TestArena.Gates not found; no Gates built")
-		return
-	end
+-- Builds a Gate at every marker in `markers`. Returns how many were built.
+local function setUpGatesIn(markers: Instance): number
 	local count = 0
 	for _, marker in markers:GetChildren() do
 		local dungeonId = marker:GetAttribute("DungeonId")
@@ -800,6 +797,20 @@ local function setUpGates()
 			count += 1
 		else
 			warn(`[VOIDRA][Dungeon] Gate marker {marker.Name}: unknown DungeonId or rank`)
+		end
+	end
+	return count
+end
+
+local function setUpGates()
+	local count = 0
+	for _, placeName in GATE_PLACES do
+		local place = workspace:WaitForChild(placeName, GATE_WAIT_SECONDS)
+		local markers = place and place:FindFirstChild("Gates")
+		if markers then
+			count += setUpGatesIn(markers)
+		else
+			warn(`[VOIDRA][Dungeon] Workspace.{placeName}.Gates not found; no Gates built there`)
 		end
 	end
 	print(`[VOIDRA][Dungeon] Built {count} Gate(s)`)

@@ -35,6 +35,11 @@
 	Ally). An ally's hits go through ApplyDamage with its player as the attacker (EXP) and the
 	ally as the one the enemy turns on. GetFighters lists the living enemies of a run for the
 	bots, and DangerAt tells a bot how to step out of a red area.
+
+	P4-M1: enemies also spawn at the markers in Workspace.Overworld.EnemySpawns (the
+	Outskirts). A marker's FacingDegrees attribute turns the enemy as it spawns (0 = facing -Z,
+	90 = facing -X, like a Gate); without it the enemy faces the middle of the test arena.
+	A player in a safe zone (WorldService, the Hunter Hub) is never noticed, chased or hit.
 ]]
 
 local Players = game:GetService("Players")
@@ -53,6 +58,7 @@ local EnemyAttacks = require(ServerScriptService.ServerModules.EnemyAttacks)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
+local WorldService = require(script.Parent.WorldService)
 
 type Combatant = CombatantRegistry.Combatant
 
@@ -107,6 +113,8 @@ export type EnemyScale = {
 }
 
 local SPAWN_WAIT_SECONDS = 10
+-- Workspace children whose EnemySpawns folder is read at startup (P4-M1: the overworld too).
+local SPAWN_PLACES = { "TestArena", "Overworld" }
 -- Boss hit areas reach this high above the ground (studs).
 local ATTACK_HEIGHT = 8
 -- A charging enemy stops this far before a wall (studs).
@@ -148,8 +156,8 @@ local function playerContext(player: Player): string
 	return PlayerCombatState.getContext(player, CombatConfig.DefaultContextId)
 end
 
--- The player's character root, if they are still in the game, alive and not downed
--- (P3b-M3: enemies ignore downed players).
+-- The player's character root, if they are still in the game, alive, not downed (P3b-M3:
+-- enemies ignore downed players) and not in a safe zone (P4-M1).
 local function livingRoot(player: Player?): BasePart?
 	if not player or player.Parent ~= Players or PlayerCombatState.isDowned(player) then
 		return nil
@@ -158,6 +166,9 @@ local function livingRoot(player: Player?): BasePart?
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+		if WorldService:IsSafePosition(root.Position) then
+			return nil
+		end
 		return root
 	end
 	return nil
@@ -280,6 +291,17 @@ end
 
 local function groundUnder(marker: BasePart): Vector3
 	return marker.Position - Vector3.new(0, marker.Size.Y / 2, 0)
+end
+
+-- The point an enemy spawned at `marker` looks towards: FacingDegrees turns it (0 = facing -Z,
+-- 90 = facing -X). Without the attribute it faces the middle of the test arena (Phase 1).
+local function facingPoint(marker: BasePart): Vector3
+	local degrees = marker:GetAttribute("FacingDegrees")
+	if type(degrees) ~= "number" or degrees ~= degrees or math.abs(degrees) == math.huge then
+		return Vector3.zero
+	end
+	local radians = math.rad(degrees)
+	return groundUnder(marker) + Vector3.new(-math.sin(radians), 0, -math.cos(radians)) * 10
 end
 
 local function spawnDummy(groundPosition: Vector3, contextId: string, otherContextLabel: boolean): Combatant
@@ -548,6 +570,7 @@ local function playersInBox(enemy: Enemy, cframe: CFrame, size: Vector3): { [Pla
 			and not found[player]
 			and playerContext(player) == enemy.record.ContextId
 			and not PlayerCombatState.isDowned(player)
+			and not WorldService:IsInSafeZone(player)
 		then
 			local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid.Health > 0 then
@@ -837,25 +860,28 @@ end
 
 -- Runs once after every service has finished Init(). Connect events and start loops here.
 function EnemyService:Start()
-	local arena = workspace:WaitForChild("TestArena", SPAWN_WAIT_SECONDS)
-	local spawns = arena and arena:FindFirstChild("EnemySpawns")
-	if not spawns then
-		warn("[VOIDRA][Enemy] Workspace.TestArena.EnemySpawns not found; no enemies spawned")
-		return
-	end
+	-- The test arena (Phase 1) and the overworld (P4-M1) both have an EnemySpawns folder.
 	local counts = { TrainingDummy = 0, Grunt = 0 }
-	for _, marker in spawns:GetChildren() do
-		if marker:IsA("BasePart") then
-			local enemyType = marker:GetAttribute("EnemyType")
-			local contextId = markerContext(marker)
-			local otherContext = contextId ~= CombatConfig.DefaultContextId
-			if enemyType == "TrainingDummy" then
-				spawnDummy(groundUnder(marker), contextId, otherContext)
-				counts.TrainingDummy += 1
-			elseif enemyType == "Grunt" then
-				-- Face the middle of the arena when it spawns; arena grunts come back after defeat.
-				spawnFighter("Grunt", groundUnder(marker), Vector3.zero, contextId, true, otherContext)
-				counts.Grunt += 1
+	for _, placeName in SPAWN_PLACES do
+		local place = workspace:WaitForChild(placeName, SPAWN_WAIT_SECONDS)
+		local spawns = place and place:FindFirstChild("EnemySpawns")
+		if not spawns then
+			warn(`[VOIDRA][Enemy] Workspace.{placeName}.EnemySpawns not found; no enemies spawned there`)
+			continue
+		end
+		for _, marker in spawns:GetChildren() do
+			if marker:IsA("BasePart") then
+				local enemyType = marker:GetAttribute("EnemyType")
+				local contextId = markerContext(marker)
+				local otherContext = contextId ~= CombatConfig.DefaultContextId
+				if enemyType == "TrainingDummy" then
+					spawnDummy(groundUnder(marker), contextId, otherContext)
+					counts.TrainingDummy += 1
+				elseif enemyType == "Grunt" then
+					-- Grunts outside dungeons come back after defeat.
+					spawnFighter("Grunt", groundUnder(marker), facingPoint(marker), contextId, true, otherContext)
+					counts.Grunt += 1
+				end
 			end
 		end
 	end

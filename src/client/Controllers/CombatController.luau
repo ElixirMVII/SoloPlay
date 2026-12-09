@@ -20,10 +20,14 @@
 	Skill1ReadyAt). Short visuals (swing box, spin ring) play at once on this device only.
 	Animations (AnimationController) also start at once; other players see them too.
 
+	P4-M1: in a safe zone (the server's SafeZone player attribute, the Hunter Hub) attacks and
+	the skill are not sent at all; dodging still works. The server checks the position itself.
+
 	Signals for the HUD:
 	  AttackResult(action, step, hits)  the server resolved one of our attacks
 	  Rejected(reason)                  the server refused a request
-	  Blocked(action, reason)           this client did not send (reason: "Cooldown", "NotEnoughMana")
+	  Blocked(action, reason)           this client did not send (reason: "Cooldown", "NotEnoughMana",
+	                                    "SafeZone")
 	  Evaded()                          an enemy hit landed during our dodge and did no damage
 ]]
 
@@ -201,7 +205,16 @@ local function sendAttack(): boolean
 	return true
 end
 
+-- True in a safe zone, as the server last told us (P4-M1). The server checks again.
+local function inSafeZone(): boolean
+	return localPlayer:GetAttribute("SafeZone") == true
+end
+
 local function onBasicAttack()
+	if inSafeZone() then
+		blocked:Fire("BasicAttack", "SafeZone")
+		return
+	end
 	if sendAttack() or bufferedAttack then
 		return
 	end
@@ -302,6 +315,10 @@ local function onSkill1()
 	local root = getRoot()
 	local humanoid = getHumanoid()
 	if not remote or not root or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if inSafeZone() then
+		blocked:Fire("Skill1", "SafeZone")
 		return
 	end
 	if not isReady("Skill1") then

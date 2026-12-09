@@ -72,6 +72,40 @@ recommended options. Test Phase 3c only after Phase 3b passes.
 | P3c-M3 | Bot revive, downed bots, scaling with bots | 🧪 | Test with [tests/P3c-M3.md](tests/P3c-M3.md) after P3c-M2 |
 | P3c-M4 | Phase 3c review | 🔨 | Draft in [PHASE3C_REVIEW.md](PHASE3C_REVIEW.md); cross-cutting tests in [tests/P3c-M4.md](tests/P3c-M4.md) |
 
+## Phase 4 — World vertical slice
+
+Started at the developer's request while Phases 1–3 wait for Studio tests (GDD §17.7), with the
+recommended options. Names of places, enemies, bosses and Cores are placeholders. Test Phase 4
+only after Phase 3c passes.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P4-M1 | Overworld graybox: Hub and Outskirts | 🧪 | Test with [tests/P4-M1.md](tests/P4-M1.md) after P3c-M4 |
+| P4-M2 | Hunter rank and profile version 3 | ⏳ | Rank Zero, one-time flags, Cores in the profile |
+| P4-M3 | Tutorial Gate and the first Core | ⏳ | First 5 minutes (GDD §29) |
+| P4-M4 | Core socketing | ⏳ | Three Cores; the tutorial Core works |
+| P4-M5 | F Rank trial and promotion | ⏳ | Promotion exactly once |
+| P4-M6 | Enemy roster to three types | ⏳ | A ranged enemy and a fast charger |
+| P4-M7 | Main quests 1–3 | ⏳ | `QuestService`, quest tracker |
+| P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+
+## P4-M1 checklist
+
+- [x] `Workspace.Overworld` graybox (`tools/gen_overworld.py`): path, Hunter Hub, road, Outskirts
+      with cliffs, rocks, trees, 6 Grunt markers and a second D Rank Gate; test arena south doorway
+- [x] `WorldRules` (pure): which area a position is in, safe areas win where boxes overlap;
+      4 unit tests (267 in total)
+- [x] `WorldService`: reads `Overworld/Areas`, `HubSpawn` as everyone's `RespawnLocation`,
+      `AreaName` / `SafeZone` player attributes 5 times a second, warns about rotated boxes
+- [x] No combat in a safe area: `CombatService` refuses BasicAttack / Skill1 (`SafeZone`),
+      enemies neither target nor hit players there; the client does not send them
+- [x] Enemies spawn from `Overworld/EnemySpawns` too (marker `FacingDegrees`); Gates are built
+      from `Overworld/Gates` too
+- [x] `WorldController`: area name label (top left), "Entering …" message
+- [x] SETUP (12 server / 13 client modules, Explorer tree, spawn note), GDD v0.9.0, test
+      checklist in Thai ([tests/P4-M1.md](tests/P4-M1.md))
+- [ ] Developer: Studio test with tests/P4-M1.md
+
 ## P3c-M4 checklist
 
 - [x] Code review: isolation and trust, cleanup, rewards and difficulty with 0, 1 and 2 bots

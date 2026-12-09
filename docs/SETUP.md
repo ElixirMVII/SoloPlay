@@ -141,6 +141,9 @@ ReplicatedStorage
 └─ Shared
    └─ Util
       └─ Loader
+Workspace
+├─ Overworld        (Hunter Hub, ถนน และ Outskirts — P4-M1)
+└─ TestArena        (สนามทดสอบ อยู่ทางเหนือของ Hub)
 ServerScriptService
 ├─ Bootstrap
 ├─ ServerConfig
@@ -156,7 +159,8 @@ ServerScriptService
    ├─ PowerService
    ├─ ProgressionService
    ├─ ReviveService
-   └─ RewardService
+   ├─ RewardService
+   └─ WorldService
 StarterPlayer
 └─ StarterPlayerScripts
    ├─ ClientBootstrap
@@ -172,7 +176,8 @@ StarterPlayer
    │  ├─ ReviveController
    │  ├─ StatsController
    │  ├─ TargetLockController
-   │  └─ TouchControlsController
+   │  ├─ TouchControlsController
+   │  └─ WorldController
    └─ Hud
       ├─ DungeonHud
       ├─ InventoryPanel
@@ -183,6 +188,11 @@ StarterPlayer
       └─ Windows
 ```
 (รายการนี้ตรงกับโค้ดล่าสุด ถ้าทดสอบ milestone เก่า บางชื่ออาจยังไม่มีซึ่งปกติ)
+
+> **ตั้งแต่ P4-M1 ผู้เล่นเกิดที่ Hunter Hub** (ลานหินทางใต้ของสนามทดสอบ) ไม่ได้เกิดกลางสนามทดสอบแล้ว
+> Test checklist ของ milestone เก่าที่บอกให้ "ยืนในสนาม" ให้เดินขึ้นเหนือจาก Hub ผ่านทางเดินเข้าประตูกำแพงใต้ของสนามก่อน
+> (ประมาณ 10 วินาที) ถ้าใน place ยังมี **SpawnLocation** เดิมจาก template Baseplate อยู่กลางสนาม จะลบหรือเก็บไว้ก็ได้
+> เพราะ server บังคับให้เกิดที่ `Workspace.Overworld.HubSpawn` อยู่แล้ว
 
 ---
 
@@ -197,54 +207,58 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/11 PlayerDataService
-[VOIDRA][Server] Init 2/11 EnemyService
-[VOIDRA][Server] Init 3/11 ProgressionService
-[VOIDRA][Server] Init 4/11 InventoryService
-[VOIDRA][Server] Init 5/11 PowerService
-[VOIDRA][Server] Init 6/11 CombatService
-[VOIDRA][Server] Init 7/11 PartyService
-[VOIDRA][Server] Init 8/11 DungeonService
-[VOIDRA][Server] Init 9/11 BotService
-[VOIDRA][Server] Init 10/11 ReviveService
-[VOIDRA][Server] Init 11/11 RewardService
-[VOIDRA][Server] Start 1/11 PlayerDataService
-[VOIDRA][Server] Start 2/11 EnemyService
-[VOIDRA][Server] Start 3/11 ProgressionService
-[VOIDRA][Server] Start 4/11 InventoryService
-[VOIDRA][Server] Start 5/11 PowerService
-[VOIDRA][Server] Start 6/11 CombatService
-[VOIDRA][Server] Start 7/11 PartyService
-[VOIDRA][Server] Start 8/11 DungeonService
-[VOIDRA][Server] Start 9/11 BotService
-[VOIDRA][Server] Start 10/11 ReviveService
-[VOIDRA][Server] Start 11/11 RewardService
-[VOIDRA][Server] Ready: 11 module(s) in 0.000 s
-[VOIDRA][Client] Init 1/12 InputController
-[VOIDRA][Client] Init 2/12 TouchControlsController
-[VOIDRA][Client] Init 3/12 CameraController
-[VOIDRA][Client] Init 4/12 TargetLockController
-[VOIDRA][Client] Init 5/12 AnimationController
-[VOIDRA][Client] Init 6/12 CombatController
-[VOIDRA][Client] Init 7/12 HudController
-[VOIDRA][Client] Init 8/12 StatsController
-[VOIDRA][Client] Init 9/12 InventoryController
-[VOIDRA][Client] Init 10/12 DungeonController
-[VOIDRA][Client] Init 11/12 PartyController
-[VOIDRA][Client] Init 12/12 ReviveController
-[VOIDRA][Client] Start 1/12 InputController
-[VOIDRA][Client] Start 2/12 TouchControlsController
-[VOIDRA][Client] Start 3/12 CameraController
-[VOIDRA][Client] Start 4/12 TargetLockController
-[VOIDRA][Client] Start 5/12 AnimationController
-[VOIDRA][Client] Start 6/12 CombatController
-[VOIDRA][Client] Start 7/12 HudController
-[VOIDRA][Client] Start 8/12 StatsController
-[VOIDRA][Client] Start 9/12 InventoryController
-[VOIDRA][Client] Start 10/12 DungeonController
-[VOIDRA][Client] Start 11/12 PartyController
-[VOIDRA][Client] Start 12/12 ReviveController
-[VOIDRA][Client] Ready: 12 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/12 PlayerDataService
+[VOIDRA][Server] Init 2/12 WorldService
+[VOIDRA][Server] Init 3/12 EnemyService
+[VOIDRA][Server] Init 4/12 ProgressionService
+[VOIDRA][Server] Init 5/12 InventoryService
+[VOIDRA][Server] Init 6/12 PowerService
+[VOIDRA][Server] Init 7/12 CombatService
+[VOIDRA][Server] Init 8/12 PartyService
+[VOIDRA][Server] Init 9/12 DungeonService
+[VOIDRA][Server] Init 10/12 BotService
+[VOIDRA][Server] Init 11/12 ReviveService
+[VOIDRA][Server] Init 12/12 RewardService
+[VOIDRA][Server] Start 1/12 PlayerDataService
+[VOIDRA][Server] Start 2/12 WorldService
+[VOIDRA][Server] Start 3/12 EnemyService
+[VOIDRA][Server] Start 4/12 ProgressionService
+[VOIDRA][Server] Start 5/12 InventoryService
+[VOIDRA][Server] Start 6/12 PowerService
+[VOIDRA][Server] Start 7/12 CombatService
+[VOIDRA][Server] Start 8/12 PartyService
+[VOIDRA][Server] Start 9/12 DungeonService
+[VOIDRA][Server] Start 10/12 BotService
+[VOIDRA][Server] Start 11/12 ReviveService
+[VOIDRA][Server] Start 12/12 RewardService
+[VOIDRA][Server] Ready: 12 module(s) in 0.000 s
+[VOIDRA][Client] Init 1/13 InputController
+[VOIDRA][Client] Init 2/13 TouchControlsController
+[VOIDRA][Client] Init 3/13 CameraController
+[VOIDRA][Client] Init 4/13 TargetLockController
+[VOIDRA][Client] Init 5/13 AnimationController
+[VOIDRA][Client] Init 6/13 CombatController
+[VOIDRA][Client] Init 7/13 HudController
+[VOIDRA][Client] Init 8/13 WorldController
+[VOIDRA][Client] Init 9/13 StatsController
+[VOIDRA][Client] Init 10/13 InventoryController
+[VOIDRA][Client] Init 11/13 DungeonController
+[VOIDRA][Client] Init 12/13 PartyController
+[VOIDRA][Client] Init 13/13 ReviveController
+[VOIDRA][Client] Start 1/13 InputController
+[VOIDRA][Client] Start 2/13 TouchControlsController
+[VOIDRA][Client] Start 3/13 CameraController
+[VOIDRA][Client] Start 4/13 TargetLockController
+[VOIDRA][Client] Start 5/13 AnimationController
+[VOIDRA][Client] Start 6/13 CombatController
+[VOIDRA][Client] Start 7/13 HudController
+[VOIDRA][Client] Start 8/13 WorldController
+[VOIDRA][Client] Start 9/13 StatsController
+[VOIDRA][Client] Start 10/13 InventoryController
+[VOIDRA][Client] Start 11/13 DungeonController
+[VOIDRA][Client] Start 12/13 PartyController
+[VOIDRA][Client] Start 13/13 ReviveController
+[VOIDRA][Client] Ready: 13 module(s) in 0.000 s
 ```
 
    ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้มสองบรรทัด

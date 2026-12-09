@@ -4,7 +4,8 @@ Usage (from the repository root):  python3 tools/gen_test_arena.py src/world/Tes
 Claude uses this to rebuild the arena; the developer does not need to run it.
 
 The arena sits on the Baseplate template (top surface at y = 0), centred on the
-origin so the template's SpawnLocation is inside it.
+origin so the template's SpawnLocation is inside it. Since P4-M1 the south wall has a
+doorway to the Hunter Hub (tools/gen_overworld.py); players spawn in the Hub.
 """
 import json
 import sys
@@ -18,6 +19,7 @@ PLATFORM = [0.45, 0.55, 0.62]
 MARKER_DUMMY = [0.90, 0.75, 0.20]
 MARKER_ENEMY = [0.85, 0.25, 0.25]
 MARKER_OTHER_CONTEXT = [0.60, 0.35, 0.85]
+MARKER_GATE = [0.59, 0.35, 1.0]
 
 
 def part(name, size, pos, color, class_name="Part", collide=True, transparency=0.0, attributes=None):
@@ -48,10 +50,13 @@ def folder(name, children):
 HALF = 70  # arena is 140 x 140 studs
 H = 14  # wall height
 T = 2  # wall thickness
+DOOR = 8  # half width of the doorway to the Hub in the south wall (P4-M1)
 
+south_length = HALF + T / 2 - DOOR  # from the corner to the doorway
 walls = [
     part("NorthWall", [2 * HALF + T, H, T], [0, H / 2, -HALF], WALL),
-    part("SouthWall", [2 * HALF + T, H, T], [0, H / 2, HALF], WALL),
+    part("SouthWallWest", [south_length, H, T], [-(DOOR + south_length / 2), H / 2, HALF], WALL),
+    part("SouthWallEast", [south_length, H, T], [DOOR + south_length / 2, H / 2, HALF], WALL),
     part("EastWall", [T, H, 2 * HALF + T], [HALF, H / 2, 0], WALL),
     part("WestWall", [T, H, 2 * HALF + T], [-HALF, H / 2, 0], WALL),
 ]
@@ -90,6 +95,13 @@ spawns = [
          transparency=0.6, attributes={"EnemyType": "TrainingDummy", "ContextId": "OtherContext"}),
 ]
 
+# P3a-M1: the D Rank Gate (DungeonService builds it on this marker). A second D Gate stands in
+# the Outskirts since P4-M1; this one stays for the earlier tests.
+gates = [
+    part("GateD1", [8, 1, 8], [55, 0.5, 5], MARKER_GATE, collide=False, transparency=0.6,
+         attributes={"DungeonId": "GrayboxD", "FacingDegrees": 90}),
+]
+
 arena = {
     "className": "Folder",
     "children": [
@@ -97,6 +109,7 @@ arena = {
         folder("Corridor", corridor),
         folder("Obstacles", obstacles),
         folder("EnemySpawns", spawns),
+        folder("Gates", gates),
     ],
 }
 

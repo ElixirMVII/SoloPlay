@@ -66,6 +66,7 @@ local COMBAT_MESSAGES: { [string]: string } = {
 	NotEnoughMana = "Not enough mana",
 	DodgeCooldown = "Dodge is not ready",
 	Skill1Cooldown = "Skill is not ready",
+	SafeZone = "No fighting in a safe zone", -- P4-M1: the client or the server refused
 }
 
 -- Messages for lock events. Releases the player asked for show nothing.

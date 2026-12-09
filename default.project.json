@@ -21,6 +21,9 @@
     "Workspace": {
       "TestArena": {
         "$path": "src/world/TestArena.model.json"
+      },
+      "Overworld": {
+        "$path": "src/world/Overworld.model.json"
       }
     }
   }

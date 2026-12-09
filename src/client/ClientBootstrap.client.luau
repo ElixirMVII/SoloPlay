@@ -33,6 +33,7 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"AnimationController",
 	"CombatController",
 	"HudController",
+	"WorldController", -- area label and "Entering ..." messages (Phase 4); uses HudController
 	"StatsController", -- character screen; uses InputController
 	"InventoryController", -- bag screen; uses InputController
 	"DungeonController", -- Gate card and dungeon run banner; uses HudController

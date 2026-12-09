@@ -53,20 +53,67 @@
           }
         },
         {
-          "name": "SouthWall",
+          "name": "SouthWallWest",
           "className": "Part",
           "properties": {
             "Anchored": true,
             "Locked": true,
             "Size": [
-              142,
+              63.0,
               14,
               2
             ],
             "CFrame": {
               "CFrame": {
                 "position": [
-                  0,
+                  -39.5,
+                  7.0,
+                  70
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.55,
+              0.58
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SouthWallEast",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              63.0,
+              14,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  39.5,
                   7.0,
                   70
                 ],

@@ -22,11 +22,12 @@ Remotes.createAll()
 
 Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"PlayerDataService", -- loads and saves player profiles (Phase 2)
-	"EnemyService", -- enemies and their health
+	"WorldService", -- overworld areas, safe zone and Hub spawn (Phase 4)
+	"EnemyService", -- enemies and their health; uses WorldService (no fighting in safe zones)
 	"ProgressionService", -- EXP and levels; uses PlayerDataService and EnemyService
 	"InventoryService", -- items and equipment; uses PlayerDataService
 	"PowerService", -- Power from level, attributes and equipment
-	"CombatService", -- uses EnemyService to apply damage
+	"CombatService", -- uses EnemyService to apply damage and WorldService for safe zones
 	"PartyService", -- parties in this server (Phase 3b)
 	"DungeonService", -- Gates and dungeon runs (Phase 3a); uses EnemyService and PowerService
 	"BotService", -- bot companions in solo runs (Phase 3c); uses DungeonService and EnemyService

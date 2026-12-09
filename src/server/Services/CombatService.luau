@@ -14,7 +14,8 @@
 	  2. argument count          BadArgCount     (1 or 2 values; an extra "damage" value fails)
 	  3. action name             BadAction / UnknownAction
 	  4. target id type          BadTargetId     (nil or a short string; numbers, NaN, tables fail)
-	  5. character alive         NoCharacter / Dead
+	  5. character alive         NoCharacter / Dead / Downed
+	     not in a safe zone      SafeZone        (P4-M1; BasicAttack and Skill1 only)
 	  6. action rules
 	       BasicAttack: TooSoon, then the target checks
 	                    (UnknownTarget, TargetDead, WrongContext, TargetOutOfRange)
@@ -53,6 +54,7 @@ local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombat
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
 local TargetValidator = require(ServerScriptService.ServerModules.TargetValidator)
 local EnemyService = require(script.Parent.EnemyService)
+local WorldService = require(script.Parent.WorldService)
 
 local MAX_ACTION_NAME_LENGTH = 32
 local MAX_TARGET_ID_LENGTH = 16
@@ -320,6 +322,12 @@ local function onCombatAction(player: Player, ...: unknown)
 	-- A downed player cannot act (P3b-M3).
 	if PlayerCombatState.isDowned(player) then
 		reject(player, "Downed")
+		return
+	end
+
+	-- Nobody fights in a safe zone (P4-M1, the Hunter Hub). Dodging is still allowed.
+	if actionName ~= "Dodge" and WorldService:IsSafePosition(root.Position) then
+		reject(player, "SafeZone", string.format(" action=%q", actionName :: string))
 		return
 	end
 
