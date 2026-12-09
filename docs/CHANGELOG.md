@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P5-M2 Core crafting at the Forge
+- The **Forge's anvil** in front of the Forge in the Hunter Hub: use "Craft Cores" to open the
+  **Forge** screen. Craft any of the three Monster Cores (Echo, Ember, Quake) for 9 Magic Stone,
+  6 Monster Remains and 60 Gold each (placeholder numbers). Crafted Cores socket like the
+  tutorial's.
+- The screen shows your Gold, materials and Core count, what each Core does and costs, and
+  greys out Craft when you cannot pay or already own 50 Cores.
+- The server checks every craft (how often, the values, standing at the anvil, the Core limit,
+  enough materials and Gold), then takes the cost and gives the Core in one step.
+- 8 new unit tests (334 in total). Test with `docs/tests/P5-M2.md` (Thai).
+
 ### Added: P5-M1 Gold and selling
 - **Gold** (placeholder name), the first currency. Every player starts with 0; saves from before
   this update keep everything and get 0 Gold (profile version 4).

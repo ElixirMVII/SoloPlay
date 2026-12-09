@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.0
+**Document version:** 0.10.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -97,7 +97,7 @@ original worldbuilding, enemies, quests, and visual identity.
   session from spawn to the third quest).
 - **Phase 5 has started** at the developer's request while the Phase 1–4
   tests wait (§17.8). P5-M1 (Gold and selling at the Market, profile
-  version 4) is written.
+  version 4) and P5-M2 (Core crafting at the Forge) are written.
 
 ------------------------------------------------------------------------
 
@@ -1075,7 +1075,7 @@ ReplicatedStorage
 │  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5] displayed value ranges
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
 │  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards
-│  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range
+│  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range
 │  │  └─ ClassConfig                     [P6]
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
@@ -1088,6 +1088,7 @@ ReplicatedStorage
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
+│  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks (pure)
 │  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
@@ -1105,7 +1106,7 @@ ReplicatedStorage
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4-M4] ("SocketCore", coreId) / ("UnsocketCore")
    ├─ DungeonRequest    RemoteEvent C→S  not needed so far: Gate entry, party entry and the bot choice (P3c) are ProximityPrompts
    ├─ PartyRequest      RemoteEvent C→S  [P3b] invite / accept / decline / leave / kick / sync
-   └─ CraftingRequest   RemoteEvent C→S  [P5-M1] ("Sell", materialType, amount); [P5-M2] craft Core
+   └─ CraftingRequest   RemoteEvent C→S  [P5-M1] ("Sell", materialType, amount); [P5-M2] ("Craft", coreType)
 
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
@@ -1127,7 +1128,7 @@ ServerScriptService
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
 │  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
 │  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, call a service method); listed last
-│  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] Core crafting
+│  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic)
 │  └─ ClassService                       [P6]
 └─ ServerModules/
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
@@ -1172,13 +1173,14 @@ StarterPlayer
 │  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
 │  │  ├─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
 │  │  ├─ QuestController                 [P4-M7] main quest tracker, "New goal" and "Quest complete" 
-│  │  └─ ShopController                  [P5-M1] Market screen: sell materials, sale results; closes when walking away
+│  │  └─ ShopController                  [P5-M1] Market screen: sell materials, sale results; closes when walking away; [P5-M2] Forge screen
 │  └─ Hud/
 │     ├─ StatusBars                      [P1] HP bar, mana bar, cooldown slots (drawn for HudController)
 │     ├─ StatsPanel                      [P2] character screen and "Stats" button (drawn for StatsController)
 │     ├─ InventoryPanel                  [P2] bag screen and "Bag" button (drawn for InventoryController); [P4-M4] "Cores" button
 │     ├─ CorePanel                       [P4-M4] Monster Core screen: socket, owned Cores (drawn for InventoryController)
 │     ├─ MarketPanel                     [P5-M1] Market screen: Gold, prices, Sell 1 / Sell all (drawn for ShopController)
+│     ├─ ForgePanel                      [P5-M2] Forge screen: Gold, materials, Core count, recipes and Craft buttons (drawn for ShopController)
 │     ├─ Windows                         [P2] one full screen open at a time
 │     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController)
 │     ├─ PartyPanel                      [P3b] party screen and "Party" button (drawn for PartyController)
@@ -1194,13 +1196,13 @@ PlayerGui  (built at runtime by controllers; no StarterGui UI in Phase 1)
 ├─ Party (ScreenGui)                     [P3b] PartyController
 ├─ World (ScreenGui)                     [P4-M1] WorldController
 ├─ Quests (ScreenGui)                    [P4-M7] QuestController
-├─ Market (ScreenGui)                    [P5-M1] ShopController
+├─ Shops (ScreenGui)                     [P5-M1] ShopController: Market screen; [P5-M2] Forge screen
 └─ TouchControls (ScreenGui)             [P1] TouchControlsController
 
 Workspace                                (graybox from Rojo models in src/world; real art will live in the place file)
 ├─ TestArena/  (+ EnemySpawns/, Gates/)  [P1] graybox, built by Rojo from src/world; [P3a] Gate marker
 ├─ Overworld/  (Ground, Walls, Buildings, Obstacles, Areas, EnemySpawns, Gates, Shops, HubSpawn)
-│                                        [P4-M1] graybox Hub and Outskirts, built by Rojo from src/world; [P4-M6] Spitter and Hound spawns; [P5-M1] Shops/MarketCounter
+│                                        [P4-M1] graybox Hub and Outskirts, built by Rojo from src/world; [P4-M6] Spitter and Hound spawns; [P5-M1] Shops/MarketCounter; [P5-M2] Shops/ForgeAnvil
 └─ Runtime/
    ├─ Enemies/                           [P1] spawned by the server (dungeon enemies too)
    ├─ Gates/                             [P3a] Gate portals built at the TestArena markers; [P4-M1] and the Overworld markers
@@ -1925,6 +1927,14 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.10.1
+- P5-M2: Core crafting at the Forge (§17.8, §24): `EconomyConfig`
+  recipes (every Core: 9 Magic Stone, 6 Monster Remains, 60 Gold),
+  `Economy/CraftRules`, `CraftingRequest("Craft", coreType)` (atomic with
+  the Core grant, rate-limited, distance-checked), the Forge's anvil in
+  `Overworld/Shops`, the client Forge screen (`ForgePanel`); the shop
+  screens' ScreenGui is now `Shops`. §1.3, §14.2.
+
 ### v0.10.0
 - P5-M1: Gold and selling (§17.8, §24): profile version 4 (`Gold`,
   migrated from v3), `EconomyConfig` (prices, Gold limit, Market range),
@@ -2338,6 +2348,23 @@ player has enough, Gold stays under `EconomyConfig.MaxGold`), then takes
 the materials and adds the Gold in one step that does not yield. Prices:
 Magic Stone 5, Monster Remains 8. Gold shows in the bag's materials line
 and on the Market screen. Crafting at the Forge comes in P5-M2.
+
+**P5-M2 implementation:** players craft Monster Cores at the Forge's
+anvil in the Hunter Hub (`Overworld/Shops/ForgeAnvil`, outside the
+Forge's east wall). Its `ProximityPrompt` ("Craft Cores") opens the Forge
+screen, which lists every recipe (`EconomyConfig.CoreRecipes`, in
+`RecipeOrder`); `CraftingRequest("Craft", coreType)` crafts one. Every
+Core costs 9 Magic Stone, 6 Monster Remains and 60 Gold for now (the
+tutorial's Echo Core can be crafted again too). The server checks the rate
+limit, the values, that the player stands within
+`EconomyConfig.ForgeRange` (16 studs) of the anvil, and
+`CraftRules.craft` (a recipe exists, fewer than `CoreConfig.MaxCores`
+Cores, enough materials and Gold). Then, in one step that does not
+yield, it takes the cost and grants the Core with
+`InventoryService:GrantCore`; if that still refuses, the cost is put back
+before anything else runs. Crafted Cores are the same as the tutorial's
+until P5-M3 adds quality. The client greys out Craft buttons it cannot
+use with the same `CraftRules.craft`, but the server decides.
 
 ## 25. Bot Companions (Phase 3c)
 - Optional. A player with no party may add bots or play true solo.

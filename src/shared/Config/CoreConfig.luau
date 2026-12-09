@@ -6,8 +6,9 @@
 
 	Monster Cores (GDD §24, §29). A Core is socketed into the weapon and changes how it plays,
 	not only its numbers. P4-M3 gives the first one (EchoCore) for clearing the Tutorial Gate,
-	exactly once. P4-M4: three Cores, socketing (one socket) and their effects; crafting and
-	random values come in Phase 5.
+	exactly once. P4-M4: three Cores, socketing (one socket) and their effects. P5-M2: every
+	Core can be crafted at the Forge (recipes in EconomyConfig.CoreRecipes); random values come
+	in P5-M3.
 
 	Cores are owned like items: the profile keeps { Id, Type } (ProfileSchema version 3) and
 	Type is a key here. Only the server grants Cores (InventoryService:GrantCore) and only the
@@ -59,7 +60,7 @@ local cores: { [string]: Core } = {
 		Power = 20,
 		Mana = 15,
 	}),
-	-- P4-M4. No drop yet (crafting in Phase 5): the test checklist grants it.
+	-- P4-M4. Crafted at the Forge (P5-M2).
 	EmberCore = table.freeze({
 		DisplayName = "Ember Core",
 		Description = "Spin Slash leaves a burning area.",
@@ -70,7 +71,7 @@ local cores: { [string]: Core } = {
 		TickSeconds = 0.5,
 		Damage = 4,
 	}),
-	-- P4-M4. No drop yet (crafting in Phase 5): the test checklist grants it.
+	-- P4-M4. Crafted at the Forge (P5-M2).
 	QuakeCore = table.freeze({
 		DisplayName = "Quake Core",
 		Description = "The last hit of the combo sends a shockwave forward.",

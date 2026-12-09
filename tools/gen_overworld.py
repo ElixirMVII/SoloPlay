@@ -23,7 +23,8 @@ Folders read by the server:
                 Gate, (P4-M3) the Tutorial Gate and (P4-M5) the F Rank trial in the Hub.
     HubSpawn    the SpawnLocation every player (re)spawns at (WorldService sets RespawnLocation).
     Shops       P5-M1: MarketCounter, the stall in front of the Market; CraftingService puts the
-                "Sell materials" prompt on it.
+                "Sell materials" prompt on it. P5-M2: ForgeAnvil, in front of the Forge, with the
+                "Craft Cores" prompt.
 """
 import json
 import sys
@@ -46,6 +47,7 @@ ZONE_COMBAT = [0.90, 0.40, 0.30]
 MARKER_ENEMY = [0.85, 0.25, 0.25]
 MARKER_GATE = [0.59, 0.35, 1.0]
 COUNTER = [0.55, 0.40, 0.25]
+ANVIL = [0.30, 0.30, 0.33]
 
 FLOOR_T = 0.2  # floor tiles lie on the baseplate; their top is y = 0.2
 GROUND = FLOOR_T
@@ -212,6 +214,9 @@ for gate in gates:
 shops = [
     part("MarketCounter", [8, 3, 3], [35, GROUND + 1.5, 188.5], COUNTER, material="WoodPlanks",
          attributes={"Shop": "Market"}),
+    # P5-M2: the Forge's anvil, outside its east wall (x = -34), facing the spawn.
+    part("ForgeAnvil", [3, 3, 6], [-30, GROUND + 1.5, 130], ANVIL, material="Metal",
+         attributes={"Shop": "Forge"}),
 ]
 
 areas = [

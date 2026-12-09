@@ -187,6 +187,7 @@ StarterPlayer
    └─ Hud
       ├─ CorePanel
       ├─ DungeonHud
+      ├─ ForgePanel
       ├─ InventoryPanel
       ├─ MarketPanel
       ├─ PartyList

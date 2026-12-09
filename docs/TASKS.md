@@ -103,7 +103,7 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P5-M1 | Gold and selling at the Market | 🧪 | Profile version 4. Test with [tests/P5-M1.md](tests/P5-M1.md) after the Phase 4 tests |
-| P5-M2 | Core crafting at the Forge | ⏳ | |
+| P5-M2 | Core crafting at the Forge | 🧪 | Test with [tests/P5-M2.md](tests/P5-M2.md) after P5-M1 |
 | P5-M3 | Random Core values | ⏳ | |
 | P5-M4 | Random room order and enemy groups | ⏳ | |
 | P5-M5 | Special dungeon (Frenzy) | ⏳ | |
@@ -111,6 +111,22 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M7 | Load test tools | ⏳ | |
 | P5-M8 | Daily quests | ⏳ | Only if playtests show the loop is fun |
 | P5-M9 | Phase 5 review | ⏳ | |
+
+## P5-M2 checklist
+
+- [x] Recipes in `EconomyConfig` (every Core: 9 Magic Stone, 6 Monster Remains, 60 Gold) and
+      the pure `Economy/CraftRules` (Core limit, materials, Gold; one result), with tests
+- [x] `CraftingService`: the Forge's prompt and `CraftingRequest("Craft", coreType)` with rate
+      limit, value checks, distance check, and one non-yielding step that takes the cost and
+      grants the Core (the cost is put back if the grant still fails)
+- [x] The Forge's anvil in `Overworld/Shops` (generator updated, model regenerated)
+- [x] Client: `Hud/ForgePanel`; `ShopController` runs both shop screens (ScreenGui `Shops`)
+- [x] SETUP Explorer tree, GDD v0.10.1, test checklist in Thai ([tests/P5-M2.md](tests/P5-M2.md))
+- [ ] Developer: Studio test with tests/P5-M2.md (after P5-M1)
+
+Known limits:
+- Crafted Cores are the same as the tutorial's until P5-M3 adds quality.
+- There is no way to remove or sell a Core yet; the limit is 50.
 
 ## P5-M1 checklist
 

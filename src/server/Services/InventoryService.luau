@@ -175,7 +175,8 @@ function InventoryService:GrantMaterials(player: Player, amounts: { [string]: nu
 	return added, lost
 end
 
--- Server only (P4-M3): gives a new Monster Core of `coreType` (a key of CoreConfig.Cores).
+-- Server only (P4-M3; P5-M2: CraftingService for crafted Cores): gives a new Monster Core of
+-- `coreType` (a key of CoreConfig.Cores). Does not yield.
 -- Returns the new Core's Id, or nil if the data has not loaded, the type is unknown or the
 -- player already owns CoreConfig.MaxCores Cores.
 function InventoryService:GrantCore(player: Player, coreType: string): string?

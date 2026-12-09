@@ -36,6 +36,7 @@ Remotes.Directions = table.freeze({
 	-- ("Invite" | "Accept" | "Decline" | "Kick", userId) / ("Leave") / ("Sync")  GDD §12 (P3b-M1)
 	PartyRequest = "ClientToServer",
 	-- ("Sell", materialType, amount)  sell materials at the Market, GDD §17.8 (P5-M1)
+	-- ("Craft", coreType)             craft one Monster Core at the Forge (P5-M2)
 	CraftingRequest = "ClientToServer",
 })
 

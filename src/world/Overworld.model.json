@@ -3303,6 +3303,56 @@
           "attributes": {
             "Shop": "Market"
           }
+        },
+        {
+          "name": "ForgeAnvil",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              3,
+              3,
+              6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -30,
+                  1.7,
+                  130
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.3,
+              0.3,
+              0.33
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "attributes": {
+            "Shop": "Forge"
+          }
         }
       ]
     },
