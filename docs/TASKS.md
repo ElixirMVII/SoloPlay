@@ -19,6 +19,44 @@ Status: ✅ done · 🧪 waiting for developer test · 🔨 in progress · ⏳ p
 | M7 | Multiplayer smoke test | 🧪 | Test with [tests/M7.md](tests/M7.md) after M6 (Studio, 2–3 players) |
 | M8 | Phase 1 review and hardening | 🔨 | Draft in [PHASE1_REVIEW.md](PHASE1_REVIEW.md); finished after the M0–M7 test results. Animation support ready: [ANIMATIONS.md](ANIMATIONS.md) |
 
+## Phase 2 — RPG Core + Persistence Foundation
+
+Started at the developer's request while Phase 1 waits for Studio tests (GDD §17.3).
+Test Phase 2 only after Phase 1 passes.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P2-M1 | Player data: profile, session lock, saving | 🧪 | Test with [tests/P2-M1.md](tests/P2-M1.md); needs the Group and VOIDRA Dev published (SETUP §1.5) |
+| P2-M2 | EXP and levels 1–10 | ⏳ | |
+| P2-M3 | Attributes and stat points | ⏳ | |
+| P2-M4 | Inventory and equipment basics | ⏳ | |
+| P2-M5 | Server-side Power | ⏳ | |
+| P2-M6 | Phase 2 review | ⏳ | |
+
+## P2-M1 checklist
+
+- [x] Decision: custom `UpdateAsync` session lock instead of ProfileStore (GDD §14.7)
+- [x] `ServerModules.ProfileSchema`: profile v1 (level, EXP, stat points, attributes, items,
+      equipped, flags, join stats), repairs damaged values, refuses saves from newer versions,
+      migration steps for later versions
+- [x] `ServerModules.SessionLock`: acquire / commit / release rules inside `UpdateAsync`;
+      stale locks (crashed server, 180 s) are taken over
+- [x] `ServerModules.ProfileSession`: load with lock retries (about 30 s) and error retries
+      with a growing wait; save only while holding the lock
+- [x] `ServerModules.MemoryStore`: Studio without DataStore access, and Lune tests
+- [x] `PlayerDataService`: join, autosave every 60 s, save on leave, `BindToClose` (25 s),
+      per-player save queue, kicks with a clear message when data cannot be used safely;
+      UserIds attached to writes; `GetProfile`, `ProfileLoaded`
+- [x] Lune tests: ProfileSchema, ProfileSession (106 tests in total pass)
+- [x] Test checklist in Thai ([tests/P2-M1.md](tests/P2-M1.md))
+- [ ] Developer: Tests 1–4 and 6 in tests/P2-M1.md (Test 5 optional)
+
+Known limits:
+- The lock wait (about 30 s) can be shortened later with MessagingService, which can ask
+  the old server to save at once. Not needed for the first version.
+- Failure cases (DataStore outage, server crash) are covered by unit tests; real outage tests
+  belong to Phase 7 (GDD §14.7).
+
 ## M0 checklist
 
 - [x] Rojo project (`default.project.json`), verified with `rojo build`

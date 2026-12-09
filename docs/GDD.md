@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.4.9
+**Document version:** 0.5.0
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -756,6 +756,10 @@ ServerScriptService
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services
+   ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
+   ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
+   ├─ ProfileSession                     [P2] load / save one profile with retries (pure, store passed in)
+   ├─ MemoryStore                        [P2] in-memory store: Studio without DataStore access, Lune tests
    ├─ TargetValidator                    [P1] exists, alive, same context, in range
    └─ HitQuery                           [P1] wrapper around spatial queries
 
@@ -914,9 +918,28 @@ because inventory and rewards depend on it.
   materials, Monster Cores (with rolled values) and the socketed Core,
   Hunter rank, one-time flags (tutorial done, first Core granted), quest
   progress and claim times.
-- **Session locking** to prevent item duplication across servers
-  (ProfileStore library, or a custom `UpdateAsync`-based lock; verify
-  the current ProfileStore API before use).
+- **Session locking** to prevent item duplication across servers.
+  Decided in v0.5.0: a custom `UpdateAsync`-based lock, not
+  ProfileStore. All the code stays in this repository where it can be
+  reviewed, and the pure parts are unit-tested with Lune (another server
+  holding the lock, a crashed server, DataStore errors, damaged and
+  newer saves). Implemented in P2-M1:
+  - Record per player (`Player_<UserId>` in the `PlayerProfiles`
+    DataStore): `{ Format, Data, Session, SavedAt }`. `Session` names
+    the server using it (a GUID per server, because `game.JobId` is
+    empty in Studio) and its last heartbeat.
+  - Join: take the lock in one `UpdateAsync`. If another live server
+    holds it, retry every 3 s for about 30 s, then ask the player to
+    rejoin. A lock whose heartbeat is older than three autosaves
+    (180 s) belongs to a crashed server and is taken over.
+  - Every save checks the lock first; a server that lost the lock stops
+    saving and removes the player, so data never exists on two servers.
+  - A save from a newer game version is never overwritten.
+  - The player's UserId is attached to each write, for data-removal
+    requests.
+  - Studio without DataStore access runs on an in-memory store and says
+    so; a live server never does (a failed load asks the player to
+    rejoin rather than risk overwriting their save).
 - Autosave cadence, save on leave, save on shutdown (`game:BindToClose`).
 - Retries and request-budget awareness.
 - Migration between schema versions.
@@ -1190,6 +1213,22 @@ progression, inventory, classes, or dungeons in this phase.
 - [ ] Two or more clients see consistent enemy state.
 - [ ] Malformed and spammed requests cause no damage and no server errors.
 
+### 17.3 Phase 2 — Detailed Milestones
+
+Phase 2 started (v0.5.0) at the developer's request while Phase 1 was
+still waiting for Studio tests. Each milestone has a Thai test
+checklist in `docs/tests/`. Balance numbers start in config modules and
+are tuned in playtests.
+
+| # | Milestone | Done when |
+|---|---|---|
+| P2-M1 | `PlayerDataService`: profile schema v1, session lock, autosave, save on leave and on close | Data survives rejoining in Studio with DataStore access; the lock and failure cases pass the unit tests; a second server cannot open a profile in use |
+| P2-M2 | EXP and levels 1–10 (`ProgressionService`) | Defeating an enemy grants EXP exactly once to each player who damaged it; level-up feedback; level and EXP are saved |
+| P2-M3 | Attributes and stat points | Points granted on level-up are spent through a validated remote; STR, VIT, INT effects on the server; AGI decided (§20.2) |
+| P2-M4 | Inventory and equipment basics (`InventoryService`) | Items are owned and equipped only through validated server requests; equipment changes stats; saved |
+| P2-M5 | Server-side Power (`PowerService`) | Power from level, attributes and equipment; shown in the HUD; a new character meets the D Rank minimum (§29) |
+| P2-M6 | Phase 2 review | Data-loss and duplication tests pass in the development experience |
+
 ### Phase gates
 - Do not build the dungeon until the combat sandbox is fun and stable.
 - Do not build the Open World until the graybox dungeon loop works.
@@ -1343,6 +1382,12 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.5.0
+- Phase 2 started; milestones in §17.3.
+- Session lock decided: a custom `UpdateAsync` lock instead of
+  ProfileStore (§14.7), implemented in P2-M1 with `ProfileSchema`,
+  `SessionLock`, `ProfileSession` and `MemoryStore` (§14.2).
 
 ### v0.4.9
 - Experience owner decided: a Roblox Group (§15, §20.1, §21).

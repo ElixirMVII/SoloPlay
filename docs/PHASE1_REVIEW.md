@@ -84,8 +84,8 @@ checklist like Phase 1:
 
 | # | Milestone | Notes |
 |---|---|---|
-| P2-M0 | Decisions and setup | Group already decided; a separate development experience for DataStore tests (GDD §14.7); "Enable Studio Access to API Services" only in the development experience; choose ProfileStore (open source, review the code and pin a version before use) or a custom `UpdateAsync` lock |
-| P2-M1 | `PlayerDataService` | Schema v1 with `Version` and defaults; load, session lock, autosave, save on leave and on `BindToClose`; retries; failure tests |
+| P2-M0 | Decisions and setup | Done in GDD v0.5.0: Group; custom `UpdateAsync` lock (no third-party package). VOIDRA Dev is the development experience; "Enable Studio Access to API Services" only there (GDD §14.7) |
+| P2-M1 | `PlayerDataService` (built, waiting for test) | Schema v1 with `Version` and defaults; load, session lock, autosave, save on leave and on `BindToClose`; retries; failure tests |
 | P2-M2 | EXP and levels 1–10 | `ProgressionService`; EXP for defeating an enemy granted exactly once to each player who contributed; max mana scales with level (GDD §6.2) |
 | P2-M3 | Attributes | STR, AGI, VIT, INT (GDD §6.2); stat points per level; server-side effects; AGI choice decided here (GDD §20.2) |
 | P2-M4 | Inventory and equipment basics | `InventoryService` and the `InventoryRequest` remote (equip / unequip), validated like `CombatAction` |

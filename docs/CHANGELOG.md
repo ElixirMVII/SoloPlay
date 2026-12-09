@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P2-M1 Player data (Phase 2 starts)
+- `PlayerDataService`: loads each player's profile with a session lock,
+  autosaves every 60 s, saves on leave and on server close; a second
+  server cannot open a profile that is in use.
+- Pure, Lune-tested modules: `ProfileSchema` (profile v1, repairs,
+  migrations), `SessionLock`, `ProfileSession` (retries), and
+  `MemoryStore` (Studio without DataStore access, tests).
+- 31 new unit tests (106 in total).
+- `docs/tests/P2-M1.md`: test checklist (Thai).
+- GDD v0.5.0: session-lock decision (§14.7) and Phase 2 milestones
+  (§17.3).
+
 ### Added: animation support (M8)
 - `Shared.Config.AnimationConfig`: asset ids for Attack1–3, Dodge and
   SpinSlash (0 = not uploaded yet, nothing plays).

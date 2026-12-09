@@ -21,6 +21,7 @@ local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes") :: Mo
 Remotes.createAll()
 
 Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
+	"PlayerDataService", -- loads and saves player profiles (Phase 2)
 	"EnemyService", -- enemies and their health
 	"CombatService", -- uses EnemyService to apply damage
 })
