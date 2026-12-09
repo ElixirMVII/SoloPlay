@@ -112,6 +112,34 @@ numbers are placeholders. Bugs found in the Phase 1–4 tests come first.
 | P5-M8 | Daily quests | ⏭️ | Skipped for now: no playtests yet (GDD §17.8, v0.10.7). Revisit after the Phase 4–5 tests |
 | P5-M9 | Phase 5 review | 🔨 | Draft in [PHASE5_REVIEW.md](PHASE5_REVIEW.md); economy loop test in [tests/P5-M9.md](tests/P5-M9.md) |
 
+## Phase 6 — Class Unlock + Content
+
+Planned in GDD §17.9 with the developer (unlock by quest and trial; class change and respec
+free at the Trainer in the Hub) while the Phase 1–5 tests wait. One class first, the Duelist;
+the long-term class roster is in GDD §6.3. Names and numbers are placeholders. Bugs found in
+the Phase 1–5 tests come first.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P6-M1 | Class framework and the Trainer | ⏳ | Profile version 6 |
+| P6-M2 | Levels 11–20 | ⏳ | |
+| P6-M3 | Duelist: Riposte | ⏳ | |
+| P6-M4 | Skill 2 and Lunge | ⏳ | |
+| P6-M5 | Class trial and main quest 4 | ⏳ | |
+| P6-M6 | Two C enemies | ⏳ | |
+| P6-M7 | C Rank dungeon | ⏳ | C Gate minimum Power 350 |
+| P6-M8 | C boss | ⏳ | |
+| P6-M9 | C loot and main quest 5 | ⏳ | |
+| P6-M10 | Phase 6 review | ⏳ | |
+
+## Phase 7 — Hardening, Polish, Public Release (outline)
+
+Outlined in GDD §17.10; detailed when Phase 6 ends. P7-M1 persistence failure tests, P7-M2
+anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animation and sound
+(the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
+friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
+candidate.
+
 ## P5-M9 checklist
 
 - [x] Code review of every Phase 5 transaction (sell, craft, re-roll, run rewards with the

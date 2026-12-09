@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.10.8
+**Document version:** 0.11.0
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -107,6 +107,11 @@ original worldbuilding, enemies, quests, and visual identity.
   `docs/PHASE5_REVIEW.md`; **Phase 5 is complete in code** and waits for
   the Studio tests (`docs/tests/P5-M9.md`: the economy loop from a D run
   to a crafted Core, saves after a rejoin).
+- **Phase 6 is planned** (§17.9) with the developer: one class first (the
+  Duelist), unlocked by main quest 4 and a class trial, changed for free
+  at a Trainer in the Hub; levels to 20; the C Rank dungeon. Phase 7 is
+  outlined (§17.10). The developer asked to start Phase 6 while the
+  Phase 1–5 tests wait.
 
 ------------------------------------------------------------------------
 
@@ -411,6 +416,27 @@ Design principles:
 
 Full class roster, class quests, and advanced class trees are post-MVP
 (Phase 6).
+
+**Planned class roster (v0.11.0).** The developer asked whether players
+should pick from many classes (assassin, swordsman, tank, mage, archer,
+greatsword or axe, healer). That is the long-term roster. Classes are
+built **one at a time**, cheapest and most tested first, so each one can
+be tested and balanced before the next. Everyone starts as a Hunter
+(sword) and chooses a class later at the Trainer in the Hub. All names
+are placeholders:
+
+| Class (role) | Weapon | Idea | Cost to build | When |
+|---|---|---|---|---|
+| Duelist (swordsman) | One-handed sword | Riposte after a well-timed dodge; Lunge | Low: same weapon, Cores and animations | Phase 6 (§17.9) |
+| Vanguard (tank) | Sword and shield | Guard, pull enemies onto itself | Medium: enemy target choice changes | After Phase 6 playtests |
+| Berserker (greatsword or axe) | Two-handed | Slow, heavy hits that break guards | Medium: new weapon, combo timing and animations | After Phase 6 playtests |
+| Shade (assassin) | Daggers | Fast hits, bonus damage from behind | Medium: new animations | After Phase 6 playtests |
+| Ranger (archer) | Bow | Ranged shots | High: aiming on phones, server-checked projectiles, Cores reworked for ranged attacks | After release testing |
+| Arcanist (mage) | Staff | Spells, INT first | High: like the Ranger, plus spell effects | After release testing |
+| Cleric (healer) | Mace or staff | Heals and shields allies | High: healing, party balance; solo players need another way to play | Last |
+
+The order after the Duelist is decided by playtests. Before a ranged class,
+Core effects move to class-agnostic triggers (basic attack, skill, dodge).
 
 ### 6.4 Hunter Rank and Power
 
@@ -1821,6 +1847,67 @@ placeholder to tune in playtests.
 | P5-M8 | Daily quests (only if the loop is fun) | Simple daily quests that reuse `QuestRules`; reset by date on the server. **Skipped for now** (v0.10.7): no playtests yet |
 | P5-M9 | Phase 5 review | Exactly-once and atomic checks for every transaction; economy numbers from playtests |
 
+### 17.9 Phase 6 — Detailed Milestones (proposed)
+
+Planned in v0.11.0 with the developer (unlock by quest and trial, free
+class change and respec in the Hub) and the recommended options for the
+rest, while the Phase 1–5 Studio tests wait (the developer asked to keep
+building). The phase gates still apply: exploit, replication or data-loss
+bugs found in the tests are fixed before more Phase 6 content. Every name
+and number is a placeholder to tune in playtests.
+
+**Decisions:**
+
+| Question | Decision | Why |
+|---|---|---|
+| How many classes in Phase 6? | **One: the Duelist** (placeholder name). The developer asked about a bigger roster (assassin, swordsman, tank, mage, archer, greatsword or axe, healer): that is the long-term roster (§6.3), built one class at a time after playtests | One class proves the class system (unlock, switch, skills, Power) without multiplying test work; §17.1 |
+| What does everyone start as? | **Hunter**: today's kit (sword, 3-hit combo, dodge, Spin Slash). It stays available forever; a class is chosen on top of it | §6.3 shared baseline |
+| The Duelist | Same one-handed sword, so every Core still works. Passive **Riposte**: a dodge that avoids an enemy hit opens a 1.5 s window in which the next sword hit deals +50% damage. Class skill **Lunge** (Skill 2): dash 14 studs forward and hit every enemy in that line; 25 mana, 8 s cooldown, raised by INT. Keeps Spin Slash as Skill 1 | Rewards timing, which C Rank asks for (§26), with the least new tech: no new weapon or animation set, Cores unchanged |
+| Unlock (developer's choice) | Main quest 4, offered at **level 8 and F Rank**: clear the **Class Trial** Gate in the Hub, which teaches Riposte. The first clear unlocks the Duelist forever: `UnlockedClasses` and the quest flag change in one step that does not yield | §6.3: earned and understandable |
+| Class change and respec (developer's choice) | **Free, at the Trainer in the Hub only** (the safe zone): pick any unlocked class, or take back every spent attribute point. Never in a dungeon or the Outskirts | Trying a class costs nothing while there is only one; the safe-area rule keeps fights fair (§20.2) |
+| Profile | Version 6 adds `Class` (default `Hunter`) and `UnlockedClasses` (`{ Hunter = true }`), migrated from version 5 | Server-owned like the Hunter rank |
+| Skill 2 controls | Keyboard **R**, controller **right trigger** (ButtonR2, the only free button), a second skill button on phones. Only shown for a class that has a Skill 2 | Same input layer as Skill 1 (§7.7) |
+| Levels | Level cap **10 → 20**. EXP for 10→11 … 19→20: 1200, 1400, 1650, 1900, 2200, 2500, 2850, 3200, 3600, 4000. Each level still gives 3 attribute points and +5 max mana | C content needs room to grow; Power from levels keeps Gate checks meaningful |
+| C Gate minimum Power | **250 → 350** (about level 8 with a Core, or level 9) | The Phase 4 review found about 260 Power after quest 3 (level 5); 350 puts the C Gate after the class trial |
+| C Rank dungeon | `GrayboxC`: entry, **3 of 4** middle rooms (random order and enemy groups, P5-M4), boss arena; 5–8 minutes (§29); Frenzy allowed (P5-M5). Its Gate stands in the Outskirts | Reuses the Phase 5 dungeon rules |
+| New enemies (C only) | **Shield Brute**: blocks sword hits from the front (flank it, or a Riposte hit breaks the guard). **Rift Caster**: keeps its distance and places telegraphed ground circles | Positioning and timing matter at C (§26) |
+| C boss | One boss with 3 telegraphed attacks and a **second phase below 50% health** (faster, one new attack) | The first phased boss; readable first (§8) |
+| C loot | More materials, a new material **Rift Crystal**, **Rare** equipment with one bonus stat (§10, §27), and a fourth Core, **Bastion Core**: using any skill gives a short shield. Its recipe needs Rift Crystals | New reasons to run C; a Core that works for every class |
+| Quests | Main quest 4: the class trial. Main quest 5: clear the C Gate | Points the way through Phase 6 content |
+| Bots | Bots keep the Hunter kit and work in C runs as in D | No new bot AI in Phase 6 |
+
+| # | Milestone | Done when |
+|---|---|---|
+| P6-M1 | Class framework and the Trainer (`ClassService`, `ClassRequest`) | `ClassConfig` (Hunter, Duelist); profile v6; a Trainer in the Hub opens a class screen: switch to an unlocked class, reset attribute points, only in the safe zone; the class on the HUD |
+| P6-M2 | Levels 11–20 | Level cap 20 with the EXP curve above; Power, mana and the character screen handle it |
+| P6-M3 | Duelist: Riposte | A dodge that avoids a hit opens the Riposte window; the next sword hit deals +50%; shown on the HUD |
+| P6-M4 | Skill 2 and Lunge | A Skill 2 slot for classes that have one (input, phone button, cooldown on the HUD); Lunge checked and dealt on the server; the movement check allows the dash |
+| P6-M5 | Class trial and main quest 4 | The Class Trial Gate in the Hub; the first clear unlocks the Duelist exactly once; quest 4 points to it |
+| P6-M6 | Two C enemies | Shield Brute and Rift Caster with their telegraphs, tested in the test arena |
+| P6-M7 | C Rank dungeon | `GrayboxC` with random rooms, its Gate in the Outskirts, minimum Power 350 |
+| P6-M8 | C boss | A phased boss in the C arena |
+| P6-M9 | C loot and main quest 5 | Rift Crystal, Rare items with a bonus stat, the Bastion Core recipe; quest 5 |
+| P6-M10 | Phase 6 review | Class unlock and switch exactly once and safe; C balance numbers; review draft |
+
+### 17.10 Phase 7 — Outline (detailed when Phase 6 ends)
+
+Hardening, polish and the public release (§17.1, §28). Planned only in
+outline; the details depend on what the Phase 1–6 tests and the first
+playtest find.
+
+| # | Milestone | Done when |
+|---|---|---|
+| P7-M1 | Persistence failure tests | DataStore errors, a server shutting down, a session lock held by another server, large profiles: no loss and no duplication |
+| P7-M2 | Anti-exploit audit | Flying and walking through walls caught; combat ranges use the on-demand movement check; every remote fuzzed |
+| P7-M3 | Mobile performance | A low-end phone holds a steady frame rate in the Hub, the Outskirts and a full party run |
+| P7-M4 | UI polish | A message queue, a quest log, a settings screen (camera sensitivity, controls) |
+| P7-M5 | Art, animation and sound | Graybox replaced; assets uploaded under the Group by the developer (§21) |
+| P7-M6 | Names and story | Placeholder names replaced; story and tutorial texts written with the developer |
+| P7-M7 | Daily quests, if wanted | The P5-M8 decision revisited with playtest results |
+| P7-M8 | Friends playtest | A test round with friends; balance and fun notes acted on |
+| P7-M9 | Roblox requirements | Maturity questionnaire and community standards (the developer answers them) |
+| P7-M10 | Release candidate | Launch checklist; the MVP is public (§28) |
+
 ### Phase gates
 - Do not build the dungeon until the combat sandbox is fun and stable.
 - Do not build the Open World until the graybox dungeon loop works.
@@ -1923,15 +2010,15 @@ Principles:
 | Decision | Current proposal | Decide by |
 |---|---|---|
 | Exact PC / controller key bindings | Proposed in M2, tuned in playtest | M2 |
-| Attribute reset (respec) for players | None yet; later with a cost or a safe-area rule, together with class respec | Phase 4–6 |
+| Attribute reset (respec) for players | Decided v0.11.0: free at the Trainer in the Hub (safe zone only), with class change (§17.9) | P6-M1 |
 | Power weights for Cores and skills | Cores: each socketed Core adds its `Power` from `CoreConfig` (20 for now, P4-M4, §6.4); skills when more exist | Cores: done (tune in playtest); skills: Phase 6 |
 | Enemy scaling per player and per bot | +60% health and +10% damage per extra player; bot = 0.5 player (P3b-M4, P3c-M3; tune in playtest) | Phase 3b–3c |
 | Final names and effects of the first three Cores | Effects built in P4-M4 (§24): dodge restores mana, Spin Slash burns, last combo hit sends a shockwave; names Echo / Ember / Quake are placeholders | Names: with the story (Phase 4) |
 | F Rank trial boss design | Built in P4-M5: the Trial Sentinel in a 64 × 64 arena like the D boss's (§8, §29); tune in playtest | Done (tune later) |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
 | Story, factions, god and enemy names | To be written | Phase 4 |
-| Class roster | 2–3 distinct classes after base combat works | Phase 6 |
-| Class switching / respec | Changeable with a cost or safe-area rule | Phase 6 |
+| Class roster | Decided v0.11.0: the Duelist in Phase 6; the long-term roster in §6.3, one class at a time after playtests | Order after playtests |
+| Class switching / respec | Decided v0.11.0: free, safe-area rule (the Trainer in the Hub) | P6-M1 |
 | Server size | 12, tune after load testing | Phase 5 |
 | World size and streaming strategy | One compact region | Phase 4 |
 | Always-on shoulder camera | Shift Lock on PC; centred focus elsewhere | After the M1 playtest |
@@ -1978,6 +2065,17 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.0
+- Phase 6 plan (§17.9), with the developer: one class first, the
+  **Duelist** (Riposte after a well-timed dodge, Lunge as Skill 2),
+  unlocked by main quest 4 and a Class Trial Gate (level 8, F Rank);
+  class change and attribute respec free at a Trainer in the Hub (safe
+  zone only); profile version 6. Recommended options for the rest:
+  levels to 20, the C Gate at 350 Power, the C Rank dungeon with two new
+  enemies, a phased boss, Rare items, Rift Crystal and the Bastion Core.
+  The long-term class roster (§6.3) answers the developer's question
+  about many classes. Phase 7 outline (§17.10). §1.3, §20.2, §29.
 
 ### v0.10.8
 - P5-M9: Phase 5 review draft (`docs/PHASE5_REVIEW.md`) and the economy
@@ -2618,7 +2716,8 @@ entry.
 - The server checks every party member on entry. Bots do not count.
 - A new character must already meet the D Rank minimum.
 - Starting proposal (tune after balancing): D 100, C 250. Set higher
-  ranks when their content is built.
+  ranks when their content is built. v0.11.0: C becomes **350** when the
+  C dungeon is built (P6-M7, §17.9).
 - The Gate UI shows required and current Power and names who is short.
 
 Ranks are data-driven. The vertical slice builds D; C follows in
