@@ -19,6 +19,9 @@
 	Room progress (P3a-M2): each room counts its living enemies. The defeat that brings a room
 	to 0 clears it exactly once (its door opens). The run is cleared when every room is.
 
+	Enemy scaling (P3b-M4): enemyScale gives health and damage multipliers from the number
+	of players (and bots, Phase 3c) who entered.
+
 	Party runs (P3b-M2): only the party leader can open a Gate. Each other member is checked
 	like the leader (splitParty), from further away; those who pass come along, the others
 	stay behind with the reason. Nobody joins a run once it has started.
@@ -54,6 +57,13 @@ export type MemberCheck = {
 export type LeftBehind = {
 	Id: number,
 	Reason: EntryRefusal,
+}
+
+-- DungeonConfig.Scaling (P3b-M4).
+export type Scaling = {
+	HealthPerExtraPlayer: number,
+	DamagePerExtraPlayer: number,
+	BotWeight: number,
 }
 
 export type RoomSize = { X: number, Z: number }
@@ -145,6 +155,16 @@ function DungeonRules.splitParty(members: { MemberCheck }, minPower: number): ({
 		end
 	end
 	return taken, left
+end
+
+-- How much stronger enemies are for `players` players and `bots` bots (P3b-M4): health and
+-- damage multipliers, 1 for one player. Strange counts count as one player.
+function DungeonRules.enemyScale(players: number, bots: number, scaling: Scaling): (number, number)
+	local people = if players == players then players else 1
+	local helpers = if bots == bots then bots else 0
+	local effective = math.max(1, people + math.max(0, helpers) * scaling.BotWeight)
+	local extra = effective - 1
+	return 1 + extra * scaling.HealthPerExtraPlayer, 1 + extra * scaling.DamagePerExtraPlayer
 end
 
 -- The run's next state after `outcome`, or nil if that outcome does not apply now

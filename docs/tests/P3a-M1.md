@@ -54,7 +54,7 @@ print(#workspace.Runtime.Enemies:GetChildren())
 ## Test 2: เข้าดันเจียน
 
 1. ยืนใกล้ประตู กด **F ค้าง** ครึ่งวินาที
-   - [ ] Output: `[VOIDRA][Dungeon] <ชื่อ> opened Dungeon1 (GrayboxD, area 1)` แล้ว
+   - [ ] Output: `[VOIDRA][Dungeon] <ชื่อ> opened Dungeon1 (GrayboxD, area 1, enemy HP x1.00, damage x1.00)` (ตัวคูณมาใน P3b-M4) แล้ว
          `<ชื่อ> entered Dungeon1`
    - [ ] ตัวละครย้ายไปห้องสีเทา หันหน้าเข้าด้านใน มีประตูทางออกสีฟ้า (ป้าย `Exit`) อยู่ข้างหลัง
    - [ ] HP และมานาเต็ม

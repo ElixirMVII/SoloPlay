@@ -73,6 +73,16 @@ DungeonConfig.Session = table.freeze({
 	StreamTimeoutSeconds = 5,
 })
 
+-- Enemies in a run get stronger with more players (GDD §8, §25; P3b-M4). Set once, when
+-- the run opens, from the players who entered.
+DungeonConfig.Scaling = table.freeze({
+	-- Each player after the first adds this share of an enemy's base health and damage.
+	HealthPerExtraPlayer = 0.6,
+	DamagePerExtraPlayer = 0.1,
+	-- A bot companion (Phase 3c) counts as this much of a player.
+	BotWeight = 0.5,
+})
+
 -- Downed and revive in a party run (GDD §9.1, P3b-M3).
 DungeonConfig.Revive = table.freeze({
 	-- A downed player is out of the run after this long unless a teammate revives them.

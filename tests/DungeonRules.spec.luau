@@ -202,6 +202,23 @@ test("a NaN distance keeps a member behind", function()
 	equal(left[1].Reason, "TooFar")
 end)
 
+test("enemies scale with the players who entered", function()
+	local scaling = { HealthPerExtraPlayer = 0.6, DamagePerExtraPlayer = 0.1, BotWeight = 0.5 }
+	local health, damage = DungeonRules.enemyScale(1, 0, scaling)
+	equal(health, 1, "solo health")
+	equal(damage, 1, "solo damage")
+	health, damage = DungeonRules.enemyScale(4, 0, scaling)
+	equal(math.abs(health - 2.8) < 1e-9, true, "four players: health x2.8")
+	equal(math.abs(damage - 1.3) < 1e-9, true, "four players: damage x1.3")
+	health = DungeonRules.enemyScale(1, 2, scaling)
+	equal(math.abs(health - 1.6) < 1e-9, true, "two bots count as one player")
+	health, damage = DungeonRules.enemyScale(0, 0, scaling)
+	equal(health, 1, "never below one player")
+	equal(damage, 1)
+	health = DungeonRules.enemyScale(0 / 0, -3, scaling)
+	equal(health, 1, "NaN players and negative bots count as one player")
+end)
+
 test("a run starts, becomes active and ends", function()
 	equal(DungeonRules.nextState("Starting", "Ready"), "Active", "ready")
 	equal(DungeonRules.nextState("Active", "Cleared"), "Cleared", "cleared")
@@ -406,6 +423,9 @@ test("session numbers are sensible", function()
 	equal(session.MaxSessions >= 1, true, "areas")
 	equal(session.MaxRunSeconds >= 5 * 60, true, "time limit above the D target")
 	equal(session.EnterCooldownSeconds > 0, true, "cooldown")
+	local scaling = DungeonConfig.Scaling
+	equal(scaling.HealthPerExtraPlayer >= 0 and scaling.DamagePerExtraPlayer >= 0, true, "scaling never weakens")
+	equal(scaling.BotWeight > 0 and scaling.BotWeight < 1, true, "a bot is part of a player")
 	local gate = DungeonConfig.Gate
 	equal(gate.PartyGatherDistance >= gate.PromptDistance, true, "party members may stand further back than the leader")
 	-- The first area must be off the 2048-stud baseplate (-1024..1024).

@@ -5,6 +5,16 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3b-M4 Enemy scaling
+- Dungeon enemies get stronger with more players: each player after the first adds 60% of an
+  enemy's health and 10% of its damage (two players: Grunt 192 HP, three: 264 HP). Set when
+  the run opens; a player leaving does not weaken them.
+- The run log shows the multipliers.
+- Disconnects (since P3b-M2): a player who leaves the game leaves the run alone; when the
+  last player leaves, the run is removed at once.
+- 1 new unit test (236 in total).
+- `docs/tests/P3b-M4.md`: test checklist (Thai).
+
 ### Added: P3b-M3 Downed and revive
 - In a party run, a hit that would defeat a player downs them instead: they keep 1 HP, cannot
   move or attack, and enemies ignore them. A panel shows the time left (20 seconds).

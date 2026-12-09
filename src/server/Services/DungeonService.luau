@@ -61,6 +61,13 @@
 	  - Rewards are unchanged: every player still in the run when it is cleared gets their own
 	    reward once (RewardService, one grant per profile).
 
+	P3b-M4 (scaling and disconnects):
+	  - Enemies get DungeonRules.enemyScale health and damage for the number of players who
+	    entered (DungeonConfig.Scaling), set once when the run opens.
+	  - A player who leaves the game leaves the run alone (P3b-M2); the last one out ends it
+	    and its area and enemies are removed at once. A player who comes back starts in the
+	    arena and cannot rejoin the run.
+
 	P3b-M3 (downed and revive, ReviveService):
 	  - DungeonService.PlayerLeftRun fires (player, sessionId, outcome) for every player who
 	    leaves a run, also when the run ends. GetRunPlayers(sessionId) and FailRun(sessionId)
@@ -578,14 +585,16 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number)
 			onExitTriggered(session, who, area.ExitPanel)
 		end)
 	)
-	-- Every enemy belongs to its room.
+	-- Every enemy belongs to its room, and is stronger with more players (P3b-M4).
+	local healthScale, damageScale = DungeonRules.enemyScale(#group, 0, DungeonConfig.Scaling)
+	local strength: EnemyService.EnemyScale = { Health = healthScale, Damage = damageScale }
 	local counts = {}
 	local expected, spawned = 0, 0
 	for index, room in area.Rooms do
 		counts[index] = 0
 		for _, spot in room.Enemies do
 			expected += 1
-			local record = EnemyService:SpawnEnemy(spot.Type, spot.GroundPosition, spot.Facing, id)
+			local record = EnemyService:SpawnEnemy(spot.Type, spot.GroundPosition, spot.Facing, id, strength)
 			if record then
 				spawned += 1
 				session.EnemyRoom[record] = index
@@ -619,7 +628,10 @@ local function startRun(gate: GateEntry, group: { Player }, slot: number)
 	for _, player in group do
 		table.insert(names, player.Name)
 	end
-	print(`[VOIDRA][Dungeon] {table.concat(names, ", ")} opened {id} ({gate.DungeonId}, area {slot})`)
+	print(
+		`[VOIDRA][Dungeon] {table.concat(names, ", ")} opened {id} ({gate.DungeonId}, area {slot}, `
+			.. string.format("enemy HP x%.2f, damage x%.2f)", healthScale, damageScale)
+	)
 	for _, player in group do
 		task.spawn(moveIn, session, player)
 	end

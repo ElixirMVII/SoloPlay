@@ -44,7 +44,7 @@ print("runs", #workspace.Runtime.DungeonSessions:GetChildren(), "enemies", #work
 ## Test 2: หัวหน้าพาทั้งปาร์ตี้เข้ารอบเดียวกัน
 
 1. ทั้งสามยืนใกล้ Gate → Player1 กด **F** ค้าง
-   - [ ] Output: `Player1, Player2, Player3 opened Dungeon1 (GrayboxD, area 1)`
+   - [ ] Output: `Player1, Player2, Player3 opened Dungeon1 (GrayboxD, area 1, enemy HP x2.20, damage x1.20)` (ตัวคูณมาใน P3b-M4)
    - [ ] ตามด้วย `Player1 entered Dungeon1`, `Player2 entered Dungeon1`, `Player3 entered Dungeon1`
      (ลำดับอาจสลับกันได้)
    - [ ] ทั้งสามจอเห็นแถบ `D Rank · Graybox Gate` และเห็นตัวละครของกันและกันในห้องแรก

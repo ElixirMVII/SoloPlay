@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.7.2
+**Document version:** 0.7.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -556,7 +556,11 @@ Technical rules:
   them.
 - The "Defeated" transition happens exactly once per death.
 - Dungeon enemies scale with the number of players; each bot counts as a
-  partial player (`DungeonConfig`, §25).
+  partial player (`DungeonConfig`, §25). P3b-M4 (v0.7.3): each player
+  after the first adds 60% of an enemy's base health and 10% of its
+  damage (`DungeonConfig.Scaling`, `DungeonRules.enemyScale`); a bot
+  counts as half a player. Set once when the run opens, from the players
+  who entered, so a player leaving does not weaken the enemies.
 - Bot companions (§25) run in the same central AI loop and follow the
   same `ContextId` rules.
 
@@ -1603,7 +1607,7 @@ Principles:
 | Exact PC / controller key bindings | Proposed in M2, tuned in playtest | M2 |
 | Attribute reset (respec) for players | None yet; later with a cost or a safe-area rule, together with class respec | Phase 4–6 |
 | Power weights for Cores and skills | Added when Cores (Phase 4) and more skills exist; base formula in §6.4 | Phase 4 |
-| Enemy scaling per player and per bot | Bot = partial player (value in config) | Phase 3b–3c |
+| Enemy scaling per player and per bot | +60% health and +10% damage per extra player; bot = 0.5 player (P3b-M4, tune in playtest) | Phase 3b–3c |
 | Final names and effects of the first three Cores | §24 proposals | Phase 4 |
 | F Rank trial boss design | Reuse the boss arena with a new trial boss | Phase 4 |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
@@ -1656,6 +1660,13 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.7.3
+- P3b-M4: enemy scaling (§8): +60% health and +10% damage per extra
+  player, set when the run opens (`DungeonConfig.Scaling`,
+  `DungeonRules.enemyScale`). Disconnects already follow §12 since
+  P3b-M2 (the player leaves the run alone; the last one out ends it and
+  the area is removed at once).
 
 ### v0.7.2
 - P3b-M3: downed and revive (§9.1): `ReviveService`, `Dungeon/ReviveRules`,

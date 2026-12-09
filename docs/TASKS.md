@@ -57,8 +57,19 @@ Test Phase 3b only after Phase 3a passes. Studio tests need Test → Clients and
 | P3b-M1 | Parties: invite, accept, leave, kick, party UI | 🧪 | Test with [tests/P3b-M1.md](tests/P3b-M1.md) after P3a-M5 |
 | P3b-M2 | Party runs: the leader takes the party into one run | 🧪 | Test with [tests/P3b-M2.md](tests/P3b-M2.md) after P3b-M1 |
 | P3b-M3 | Downed and revive | 🧪 | Test with [tests/P3b-M3.md](tests/P3b-M3.md) after P3b-M2 |
-| P3b-M4 | Enemy scaling by party size, disconnects | ⏳ | Leaving one player out of a run was built early, in P3b-M2 |
+| P3b-M4 | Enemy scaling by party size, disconnects | 🧪 | Test with [tests/P3b-M4.md](tests/P3b-M4.md) after P3b-M3. Leaving one player out of a run was built early, in P3b-M2 |
 | P3b-M5 | Phase 3b review | ⏳ | |
+
+## P3b-M4 checklist
+
+- [x] `DungeonConfig.Scaling`: +60% health and +10% damage per extra player; a bot counts
+      as 0.5 player (Phase 3c)
+- [x] `DungeonRules.enemyScale` (1 new unit test); enemies get it when the run opens
+      (`EnemyService:SpawnEnemy(..., strength)`); the log shows the multipliers
+- [x] Disconnects (built in P3b-M2): the player leaves the run alone; the last one out ends
+      it and its area and enemies are removed at once; nobody rejoins a run
+- [x] Test checklist in Thai ([tests/P3b-M4.md](tests/P3b-M4.md))
+- [ ] Developer: Studio test with 1, 2 and 3 players
 
 ## P3b-M3 checklist
 

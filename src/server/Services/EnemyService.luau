@@ -72,6 +72,13 @@ type Enemy = {
 	attack: EnemyAttacks.Attack?, -- the attack being telegraphed
 	lastAttack: string?, -- the one used before (not repeated when another fits)
 	attackDistance: number?, -- how far the target was when the telegraph started
+	damageScale: number, -- P3b-M4: dungeon enemies hit harder with more players (1 otherwise)
+}
+
+-- Health and damage multipliers for a dungeon enemy (P3b-M4, DungeonRules.enemyScale).
+export type EnemyScale = {
+	Health: number,
+	Damage: number,
 }
 
 local SPAWN_WAIT_SECONDS = 10
@@ -176,9 +183,14 @@ local function refreshDisplay(enemy: Enemy)
 	end
 end
 
-local function register(model: Model, enemyType: string, contextId: string, config: any): Combatant
-	local record = CombatantRegistry.registerEnemy(model, enemyType, contextId, config.MaxHealth)
+local function register(model: Model, enemyType: string, contextId: string, maxHealth: number): Combatant
+	local record = CombatantRegistry.registerEnemy(model, enemyType, contextId, maxHealth)
 	return record
+end
+
+-- A multiplier from a scale, or 1 if it is missing or not a sensible number.
+local function multiplier(value: number?): number
+	return if type(value) == "number" and value > 0 and value < math.huge then value else 1
 end
 
 -- The name shown above the enemy. The M7 test dummy (a marker with its own ContextId) is
@@ -202,7 +214,7 @@ end
 local function spawnDummy(groundPosition: Vector3, contextId: string, otherContextLabel: boolean): Combatant
 	local config = EnemyConfig.TrainingDummy
 	local model, body = EnemyFactory.buildDummy(groundPosition, config.Color)
-	local record = register(model, "TrainingDummy", contextId, config)
+	local record = register(model, "TrainingDummy", contextId, config.MaxHealth)
 	local view = EnemyFactory.addHealthDisplay(model, body, titleFor(record, config, otherContextLabel), 4.5, false)
 	local enemy: Enemy = {
 		record = record,
@@ -212,6 +224,7 @@ local function spawnDummy(groundPosition: Vector3, contextId: string, otherConte
 		contributors = {},
 		respawns = true, -- dummies always reset
 		removed = false,
+		damageScale = 1,
 	}
 	enemies[record] = enemy
 	refreshDisplay(enemy)
@@ -226,13 +239,15 @@ local function spawnFighter(
 	facing: Vector3,
 	contextId: string,
 	respawns: boolean,
-	otherContextLabel: boolean
+	otherContextLabel: boolean,
+	strength: EnemyScale?
 ): Combatant
 	local config = (EnemyConfig :: any)[enemyType]
 	local scale = config.Scale or 1
+	local maxHealth = math.max(1, math.floor(config.MaxHealth * multiplier(strength and strength.Health) + 0.5))
 	local model, _, humanoid, root = EnemyFactory.buildGrunt(groundPosition, facing, config.Color, scale, enemyType)
 	humanoid.WalkSpeed = config.WalkSpeed
-	local record = register(model, enemyType, contextId, config)
+	local record = register(model, enemyType, contextId, maxHealth)
 	local title = titleFor(record, config, otherContextLabel)
 	local view = EnemyFactory.addHealthDisplay(model, root, title, 5.5 * scale, EnemyConfig.ShowAIStateInStudio)
 	view.Alert = EnemyFactory.addAlert(root, 8 * scale)
@@ -249,6 +264,7 @@ local function spawnFighter(
 		contributors = {},
 		respawns = respawns,
 		removed = false,
+		damageScale = multiplier(strength and strength.Damage),
 	}
 	enemies[record] = enemy
 	table.insert(aiEnemies, enemy)
@@ -516,7 +532,7 @@ local function performAttack(enemy: Enemy)
 	local damage: number
 	local hits: { [Player]: Humanoid }
 	if attack then
-		damage = attack.Damage
+		damage = attack.Damage * enemy.damageScale
 		if attack.Shape == "Circle" then
 			hits = playersInCircle(enemy, attackCFrame.Position, attack.Radius or 0)
 		else
@@ -524,10 +540,11 @@ local function performAttack(enemy: Enemy)
 			hits = playersInBox(enemy, attackCFrame * CFrame.new(0, ATTACK_HEIGHT / 2, 0), size)
 		end
 	else
-		damage = config.Damage
+		damage = config.Damage * enemy.damageScale
 		hits = playersInBox(enemy, attackCFrame, config.HitboxSize)
 	end
 
+	damage = math.floor(damage + 0.5)
 	local now = os.clock()
 	for player, humanoid in hits do
 		if PlayerCombatState.isInvulnerable(player, now) then
@@ -780,16 +797,17 @@ end
 -- Spawns one enemy for a dungeon run (P3a-M1): `enemyType` is the EnemyConfig key of an enemy
 -- that fights ("Grunt", or "HollowWarden" since P3a-M3). It stands on `groundPosition`, looks
 -- towards `facing` and belongs to `contextId`. It never respawns. Returns its record, or nil
--- for an unknown type.
+-- for an unknown type. P3b-M4: `strength` multiplies its health and damage (party size).
 function EnemyService:SpawnEnemy(
 	enemyType: string,
 	groundPosition: Vector3,
 	facing: Vector3,
-	contextId: string
+	contextId: string,
+	strength: EnemyScale?
 ): Combatant?
 	local config = (EnemyConfig :: any)[enemyType]
 	if type(config) == "table" and config.WalkSpeed ~= nil then
-		return spawnFighter(enemyType, groundPosition, facing, contextId, false, false)
+		return spawnFighter(enemyType, groundPosition, facing, contextId, false, false, strength)
 	end
 	warn(`[VOIDRA][Enemy] SpawnEnemy: unknown enemy type "{enemyType}"`)
 	return nil
