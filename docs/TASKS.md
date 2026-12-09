@@ -27,11 +27,31 @@ Test Phase 2 only after Phase 1 passes.
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P2-M1 | Player data: profile, session lock, saving | 🧪 | Test with [tests/P2-M1.md](tests/P2-M1.md); needs the Group and VOIDRA Dev published (SETUP §1.5) |
-| P2-M2 | EXP and levels 1–10 | ⏳ | |
+| P2-M2 | EXP and levels 1–10 | 🧪 | Test with [tests/P2-M2.md](tests/P2-M2.md) after P2-M1 |
 | P2-M3 | Attributes and stat points | ⏳ | |
 | P2-M4 | Inventory and equipment basics | ⏳ | |
 | P2-M5 | Server-side Power | ⏳ | |
 | P2-M6 | Phase 2 review | ⏳ | |
+
+## P2-M2 checklist
+
+- [x] `Shared.Config.ProgressionConfig`: max level 10, EXP curve, 3 stat points and +5 max mana per level
+- [x] `Shared.Progression.LevelRules`: add EXP (carry-over, several levels at once, cap at 10),
+      repair saved values, max mana per level
+- [x] `EnemyConfig.ExpReward` (Grunt 40, dummies 0); `EnemyService` remembers who damaged each
+      enemy during the current fight and fires `EnemyDefeated` once with those players
+- [x] `ProgressionService`: grants EXP exactly once per player per defeat, saves level, EXP and
+      stat points in the profile, sets `Level` / `Exp` / `StatPoints` / `MaxMana` attributes,
+      refills mana on level-up
+- [x] HUD: `Lv` and EXP text, EXP bar, `+EXP` and `Level up!` messages
+- [x] Lune tests: LevelRules, `PlayerCombatState.setMaxMana` (116 tests in total pass)
+- [x] Test checklist in Thai ([tests/P2-M2.md](tests/P2-M2.md))
+- [ ] Developer: Tests 1–7 in tests/P2-M2.md
+
+Known limits:
+- A player whose profile is still loading when the enemy dies gets no EXP for that kill
+  (a warning is printed). Loading normally takes under a second.
+- Stat points are stored but cannot be spent until P2-M3.
 
 ## P2-M1 checklist
 
@@ -63,7 +83,7 @@ Known limits:
 - [x] `rokit.toml` pins Rojo 7.7.1, selene 0.33.0, StyLua 2.6.0
 - [x] selene and StyLua config; `.gitignore`; `.gitattributes`
 - [x] Phase 1 folder skeleton: `Bootstrap`, `ClientBootstrap`, `Loader`,
-      2 service and 6 controller placeholders
+      2 service and 6 controller placeholders (more were added in later milestones)
 - [x] Beginner setup guide in Thai ([SETUP.md](SETUP.md))
 - [x] `CHANGELOG.md` and `TASKS.md`
 - [ ] Developer: `rojo serve` syncs into Studio (SETUP Part 2)

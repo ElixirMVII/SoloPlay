@@ -4,15 +4,20 @@
 	Roblox path: StarterPlayer.StarterPlayerScripts.Hud.StatusBars (ModuleScript)
 	File:        src/client/Hud/StatusBars.luau
 
-	The bottom-centre panel of the HUD (GDD §13): HP bar, mana bar, and a cooldown slot for
-	Dodge and Skill. It only draws what it is told; HudController reads the values.
+	The bottom-centre panel of the HUD (GDD §13): HP bar, mana bar, a cooldown slot for
+	Dodge and Skill, and (P2-M2) the level with a thin EXP bar. It only draws what it is told;
+	HudController reads the values.
 
 	  local bars = StatusBars.create(screenGui)
 	  bars.setHealth(75, 100)
 	  bars.setMana(40, 100)
 	  bars.setCooldown("Skill1", 2.5, 6)   -- 2.5 s of 6 s left; 0 = ready
+	  bars.setLevel(3, 40, 220)            -- level 3, 40 of 220 EXP; need = nil at max level
+	  bars.showGain("+40 EXP")             -- short text above the panel that fades out
 	  bars.setScale(0.8)                   -- smaller on small screens
 ]]
+
+local TweenService = game:GetService("TweenService")
 
 local StatusBars = {}
 
@@ -20,6 +25,8 @@ export type Bars = {
 	setHealth: (current: number, max: number) -> (),
 	setMana: (current: number, max: number) -> (),
 	setCooldown: (slot: string, remaining: number, total: number) -> (),
+	setLevel: (level: number?, exp: number, need: number?) -> (),
+	showGain: (text: string) -> (),
 	setScale: (scale: number) -> (),
 }
 
@@ -27,6 +34,8 @@ local WIDTH = 280
 local SLOT_SIZE = Vector2.new(64, 34)
 local HEALTH_COLOR = Color3.fromRGB(80, 200, 100)
 local MANA_COLOR = Color3.fromRGB(70, 140, 255)
+local EXP_COLOR = Color3.fromRGB(240, 200, 70)
+local GAIN_SECONDS = 1.2
 local BACK_COLOR = Color3.fromRGB(20, 22, 30)
 local SLOT_READY_COLOR = Color3.fromRGB(40, 46, 66)
 local SHADE_COLOR = Color3.fromRGB(0, 0, 0)
@@ -87,7 +96,7 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	panel.Name = "StatusBars"
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -12)
-	panel.Size = UDim2.fromOffset(WIDTH, 78)
+	panel.Size = UDim2.fromOffset(WIDTH, 87)
 	panel.BackgroundTransparency = 1
 	panel.Parent = screenGui
 
@@ -138,6 +147,47 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	local healthFill, healthText = bar(panel, "Health", 42, 18, HEALTH_COLOR)
 	local manaFill, manaText = bar(panel, "Mana", 63, 15, MANA_COLOR)
 
+	-- Level and EXP (P2-M2): text right of the slots, a thin bar under the mana bar.
+	local levelText = label(panel, "Level", 18)
+	levelText.AnchorPoint = Vector2.new(1, 0)
+	levelText.Position = UDim2.fromScale(1, 0)
+	levelText.Size = UDim2.fromOffset(WIDTH - 2 * (SLOT_SIZE.X + 8), 20)
+	levelText.TextXAlignment = Enum.TextXAlignment.Right
+	levelText.Text = ""
+	local expText = label(panel, "Exp", 13)
+	expText.AnchorPoint = Vector2.new(1, 0)
+	expText.Position = UDim2.new(1, 0, 0, 20)
+	expText.Size = UDim2.fromOffset(WIDTH - 2 * (SLOT_SIZE.X + 8), 14)
+	expText.TextXAlignment = Enum.TextXAlignment.Right
+	expText.Text = ""
+	local expBack = Instance.new("Frame")
+	expBack.Name = "ExpBar"
+	expBack.Position = UDim2.fromOffset(0, 81)
+	expBack.Size = UDim2.fromOffset(WIDTH, 6)
+	expBack.BackgroundColor3 = BACK_COLOR
+	expBack.BackgroundTransparency = 0.2
+	expBack.BorderSizePixel = 0
+	expBack.Visible = false
+	corner(expBack, 3)
+	expBack.Parent = panel
+	local expFill = Instance.new("Frame")
+	expFill.Name = "Fill"
+	expFill.Size = UDim2.fromScale(0, 1)
+	expFill.BackgroundColor3 = EXP_COLOR
+	expFill.BorderSizePixel = 0
+	corner(expFill, 3)
+	expFill.Parent = expBack
+
+	-- "+40 EXP" / "Level up!" above the panel.
+	local gainText = label(panel, "Gain", 20)
+	gainText.AnchorPoint = Vector2.new(0.5, 1)
+	gainText.Position = UDim2.new(0.5, 0, 0, -6)
+	gainText.Size = UDim2.fromOffset(WIDTH, 24)
+	gainText.TextColor3 = EXP_COLOR
+	gainText.Text = ""
+	gainText.Visible = false
+	local gainToken = 0
+
 	local bars: Bars = {
 		setHealth = function(current: number, max: number)
 			local ratio = if max > 0 then math.clamp(current / max, 0, 1) else 0
@@ -167,6 +217,41 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 			nameLabel.Visible = false
 			timer.Visible = true
 			timer.Text = string.format("%.1f", remaining)
+		end,
+
+		setLevel = function(level: number?, exp: number, need: number?)
+			if not level then
+				-- Profile not loaded yet.
+				levelText.Text = ""
+				expText.Text = ""
+				expBack.Visible = false
+				return
+			end
+			levelText.Text = string.format("Lv %d", level)
+			expBack.Visible = true
+			if need and need > 0 then
+				expText.Text = string.format("EXP %d / %d", exp, need)
+				expFill.Size = UDim2.fromScale(math.clamp(exp / need, 0, 1), 1)
+			else
+				expText.Text = "MAX"
+				expFill.Size = UDim2.fromScale(1, 1)
+			end
+		end,
+
+		showGain = function(text: string)
+			gainToken += 1
+			local token = gainToken
+			gainText.Text = text
+			gainText.Visible = true
+			gainText.TextTransparency = 0
+			gainText.TextStrokeTransparency = 0.5
+			local info = TweenInfo.new(GAIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			TweenService:Create(gainText, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			task.delay(GAIN_SECONDS, function()
+				if token == gainToken then
+					gainText.Visible = false
+				end
+			end)
 		end,
 
 		setScale = function(value: number)

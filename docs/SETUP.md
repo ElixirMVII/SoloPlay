@@ -166,28 +166,39 @@ StarterPlayer
 
 1. เปิด **View → Output**
 2. กด **Play** (F5)
-3. ใน Output ต้องเห็นบรรทัดเหล่านี้ **ตามลำดับนี้** (ตัวเลขเวลาท้ายบรรทัด Ready อาจต่างได้):
+3. ใน Output ต้องเห็นบรรทัดเหล่านี้ **ตามลำดับนี้** (ตัวเลขเวลาท้ายบรรทัด Ready อาจต่างได้)
+   รายการนี้ตรงกับ **โค้ดล่าสุด** ระบบใหม่จะถูกเพิ่มเข้ามาทุก milestone
+   และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/2 CombatService
-[VOIDRA][Server] Init 2/2 EnemyService
-[VOIDRA][Server] Start 1/2 CombatService
-[VOIDRA][Server] Start 2/2 EnemyService
-[VOIDRA][Server] Ready: 2 module(s) in 0.000 s
-[VOIDRA][Client] Init 1/6 InputController
-[VOIDRA][Client] Init 2/6 TouchControlsController
-[VOIDRA][Client] Init 3/6 CameraController
-[VOIDRA][Client] Init 4/6 TargetLockController
-[VOIDRA][Client] Init 5/6 CombatController
-[VOIDRA][Client] Init 6/6 HudController
-[VOIDRA][Client] Start 1/6 InputController
-[VOIDRA][Client] Start 2/6 TouchControlsController
-[VOIDRA][Client] Start 3/6 CameraController
-[VOIDRA][Client] Start 4/6 TargetLockController
-[VOIDRA][Client] Start 5/6 CombatController
-[VOIDRA][Client] Start 6/6 HudController
-[VOIDRA][Client] Ready: 6 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/4 PlayerDataService
+[VOIDRA][Server] Init 2/4 EnemyService
+[VOIDRA][Server] Init 3/4 ProgressionService
+[VOIDRA][Server] Init 4/4 CombatService
+[VOIDRA][Server] Start 1/4 PlayerDataService
+[VOIDRA][Server] Start 2/4 EnemyService
+[VOIDRA][Server] Start 3/4 ProgressionService
+[VOIDRA][Server] Start 4/4 CombatService
+[VOIDRA][Server] Ready: 4 module(s) in 0.000 s
+[VOIDRA][Client] Init 1/7 InputController
+[VOIDRA][Client] Init 2/7 TouchControlsController
+[VOIDRA][Client] Init 3/7 CameraController
+[VOIDRA][Client] Init 4/7 TargetLockController
+[VOIDRA][Client] Init 5/7 AnimationController
+[VOIDRA][Client] Init 6/7 CombatController
+[VOIDRA][Client] Init 7/7 HudController
+[VOIDRA][Client] Start 1/7 InputController
+[VOIDRA][Client] Start 2/7 TouchControlsController
+[VOIDRA][Client] Start 3/7 CameraController
+[VOIDRA][Client] Start 4/7 TargetLockController
+[VOIDRA][Client] Start 5/7 AnimationController
+[VOIDRA][Client] Start 6/7 CombatController
+[VOIDRA][Client] Start 7/7 HudController
+[VOIDRA][Client] Ready: 7 module(s) in 0.000 s
 ```
+
+   ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้ม
+   `[VOIDRA][Data] ... nothing will be saved` ซึ่งปกติในตอนนี้ (ดู [tests/P2-M1.md](tests/P2-M1.md))
 
 4. กด **Stop** (Shift+F5)
 
@@ -230,7 +241,7 @@ stylua --check src tests
 ### ผ่าน M0 เมื่อ
 
 - [ ] Explorer มีของครบตามส่วนที่ 2
-- [ ] Output ตรงกับ Test 1 และไม่มีข้อความสีแดงหรือสีส้มที่ขึ้นต้นด้วย `[VOIDRA]`
+- [ ] Output ตรงกับ Test 1 และไม่มีข้อความสีแดง หรือสีส้มที่ขึ้นต้นด้วย `[VOIDRA]` (ยกเว้น `[VOIDRA][Data] ... nothing will be saved`)
 - [ ] Test 2 แก้และย้อนกลับได้
 - [ ] Test 3 ได้ 0 errors, 0 warnings
 - [ ] Publish place ได้

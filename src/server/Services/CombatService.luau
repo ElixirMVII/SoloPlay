@@ -234,8 +234,13 @@ end
 
 local function setUpPlayer(player: Player)
 	player:SetAttribute("ContextId", CombatConfig.DefaultContextId)
-	player:SetAttribute("MaxMana", CombatConfig.Mana.Max)
-	player:SetAttribute("Mana", CombatConfig.Mana.Max)
+	-- ProgressionService may already have set MaxMana from the player's level (P2-M2).
+	if player:GetAttribute("MaxMana") == nil then
+		player:SetAttribute("MaxMana", CombatConfig.Mana.Max)
+	end
+	if player:GetAttribute("Mana") == nil then
+		player:SetAttribute("Mana", PlayerCombatState.getMaxMana(player))
+	end
 	player:SetAttribute("DodgeReadyAt", 0)
 	player:SetAttribute("Skill1ReadyAt", 0)
 end

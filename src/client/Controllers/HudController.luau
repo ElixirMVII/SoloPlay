@@ -21,6 +21,9 @@
 	  - HP bar, mana bar and Dodge / Skill cooldowns at the bottom centre (Hud.StatusBars).
 	    Roblox's own health bar (top right) is turned off.
 	  - Messages: "Not enough mana", "Skill is not ready", "Dodged!".
+	P2-M2:
+	  - Level and EXP bar (from the server's Level / Exp player attributes), "+40 EXP" and
+	    "Level up!" when they grow.
 ]]
 
 local Players = game:GetService("Players")
@@ -32,6 +35,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
+local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local LevelRules = require(ReplicatedStorage.Shared.Progression.LevelRules)
 local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
 local TargetLockController = require(script.Parent.TargetLockController)
@@ -82,6 +87,10 @@ type Counts = { [string]: number }
 local screenGui: ScreenGui
 local bars: StatusBars.Bars
 local healthConnection: RBXScriptConnection? = nil
+-- Last level / EXP shown, to work out how much was gained (nil until the profile loads).
+local shownLevel: number? = nil
+local shownExp = 0
+local progressRefreshQueued = false
 local playerGui: Instance? = nil
 local messageLabel: TextLabel
 local debugLabel: TextLabel? = nil
@@ -244,6 +253,39 @@ end
 
 local function refreshMana()
 	bars.setMana(numberAttribute("Mana"), numberAttribute("MaxMana"))
+end
+
+-- Level and Exp change as two attributes; wait one moment so both have arrived, then draw.
+local function refreshProgress()
+	progressRefreshQueued = false
+	local level = localPlayer:GetAttribute("Level")
+	local exp = localPlayer:GetAttribute("Exp")
+	if type(level) ~= "number" or type(exp) ~= "number" then
+		bars.setLevel(nil, 0, nil)
+		return
+	end
+	local levelConfig: LevelRules.Config = ProgressionConfig :: any
+	bars.setLevel(level, exp, LevelRules.expToNext(level, levelConfig))
+
+	local previousLevel = shownLevel
+	if previousLevel then
+		local gained = LevelRules.totalExp(level, exp, levelConfig)
+			- LevelRules.totalExp(previousLevel, shownExp, levelConfig)
+		if level > previousLevel then
+			bars.showGain(string.format("Level up!  Lv %d", level))
+			showMessage(string.format("Level up! You are now level %d", level))
+		elseif gained > 0 then
+			bars.showGain(string.format("+%d EXP", gained))
+		end
+	end
+	shownLevel, shownExp = level, exp
+end
+
+local function queueProgressRefresh()
+	if not progressRefreshQueued then
+		progressRefreshQueued = true
+		task.defer(refreshProgress)
+	end
 end
 
 local function watchHealth(character: Model)
@@ -440,6 +482,11 @@ function HudController:Start()
 	refreshMana()
 	localPlayer:GetAttributeChangedSignal("Mana"):Connect(refreshMana)
 	localPlayer:GetAttributeChangedSignal("MaxMana"):Connect(refreshMana)
+
+	-- Level and EXP come from attributes the server sets once the profile has loaded.
+	refreshProgress()
+	localPlayer:GetAttributeChangedSignal("Level"):Connect(queueProgressRefresh)
+	localPlayer:GetAttributeChangedSignal("Exp"):Connect(queueProgressRefresh)
 
 	-- HP comes from the Humanoid of the current character (a new one after each respawn).
 	localPlayer.CharacterAdded:Connect(watchHealth)

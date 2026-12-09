@@ -16,6 +16,10 @@
 
 	Health is server-owned. The model's attributes (Health, MaxHealth, AIState) are copies for
 	clients to read. Models are built in code by ServerModules.EnemyFactory.
+
+	P2-M2: every player who damages an enemy is remembered until it is defeated, healed or
+	respawned. On defeat (exactly once per life) EnemyDefeated fires with that list, and
+	ProgressionService gives each of them EXP once.
 ]]
 
 local Players = game:GetService("Players")
@@ -26,6 +30,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyBrain = require(ServerScriptService.ServerModules.EnemyBrain)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
@@ -48,6 +53,8 @@ type Enemy = {
 	aggressor: Player?, -- last player who hit it, until the next AI tick
 	attackCFrame: CFrame?, -- where the current attack will land (fixed when the telegraph starts)
 	telegraph: BasePart?, -- the red area on the ground during a telegraph
+	-- Players who damaged it in this life (P2-M2: they share the EXP on defeat).
+	contributors: { [Player]: boolean },
 }
 
 local SPAWN_WAIT_SECONDS = 10
@@ -60,7 +67,13 @@ local enemies: { [Combatant]: Enemy } = {}
 local aiEnemies: { Enemy } = {}
 local aiTimer = 0
 
+local enemyDefeated: Signal.Signal<Combatant, { Player }> = Signal.new()
+
 local EnemyService = {}
+
+-- Fires once per enemy life when it is defeated: (record, players who damaged it and are
+-- still in the game).
+EnemyService.EnemyDefeated = enemyDefeated
 
 -- The player's context (GDD §14.5). Phase 1: "TestArena" unless the M7 test changes it.
 local function playerContext(player: Player): string
@@ -160,7 +173,13 @@ local function spawnDummy(marker: BasePart)
 	local model, body = EnemyFactory.buildDummy(groundUnder(marker), config.Color)
 	local record = register(model, "TrainingDummy", markerContext(marker), config)
 	local view = EnemyFactory.addHealthDisplay(model, body, titleFor(record, config), 4.5, false)
-	local enemy: Enemy = { record = record, view = view, config = config, baseColor = config.Color }
+	local enemy: Enemy = {
+		record = record,
+		view = view,
+		config = config,
+		baseColor = config.Color,
+		contributors = {},
+	}
 	enemies[record] = enemy
 	refreshDisplay(enemy)
 	model.Parent = enemiesFolder
@@ -185,6 +204,7 @@ local function spawnGrunt(marker: BasePart)
 		humanoid = humanoid,
 		root = root,
 		spawnCFrame = root.CFrame,
+		contributors = {},
 	}
 	enemies[record] = enemy
 	table.insert(aiEnemies, enemy)
@@ -346,6 +366,7 @@ local function respawn(enemy: Enemy)
 	local root = enemy.root :: BasePart
 	record.Health = record.MaxHealth
 	record.Alive = true
+	table.clear(enemy.contributors)
 	record.Model:PivotTo(enemy.spawnCFrame :: CFrame)
 	root.AssemblyLinearVelocity = Vector3.zero
 	setDefeatedLook(enemy, false)
@@ -377,8 +398,9 @@ local function onEvent(enemy: Enemy, event: string)
 		clearTelegraph(enemy)
 		humanoid.AutoRotate = true
 	elseif event == "Reset" then
-		-- Back home: full health again.
+		-- Back home: full health again, so earlier damage no longer counts for EXP.
 		enemy.record.Health = enemy.record.MaxHealth
+		table.clear(enemy.contributors)
 		stopMoving(enemy)
 	elseif event == "Defeated" then
 		clearTelegraph(enemy)
@@ -487,6 +509,9 @@ function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: P
 	local dealt = math.min(amount, record.Health)
 	record.Health -= dealt
 	enemy.aggressor = attacker
+	if attacker and dealt > 0 then
+		enemy.contributors[attacker] = true
+	end
 
 	if record.Health <= 0 then
 		-- Defeated: runs exactly once, because Alive is now false and stops any later damage.
@@ -494,12 +519,23 @@ function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: P
 		record.Alive = false
 		local attackerName = if attacker then attacker.Name else "?"
 		print(`[VOIDRA][Enemy] {record.Id} defeated by {attackerName}`)
+
+		local players: { Player } = {}
+		for player in enemy.contributors do
+			if player.Parent == Players then
+				table.insert(players, player)
+			end
+		end
+		table.clear(enemy.contributors)
+		enemyDefeated:Fire(record, players)
+
 		if not enemy.brain then
 			-- A training dummy resets by itself; grunts respawn through their AI (EnemyBrain).
 			task.delay(enemy.config.ResetSeconds, function()
 				if record.Model.Parent then
 					record.Health = record.MaxHealth
 					record.Alive = true
+					table.clear(enemy.contributors)
 					refreshDisplay(enemy)
 				end
 			end)

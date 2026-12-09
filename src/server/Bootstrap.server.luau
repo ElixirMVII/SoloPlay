@@ -23,5 +23,6 @@ Remotes.createAll()
 Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"PlayerDataService", -- loads and saves player profiles (Phase 2)
 	"EnemyService", -- enemies and their health
+	"ProgressionService", -- EXP and levels; uses PlayerDataService and EnemyService
 	"CombatService", -- uses EnemyService to apply damage
 })

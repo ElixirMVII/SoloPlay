@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.5.0
+**Document version:** 0.5.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -266,6 +266,22 @@ Initial prototype target:
 Keep balance values in configuration modules. The server owns all
 progression changes.
 
+P2-M2 implementation (values in `ProgressionConfig`, tuned after
+playtests):
+
+- EXP to the next level: 100, 150, 220, 300, 400, 520, 660, 820, 1000
+  (levels 1→10). Extra EXP carries over; several levels can be gained at
+  once. At level 10 EXP stays at 0.
+- Enemies have an `ExpReward` in `EnemyConfig` (Grunt 40, training
+  dummies 0 so they cannot be farmed). Every player who damaged the
+  enemy during its current fight gets the full reward exactly once when
+  it is defeated. Damage done before the enemy returned home and healed
+  does not count, and players who left get nothing.
+- Each level-up gives 3 stat points (spent in P2-M3) and +5 max mana,
+  and refills mana.
+- `Level`, `Exp` and `StatPoints` are player attributes set only by the
+  server, like `Mana` (§7.2); the saved profile is the truth.
+
 ### 6.2 Attributes
 
 | Attribute | Intended effect (initial proposal) |
@@ -353,7 +369,7 @@ M6 implementation:
 - The client shows a mana bar from replicated values and may predict the
   bar locally, but the server's value is authoritative.
 - Basic attacks and dodge do not cost mana.
-- M6 implementation: max 100, +5 per second, stored in the player's
+- M6 implementation: max 100 (+5 per level from P2-M2, §6.1), +5 per second, stored in the player's
   `Mana` / `MaxMana` attributes (set only by the server; a client that
   changes its own copy changes nothing). With one skill, regeneration
   during the cooldown equals the cost, so mana matters once more skills
@@ -704,7 +720,7 @@ ReplicatedStorage
 │  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
 │  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
 │  │  ├─ EnemyConfig                     [P1] enemy definitions
-│  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, Power weights
+│  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
 │  │  ├─ DungeonConfig                   [P3a] layouts, revive timers and cost, enemy scaling
 │  │  ├─ RankConfig                      [P3a] Hunter ranks, Gate ranks, minimum Power
@@ -715,6 +731,7 @@ ReplicatedStorage
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
 │  ├─ Combat/TargetSelection             [P1] soft lock rules: best target, next target, release
+│  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  └─ Util/
 │     ├─ Loader                          [P1] fixed-order Init() / Start() for services and controllers
 │     ├─ Signal                          [P1] events between our own modules
@@ -1382,6 +1399,11 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.5.1
+- P2-M2: EXP and levels 1–10 (§6.1): EXP curve, `ExpReward` per enemy,
+  exactly-once EXP to every player who damaged the enemy, 3 stat points
+  and +5 max mana per level. `Progression/LevelRules` added to §14.2.
 
 ### v0.5.0
 - Phase 2 started; milestones in §17.3.

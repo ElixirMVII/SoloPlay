@@ -38,6 +38,14 @@ function PlayerCombatState.getMaxMana(player: Player): number
 	return if type(maxMana) == "number" then maxMana else 0
 end
 
+-- Sets the max (it grows with level, P2-M2). Mana above the new max is cut down to it.
+function PlayerCombatState.setMaxMana(player: Player, maxMana: number)
+	if player:GetAttribute("MaxMana") ~= maxMana then
+		player:SetAttribute("MaxMana", maxMana)
+	end
+	PlayerCombatState.setMana(player, PlayerCombatState.getMana(player))
+end
+
 function PlayerCombatState.setMana(player: Player, mana: number)
 	local clamped = math.clamp(mana, 0, PlayerCombatState.getMaxMana(player))
 	if clamped ~= PlayerCombatState.getMana(player) then

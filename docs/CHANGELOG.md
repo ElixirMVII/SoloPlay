@@ -5,6 +5,22 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P2-M2 EXP and levels 1–10
+- `ProgressionService`: defeating an enemy gives its EXP once to every
+  player who damaged it in that fight; levels 1–10 with carry-over; each
+  level gives 3 stat points and +5 max mana and refills mana. Level, EXP
+  and stat points are saved in the player profile.
+- `ProgressionConfig` (EXP curve) and the pure `LevelRules` module.
+- `EnemyConfig.ExpReward`: Grunt 40, training dummies 0.
+- `EnemyService.EnemyDefeated` signal with the players who took part.
+- HUD shows level, EXP text and bar, `+EXP` and `Level up!`.
+- 10 new unit tests (116 in total).
+- `docs/tests/P2-M2.md`: test checklist (Thai).
+
+### Fixed
+- `docs/SETUP.md` Test 1 listed the start order from M3; it now matches
+  the current 4 server modules and 7 client modules.
+
 ### Added: P2-M1 Player data (Phase 2 starts)
 - `PlayerDataService`: loads each player's profile with a session lock,
   autosaves every 60 s, saves on leave and on server close; a second

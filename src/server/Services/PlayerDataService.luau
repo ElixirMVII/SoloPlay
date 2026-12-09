@@ -334,8 +334,10 @@ function PlayerDataService:Start()
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	-- Players already here (Studio Play Solo can be quicker than the server scripts). Deferred,
+	-- so every other service has connected to ProfileLoaded first.
 	for _, player in Players:GetPlayers() do
-		task.spawn(onPlayerAdded, player)
+		task.defer(onPlayerAdded, player)
 	end
 	game:BindToClose(onClose)
 

@@ -21,6 +21,8 @@ EnemyConfig.ShowAIStateInStudio = true
 EnemyConfig.TrainingDummy = table.freeze({
 	DisplayName = "Training Dummy",
 	MaxHealth = 300,
+	-- No EXP: a dummy never fights back and resets, so it must not be a free EXP farm.
+	ExpReward = 0,
 	-- After its health reaches 0, the dummy comes back with full health after this long.
 	ResetSeconds = 3,
 	Color = Color3.fromRGB(196, 160, 110),
@@ -30,6 +32,8 @@ EnemyConfig.TrainingDummy = table.freeze({
 EnemyConfig.Grunt = table.freeze({
 	DisplayName = "Grunt",
 	MaxHealth = 120,
+	-- EXP for each player who damaged it, once per defeat (P2-M2, ProgressionConfig).
+	ExpReward = 40,
 	Damage = 15, -- per hit on a player (players have 100 HP)
 
 	-- Movement (studs per second). Players walk at 16, so they can escape.
