@@ -7,6 +7,8 @@
 	Enemy definitions (GDD §8). The key is the EnemyType attribute on spawn markers in
 	Workspace.TestArena.EnemySpawns.
 	M3: TrainingDummy. M5: Grunt, the first enemy that fights back.
+	P3a-M3: HollowWarden, the D Rank boss (dungeon only). It uses the Grunt's AI with several
+	attacks (ServerModules.EnemyAttacks), each with its own telegraph.
 	All numbers are starting values for playtesting.
 ]]
 
@@ -63,6 +65,81 @@ EnemyConfig.Grunt = table.freeze({
 	HitboxForwardOffset = 3.5,
 
 	Color = Color3.fromRGB(120, 55, 55),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- The D Rank boss (P3a-M3, GDD §8: a few clearly telegraphed attacks). Only spawned in
+-- dungeons; it never respawns. Defeating it clears the run.
+EnemyConfig.HollowWarden = table.freeze({
+	DisplayName = "Hollow Warden",
+	IsBoss = true,
+	MaxHealth = 700,
+	ExpReward = 150,
+	-- Body size compared with a grunt.
+	Scale = 1.8,
+
+	WalkSpeed = 10,
+	ReturnWalkSpeed = 16,
+
+	-- It wakes up when a player is well inside its arena, then never gives up (the arena is
+	-- sealed while it fights).
+	DetectRange = 30,
+	LoseRange = 150,
+	LeashRange = 150,
+	-- It starts an attack when the target is this close (the longest attack's MaxRange).
+	AttackRange = 22,
+	ReturnArriveDistance = 3,
+
+	DetectSeconds = 1.2, -- a longer "!" so the player sees the fight begin
+	TelegraphSeconds = 1.0, -- defaults; each attack has its own
+	RecoverSeconds = 1.2,
+	RespawnSeconds = 9999, -- never used: dungeon enemies do not respawn
+	ReturnTimeoutSeconds = 8,
+
+	-- Every distance from 0 to AttackRange must have an attack (checked at startup).
+	-- Width/Length/Radius in studs, Damage per hit (Defense still applies).
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "Cleave",
+			Shape = "Box",
+			Width = 10,
+			Length = 9,
+			MinRange = 0,
+			MaxRange = 8,
+			Damage = 22,
+			TelegraphSeconds = 0.8,
+			RecoverSeconds = 1.0,
+			Weight = 2,
+		}),
+		table.freeze({
+			Name = "Slam",
+			Shape = "Circle",
+			Radius = 11,
+			MinRange = 0,
+			MaxRange = 7,
+			Damage = 28,
+			TelegraphSeconds = 1.2,
+			RecoverSeconds = 1.6,
+			Weight = 1,
+		}),
+		table.freeze({
+			Name = "Charge",
+			Shape = "Line",
+			Width = 7,
+			Length = 26,
+			MinRange = 8,
+			MaxRange = 22,
+			Damage = 25,
+			TelegraphSeconds = 1.0,
+			RecoverSeconds = 1.4,
+			Weight = 1,
+			Dash = true,
+		}),
+	}),
+
+	Color = Color3.fromRGB(70, 50, 110),
 	TelegraphColor = Color3.fromRGB(255, 130, 40),
 	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
 	DefeatedColor = Color3.fromRGB(90, 90, 90),

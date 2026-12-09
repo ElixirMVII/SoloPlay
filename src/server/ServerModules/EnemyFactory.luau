@@ -9,6 +9,7 @@
 
 	  buildDummy(groundPosition)          -> Model, body part   (anchored, never moves)
 	  buildGrunt(groundPosition, facing)  -> Model, body part, Humanoid, root part
+	                                         (P3a-M3: optional scale and name, for the boss)
 	  addHealthDisplay(model, adornee, title, height, showState) -> View
 ]]
 
@@ -81,13 +82,19 @@ end
 function EnemyFactory.buildGrunt(
 	groundPosition: Vector3,
 	facing: Vector3,
-	color: Color3
+	color: Color3,
+	scale: number?,
+	name: string?
 ): (Model, BasePart, Humanoid, BasePart)
 	local model = Instance.new("Model")
-	model.Name = "Grunt"
+	model.Name = name or "Grunt"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 
-	local rootHeight = GRUNT_HIP_HEIGHT + GRUNT_ROOT_SIZE.Y / 2
+	-- Every size and offset below is multiplied by the scale (1 for a grunt).
+	local k = scale or 1
+	local hipHeight = GRUNT_HIP_HEIGHT * k
+	local rootSize = GRUNT_ROOT_SIZE * k
+	local rootHeight = hipHeight + rootSize.Y / 2
 	local rootPosition = groundPosition + Vector3.new(0, rootHeight, 0)
 	local lookAt = Vector3.new(facing.X, rootPosition.Y, facing.Z)
 	if (lookAt - rootPosition).Magnitude < 0.1 then
@@ -96,17 +103,24 @@ function EnemyFactory.buildGrunt(
 	local rootCFrame = CFrame.lookAt(rootPosition, lookAt)
 
 	-- The Humanoid moves the whole model by its root, which must be named HumanoidRootPart.
-	local root = makePart("HumanoidRootPart", GRUNT_ROOT_SIZE, rootCFrame, color, model)
+	local root = makePart("HumanoidRootPart", rootSize, rootCFrame, color, model)
 	root.Transparency = 1
 	root.CanCollide = true
 	model.PrimaryPart = root
 
 	-- Visible parts, placed relative to the root (front of the model is -Z).
-	local legs = makePart("Legs", Vector3.new(1.8, 2, 0.9), rootCFrame * CFrame.new(0, -2, 0), color, model)
-	local body = makePart("Body", Vector3.new(2.6, 2.8, 1.6), rootCFrame * CFrame.new(0, 0.6, 0), color, model)
-	local head = makePart("HeadPart", Vector3.new(1.6, 1.6, 1.6), rootCFrame * CFrame.new(0, 2.8, 0), color, model)
+	local legs = makePart("Legs", Vector3.new(1.8, 2, 0.9) * k, rootCFrame * CFrame.new(0, -2 * k, 0), color, model)
+	local body = makePart("Body", Vector3.new(2.6, 2.8, 1.6) * k, rootCFrame * CFrame.new(0, 0.6 * k, 0), color, model)
+	local head =
+		makePart("HeadPart", Vector3.new(1.6, 1.6, 1.6) * k, rootCFrame * CFrame.new(0, 2.8 * k, 0), color, model)
 	-- A dark band on the front of the head shows which way the grunt faces.
-	local eye = makePart("Eye", Vector3.new(1.2, 0.3, 0.2), rootCFrame * CFrame.new(0, 3.0, -0.85), EYE_COLOR, model)
+	local eye = makePart(
+		"Eye",
+		Vector3.new(1.2, 0.3, 0.2) * k,
+		rootCFrame * CFrame.new(0, 3.0 * k, -0.85 * k),
+		EYE_COLOR,
+		model
+	)
 	attach(legs, root, false)
 	attach(body, root, true)
 	attach(head, root, false)
@@ -117,7 +131,7 @@ function EnemyFactory.buildGrunt(
 	local humanoid = Instance.new("Humanoid")
 	-- A custom body: R15 rig type makes the Humanoid use HipHeight to stand.
 	humanoid.RigType = Enum.HumanoidRigType.R15
-	humanoid.HipHeight = GRUNT_HIP_HEIGHT
+	humanoid.HipHeight = hipHeight
 	humanoid.RequiresNeck = false
 	humanoid.BreakJointsOnDeath = false
 	humanoid.AutoJumpEnabled = false

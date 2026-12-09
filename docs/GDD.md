@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.6.1
+**Document version:** 0.6.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -568,6 +568,29 @@ M5 implementation (Grunt, the Phase 1 enemy):
   pathfinding), so it can get stuck behind obstacles.
 - Values are in `EnemyConfig.Grunt`.
 
+P3a-M3 implementation (Hollow Warden, the D Rank boss):
+
+- Same brain and AI loop as the Grunt, with an `Attacks` list in
+  `EnemyConfig.HollowWarden`: each attack has a shape (Box, Circle or
+  Line), the range it is used at, damage, and its own telegraph and
+  recover times (`EnemyBrain` reads them through `State.Duration`).
+- Attacks: **Cleave** (box 10×9 in front, 0–8 studs, 0.8 s warning),
+  **Slam** (circle of radius 11 around it, 0–7 studs, 1.2 s) and
+  **Charge** (strip 7×26, 8–22 studs, 1.0 s; after the hit it dashes
+  along the strip, stopping at the target's distance and before walls
+  and doors). It picks by range and weight and avoids repeating the last
+  attack when another fits (`ServerModules/EnemyAttacks`). At startup the
+  server warns if the attacks leave any distance up to `AttackRange`
+  uncovered.
+- 700 HP, 150 EXP, 1.8× grunt size, never respawns. It wakes only when a
+  player is well inside the arena (detect range 30 studs, placed so that
+  the player is at least 12 studs past the doorway); waking seals the
+  arena behind the players (`EnemyEngaged` → `DungeonService`), so the
+  fight cannot be reset by walking out. The HUD shows a boss health bar
+  read from the boss model's attributes.
+- Defeating it clears the last room and so the run (§9). Solo HP 0 fails
+  the run (§9.1); a new run builds a new boss at full health.
+
 ------------------------------------------------------------------------
 
 ## 9. Dungeon Design
@@ -599,7 +622,7 @@ four rooms in a straight line joined by short corridors:
 | 1 | Entry | none; exit portal | 1. Entry area |
 | 2 | Hall | 2 Grunts | 2. First enemy encounter |
 | 3 | Barracks | 4 Grunts (front pair, back pair) | 3. Main combat room |
-| 4 | Boss Arena | the boss (P3a-M3) | 5. Boss arena |
+| 4 | Boss Arena | Hollow Warden (§8), sealed when it wakes | 5. Boss arena |
 
 - 4. Objective: a room with enemies is sealed on its far side. The
   defeat that brings the room to 0 opens the door exactly once (server
@@ -864,6 +887,7 @@ ServerScriptService
    ├─ RateLimiter                        [P1] token bucket per player per remote
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
+   ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
@@ -1527,6 +1551,12 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.6.2
+- P3a-M3: D Rank boss Hollow Warden (§8): three telegraphed attacks
+  (Cleave, Slam, Charge with a dash), the arena seals when it wakes,
+  boss health bar, defeating it clears the run (§9).
+  `ServerModules/EnemyAttacks` added (§14.2).
 
 ### v0.6.1
 - P3a-M2: first D Rank layout (§9): four rooms, sealed doors that open

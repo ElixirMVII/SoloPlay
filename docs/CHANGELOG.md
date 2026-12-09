@@ -5,9 +5,21 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3a-M3 D Rank boss
+- The Boss Arena now holds the Hollow Warden: 700 HP, 150 EXP, larger than a Grunt, never
+  respawns.
+- Three telegraphed attacks, each with a red area on the ground first: Cleave (box in front),
+  Slam (circle around it) and Charge (long strip, then it dashes along it and stops before
+  walls and doors). It does not repeat an attack when another one fits.
+- The boss wakes only when a player is well inside the arena; the way back is then sealed so
+  the fight cannot be reset. Defeating it clears the run and reopens the arena.
+- Boss health bar under the run banner.
+- 10 new unit tests (182 in total).
+- `docs/tests/P3a-M3.md`: test checklist (Thai).
+
 ### Added: P3a-M2 Fixed graybox layout
 - The D Rank dungeon now has four rooms: Entry, Hall (2 Grunts), Barracks (4 Grunts) and the
-  Boss Arena (empty until P3a-M3).
+  Boss Arena (the boss arrived in P3a-M3).
 - A room with enemies is sealed by a red door that sinks into the floor when the last enemy
   in the room is defeated (counted on the server, exactly once).
 - When every room is cleared the run is cleared: an exit portal appears in the last room and

@@ -10,7 +10,9 @@ local RankConfig = require("../src/shared/Config/RankConfig")
 local test, equal = Harness.test, Harness.equal
 
 -- Enemy types DungeonService can spawn (EnemyService:SpawnEnemy).
-local SPAWNABLE = { Grunt = true }
+local SPAWNABLE = { Grunt = true, HollowWarden = true }
+-- Bosses and their DetectRange (EnemyConfig cannot be loaded here: it uses Roblox types).
+local BOSS_DETECT_RANGE = { HollowWarden = 30 }
 
 local function goodFacts(): DungeonRules.EntryFacts
 	return {
@@ -296,6 +298,27 @@ test("every enemy stands inside its room", function()
 				equal(inside, true, `{id} {room.Name} enemy {index}`)
 			end
 		end
+	end
+end)
+
+test("the last room holds exactly one boss, which wakes only well inside its arena", function()
+	for id, dungeon in DungeonConfig.Dungeons do
+		local last = dungeon.Rooms[#dungeon.Rooms]
+		local bosses = 0
+		for index, room in dungeon.Rooms do
+			for _, placement in room.Enemies do
+				local detect = BOSS_DETECT_RANGE[placement.Type]
+				if detect then
+					bosses += 1
+					equal(room == last, true, `{id} boss in the last room (room {index})`)
+					-- From the way in (the middle of the back wall) to the boss.
+					local dx, dz = placement.X, room.Size.Z / 2 - placement.Z
+					local fromEntrance = math.sqrt(dx * dx + dz * dz)
+					equal(fromEntrance >= detect + 10, true, `{id} boss is {fromEntrance} studs from the way in`)
+				end
+			end
+		end
+		equal(bosses, 1, id .. " bosses")
 	end
 end)
 

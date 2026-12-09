@@ -13,6 +13,7 @@
 	Rooms follow each other in a straight line, joined by short corridors (GDD §9).
 	P3a-M2: a room with enemies has a sealed door on its far side; the door opens when every
 	enemy in the room is defeated. The first room (exit portal) must stay empty.
+	P3a-M3: the last room holds the boss; defeating it clears the run.
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -81,7 +82,7 @@ DungeonConfig.Build = table.freeze({
 })
 
 local dungeons: { [string]: Dungeon } = {
-	-- Target length 3-5 minutes (GDD §29): two fights, then the boss arena (boss in P3a-M3).
+	-- Target length 3-5 minutes (GDD §29): two fights, then the boss (P3a-M3).
 	GrayboxD = {
 		DisplayName = "Graybox Gate",
 		Rank = "D",
@@ -107,7 +108,13 @@ local dungeons: { [string]: Dungeon } = {
 					{ Type = "Grunt", X = 10, Z = -18 },
 				},
 			},
-			{ Name = "Boss Arena", Size = { X = 64, Z = 64 }, Enemies = {} },
+			-- The boss stands in the far half, so it only wakes up when the player is well inside
+			-- (its DetectRange is 30; the way in is 42 studs from it). Then the arena is sealed.
+			{
+				Name = "Boss Arena",
+				Size = { X = 64, Z = 64 },
+				Enemies = { { Type = "HollowWarden", X = 0, Z = -10 } },
+			},
 		},
 	},
 }

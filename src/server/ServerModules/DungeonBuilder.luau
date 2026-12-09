@@ -11,6 +11,8 @@
 	                               P3a-M2: a sealed door on the far side of every room with
 	                               enemies (DungeonBuilder.openDoor opens it)
 	  buildFinalExit(area)         P3a-M2: an exit portal in the last room once a run is cleared
+	  sealEntrance(area, index)    P3a-M3: closes the way into a room (the boss arena) while
+	                               the boss fights; openEntrance opens it again
 
 	It only builds. DungeonService decides who may enter and what happens in a run.
 	When real art exists, areas can become templates in ServerStorage (GDD §5.2).
@@ -34,6 +36,7 @@ export type RoomArea = {
 	Size: Vector3, -- inside the walls (Y is the wall height)
 	Enemies: { EnemySpot },
 	Door: BasePart?, -- the sealed door on the far side (P3a-M2); nil when open or none
+	Entrance: BasePart?, -- the door sealing the way in (P3a-M3, boss arena); nil when open
 }
 
 export type Area = {
@@ -335,15 +338,8 @@ function DungeonBuilder.buildArea(dungeon: DungeonConfig.Dungeon, origin: Vector
 	}
 end
 
--- Opens room `index`'s door: it sinks into the floor, then is removed. `instant` skips the
--- animation (a room whose enemies could not be spawned).
-function DungeonBuilder.openDoor(area: Area, index: number, instant: boolean)
-	local room = area.Rooms[index]
-	local door = room and room.Door
-	if not door then
-		return
-	end
-	room.Door = nil
+-- Sinks a door into the floor, then removes it. `instant` skips the animation.
+local function sink(door: BasePart, instant: boolean)
 	-- Enemies can see through it and players can walk through it at once.
 	door.CanQuery = false
 	door.CanCollide = false
@@ -360,6 +356,49 @@ function DungeonBuilder.openDoor(area: Area, index: number, instant: boolean)
 	task.delay(DOOR_OPEN_SECONDS, function()
 		door:Destroy()
 	end)
+end
+
+-- Opens room `index`'s far door (P3a-M2). `instant` skips the animation (a room whose
+-- enemies could not be spawned).
+function DungeonBuilder.openDoor(area: Area, index: number, instant: boolean)
+	local room = area.Rooms[index]
+	local door = room and room.Door
+	if door then
+		room.Door = nil
+		sink(door, instant)
+	end
+end
+
+-- Seals the way into room `index` (P3a-M3: the boss arena while the boss fights). The door
+-- rises out of the floor. Does nothing for the first room or if it is already sealed.
+function DungeonBuilder.sealEntrance(area: Area, index: number)
+	local room = area.Rooms[index]
+	if index <= 1 or not room or room.Entrance then
+		return
+	end
+	local build = DungeonConfig.Build
+	local height, thickness = build.WallHeight, build.WallThickness
+	local final = CFrame.new(room.Centre + Vector3.new(0, height / 2, room.Size.Z / 2 + thickness / 2))
+	local door = makePart(
+		"Entrance",
+		Vector3.new(build.CorridorWidth, height, thickness),
+		final - Vector3.new(0, height, 0),
+		DOOR_COLOR,
+		area.Model
+	)
+	door.Material = Enum.Material.ForceField
+	room.Entrance = door
+	TweenService:Create(door, TweenInfo.new(DOOR_OPEN_SECONDS, Enum.EasingStyle.Quad), { CFrame = final }):Play()
+end
+
+-- Opens a sealed way in again (P3a-M3: the boss is defeated).
+function DungeonBuilder.openEntrance(area: Area, index: number)
+	local room = area.Rooms[index]
+	local door = room and room.Entrance
+	if door then
+		room.Entrance = nil
+		sink(door, false)
+	end
 end
 
 -- An exit portal against the far wall of the last room, facing into the room (P3a-M2: built

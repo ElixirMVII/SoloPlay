@@ -11,6 +11,7 @@
 	  hud.setRun("D Rank · Graybox Gate", "Enemies left 2 · 14:32")   -- nil hides it
 	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120 })
 	  hud.setGate(nil)                                                -- hides the Gate card
+	  hud.setBoss("Hollow Warden", 520, 700)                          -- P3a-M3; nil name hides it
 	  hud.setScale(0.8)
 ]]
 
@@ -26,6 +27,7 @@ export type GateCard = {
 export type Hud = {
 	setRun: (title: string?, info: string?) -> (),
 	setGate: (card: GateCard?) -> (),
+	setBoss: (name: string?, health: number, maxHealth: number) -> (),
 	setScale: (scale: number) -> (),
 }
 
@@ -35,6 +37,9 @@ local MUTED_COLOR = Color3.fromRGB(190, 195, 210)
 local GATE_COLOR = Color3.fromRGB(180, 130, 255)
 local OK_COLOR = Color3.fromRGB(110, 220, 120)
 local SHORT_COLOR = Color3.fromRGB(255, 110, 100)
+local BOSS_BAR_COLOR = Color3.fromRGB(200, 60, 70)
+local BAR_BACK_COLOR = Color3.fromRGB(30, 30, 36)
+local BOSS_BAR_SIZE = Vector2.new(360, 14)
 
 local function corner(parent: GuiObject, radius: number)
 	local c = Instance.new("UICorner")
@@ -107,6 +112,27 @@ function DungeonHud.create(parent: Instance): Hud
 	local gateRequired = line(gate, 3, 16, TEXT_COLOR, false)
 	local gatePower = line(gate, 4, 16, TEXT_COLOR, true)
 
+	-- Under the run banner, while the boss fights (P3a-M3).
+	local boss = panel("BossBar")
+	boss.AnchorPoint = Vector2.new(0.5, 0)
+	boss.Position = UDim2.new(0.5, 0, 0, 132)
+	boss.Parent = parent
+	local bossName = line(boss, 1, 18, BOSS_BAR_COLOR, true)
+	local back = Instance.new("Frame")
+	back.LayoutOrder = 2
+	back.Size = UDim2.fromOffset(BOSS_BAR_SIZE.X, BOSS_BAR_SIZE.Y)
+	back.BackgroundColor3 = BAR_BACK_COLOR
+	back.BorderSizePixel = 0
+	corner(back, 4)
+	back.Parent = boss
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = BOSS_BAR_COLOR
+	fill.BorderSizePixel = 0
+	corner(fill, 4)
+	fill.Parent = back
+	local bossHealth = line(boss, 3, 14, MUTED_COLOR, false)
+
 	local hud: Hud = {
 		setRun = function(title: string?, info: string?)
 			run.Visible = title ~= nil
@@ -135,6 +161,19 @@ function DungeonHud.create(parent: Instance): Hud
 				gatePower.TextColor3 = SHORT_COLOR
 			end
 			gate.Visible = true
+		end,
+
+		setBoss = function(name: string?, health: number, maxHealth: number)
+			if not name then
+				boss.Visible = false
+				return
+			end
+			local max = math.max(1, maxHealth)
+			local current = math.clamp(health, 0, max)
+			bossName.Text = name
+			fill.Size = UDim2.fromScale(current / max, 1)
+			bossHealth.Text = string.format("%d / %d", math.floor(current), math.floor(max))
+			boss.Visible = true
 		end,
 
 		setScale = function(scale: number)

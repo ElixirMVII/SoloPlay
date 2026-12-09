@@ -18,6 +18,8 @@
 
 	step() only decides the next state; EnemyService moves the enemy, shows the telegraph,
 	and deals the damage when step() returns the "Attack" event.
+	P3a-M3: a boss has several attacks with their own timing. EnemyService sets the state's
+	Duration when a Telegraph or Recover starts; without it the config's seconds are used.
 	Pure Luau (no Roblox objects), so tests/EnemyBrain.spec.luau can test it with Lune.
 ]]
 
@@ -27,6 +29,7 @@ export type State = {
 	Name: StateName,
 	Since: number, -- when this state started
 	Target: any?, -- the player being fought (any value works as an id)
+	Duration: number?, -- this Telegraph's or Recover's own length (a boss attack), else config
 }
 
 -- What the enemy knows this tick, measured by EnemyService.
@@ -94,11 +97,11 @@ function EnemyBrain.step(state: State, p: Perception, now: number, config: Confi
 		end
 	elseif name == "Telegraph" then
 		-- The hit always happens at the end of the telegraph, on whoever is in the area.
-		if elapsed >= config.TelegraphSeconds then
+		if elapsed >= (state.Duration or config.TelegraphSeconds) then
 			return enter("Recover", now, state.Target), "Attack"
 		end
 	elseif name == "Recover" then
-		if elapsed >= config.RecoverSeconds then
+		if elapsed >= (state.Duration or config.RecoverSeconds) then
 			local keepFighting = p.TargetValid
 				and p.TargetDistance <= config.LoseRange
 				and p.DistanceFromSpawn <= config.LeashRange

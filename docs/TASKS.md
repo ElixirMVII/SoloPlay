@@ -42,9 +42,32 @@ pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 pass
 |---|---|---|---|
 | P3a-M1 | Gate and dungeon session | 🧪 | Test with [tests/P3a-M1.md](tests/P3a-M1.md) after P2-M5 |
 | P3a-M2 | Fixed graybox layout (rooms, doors) | 🧪 | Test with [tests/P3a-M2.md](tests/P3a-M2.md) after P3a-M1 |
-| P3a-M3 | D Rank boss, run cleared / failed | ⏳ | |
+| P3a-M3 | D Rank boss, run cleared / failed | 🧪 | Test with [tests/P3a-M3.md](tests/P3a-M3.md) after P3a-M2 |
 | P3a-M4 | Rewards exactly once, saved materials | ⏳ | |
 | P3a-M5 | Phase 3a review | ⏳ | |
+
+## P3a-M3 checklist
+
+- [x] `EnemyConfig.HollowWarden` (GDD §8): 700 HP, 150 EXP, 1.8× size, never respawns; three
+      attacks with their own shape, range, damage, telegraph and recover times
+- [x] Pure `ServerModules/EnemyAttacks`: choose by range and weight without repeating, check
+      that the attacks cover 0..AttackRange, circle test, dash length
+- [x] `EnemyBrain`: per-attack Telegraph / Recover length (`State.Duration`)
+- [x] `EnemyFactory`: scaled graybox body; `EnemyService`: box, circle and line telegraphs,
+      Charge dash that stops before walls and doors, `EnemyEngaged` signal on Detect
+- [x] `DungeonService`: boss placed in the Boss Arena, arena sealed when it wakes
+      (`DungeonBuilder.sealEntrance`), reopened when the run is cleared; boss id and name in
+      the run view; notice `BossAwake`
+- [x] Client: boss health bar (`DungeonHud.setBoss`) read from the boss model's attributes
+- [x] Lune tests: EnemyAttacks, Duration, boss placement wakes it only inside the arena
+      (182 tests pass)
+- [x] Test checklist in Thai ([tests/P3a-M3.md](tests/P3a-M3.md)); P3a-M1 and P3a-M2 test
+      numbers updated (each run now has 7 enemies)
+- [ ] Developer: Tests 1–5 in tests/P3a-M3.md (Tests 6–7 need two players)
+
+Known limits:
+- The boss has no animations yet (graybox body, colour changes and ground areas only).
+- The Charge dash is an instant move along the strip, not a tween.
 
 ## P3a-M2 checklist
 
@@ -82,7 +105,7 @@ pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 pass
 - [ ] Developer: Tests 1–8 in tests/P3a-M1.md (Test 9 optional)
 
 Known limits:
-- No boss or rewards yet (P3a-M3, M4); a run is left through an exit portal.
+- No rewards yet (P3a-M4); a run is left through an exit portal.
 - Solo only: one player per run (parties are Phase 3b).
 
 ## P2-M5 checklist

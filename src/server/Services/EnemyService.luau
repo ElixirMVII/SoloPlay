@@ -24,6 +24,11 @@
 	P3a-M1: DungeonService spawns enemies inside a run with SpawnEnemy (in the run's context,
 	never respawning) and removes them all with DespawnContext when the run ends. A defeated
 	enemy that does not respawn is removed after EnemyConfig.DefeatedDespawnSeconds.
+
+	P3a-M3: enemies with an Attacks list (the HollowWarden boss) pick one attack per telegraph
+	(ServerModules.EnemyAttacks): a box in front, a circle around it, or a line it charges
+	along. Each has its own telegraph and recovery time. EnemyEngaged fires when an enemy
+	notices a player (DungeonService seals the boss arena then).
 ]]
 
 local Players = game:GetService("Players")
@@ -38,6 +43,7 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local InventoryRules = require(ReplicatedStorage.Shared.Inventory.InventoryRules)
 local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyBrain = require(ServerScriptService.ServerModules.EnemyBrain)
+local EnemyAttacks = require(ServerScriptService.ServerModules.EnemyAttacks)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
@@ -62,9 +68,17 @@ type Enemy = {
 	contributors: { [Player]: boolean },
 	respawns: boolean, -- false for dungeon enemies (P3a-M1): removed after defeat instead
 	removed: boolean, -- true once despawned; nothing may touch it after that
+	-- Enemies with several attacks (P3a-M3):
+	attack: EnemyAttacks.Attack?, -- the attack being telegraphed
+	lastAttack: string?, -- the one used before (not repeated when another fits)
+	attackDistance: number?, -- how far the target was when the telegraph started
 }
 
 local SPAWN_WAIT_SECONDS = 10
+-- Boss hit areas reach this high above the ground (studs).
+local ATTACK_HEIGHT = 8
+-- A charging enemy stops this far before a wall (studs).
+local DASH_WALL_MARGIN = 3
 local EYE_OFFSET = Vector3.new(0, 2, 0)
 local DEFEATED_TRANSPARENCY = 0.7
 
@@ -75,12 +89,16 @@ local aiEnemies: { Enemy } = {}
 local aiTimer = 0
 
 local enemyDefeated: Signal.Signal<Combatant, { Player }> = Signal.new()
+local enemyEngaged: Signal.Signal<Combatant, Player?> = Signal.new()
 
 local EnemyService = {}
 
 -- Fires once per enemy life when it is defeated: (record, players who damaged it and are
 -- still in the game).
 EnemyService.EnemyDefeated = enemyDefeated
+
+-- Fires when an enemy notices a player and starts to fight (P3a-M3): (record, player).
+EnemyService.EnemyEngaged = enemyEngaged
 
 -- The player's context (GDD §14.5). Phase 1: "TestArena" unless the M7 test changes it.
 local function playerContext(player: Player): string
@@ -197,20 +215,23 @@ local function spawnDummy(groundPosition: Vector3, contextId: string, otherConte
 	return record
 end
 
-local function spawnGrunt(
+-- An enemy that moves and fights with EnemyBrain: "Grunt" or "HollowWarden" (P3a-M3).
+local function spawnFighter(
+	enemyType: string,
 	groundPosition: Vector3,
 	facing: Vector3,
 	contextId: string,
 	respawns: boolean,
 	otherContextLabel: boolean
 ): Combatant
-	local config = EnemyConfig.Grunt
-	local model, _, humanoid, root = EnemyFactory.buildGrunt(groundPosition, facing, config.Color)
+	local config = (EnemyConfig :: any)[enemyType]
+	local scale = config.Scale or 1
+	local model, _, humanoid, root = EnemyFactory.buildGrunt(groundPosition, facing, config.Color, scale, enemyType)
 	humanoid.WalkSpeed = config.WalkSpeed
-	local record = register(model, "Grunt", contextId, config)
+	local record = register(model, enemyType, contextId, config)
 	local title = titleFor(record, config, otherContextLabel)
-	local view = EnemyFactory.addHealthDisplay(model, root, title, 5.5, EnemyConfig.ShowAIStateInStudio)
-	view.Alert = EnemyFactory.addAlert(root, 8)
+	local view = EnemyFactory.addHealthDisplay(model, root, title, 5.5 * scale, EnemyConfig.ShowAIStateInStudio)
+	view.Alert = EnemyFactory.addAlert(root, 8 * scale)
 
 	local enemy: Enemy = {
 		record = record,
@@ -241,6 +262,7 @@ local function clearTelegraph(enemy: Enemy)
 		enemy.telegraph = nil
 	end
 	enemy.attackCFrame = nil
+	enemy.attack = nil
 end
 
 -- Takes an enemy out of the game for good: no more AI, hits or targeting (P3a-M1).
@@ -328,21 +350,21 @@ local function faceTarget(enemy: Enemy)
 	end
 end
 
--- Fixes where the attack will land and shows it as a red area on the ground.
-local function startTelegraph(enemy: Enemy)
+-- The ground under an enemy that has a Humanoid.
+local function groundY(enemy: Enemy): number
 	local root = enemy.root :: BasePart
 	local humanoid = enemy.humanoid :: Humanoid
-	local config = enemy.config
+	return root.Position.Y - humanoid.HipHeight - root.Size.Y / 2
+end
+
+-- The way the enemy faces, flat on the ground.
+local function flatForward(root: BasePart): Vector3
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
-	if flat.Magnitude < 0.01 then
-		flat = Vector3.new(0, 0, -1)
-	end
-	local attackCFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
-		* CFrame.new(0, 0, -config.HitboxForwardOffset)
-	enemy.attackCFrame = attackCFrame
+	return if flat.Magnitude < 0.01 then Vector3.new(0, 0, -1) else flat.Unit
+end
 
-	local groundY = root.Position.Y - humanoid.HipHeight - root.Size.Y / 2
+local function makeTelegraphPart(enemy: Enemy): Part
 	local area = Instance.new("Part")
 	area.Name = "Telegraph"
 	area.Anchored = true
@@ -351,45 +373,165 @@ local function startTelegraph(enemy: Enemy)
 	area.CanTouch = false
 	area.CastShadow = false
 	area.Material = Enum.Material.Neon
-	area.Color = config.TelegraphAreaColor
+	area.Color = enemy.config.TelegraphAreaColor
 	area.Transparency = 0.45
-	area.Size = Vector3.new(config.HitboxSize.X, 0.2, config.HitboxSize.Z)
-	local position = attackCFrame.Position
-	area.CFrame = CFrame.new(position.X, groundY + 0.1, position.Z) * attackCFrame.Rotation
+	return area
+end
+
+-- Chooses a boss attack for the current target and shows its area (P3a-M3).
+local function startBossTelegraph(enemy: Enemy, attacks: { EnemyAttacks.Attack })
+	local root = enemy.root :: BasePart
+	local brain = enemy.brain :: EnemyBrain.State
+	local targetRoot = livingRoot(brain.Target :: Player?)
+	local distance = if targetRoot then flatDistance(targetRoot.Position, root.Position) else 0
+	local attack = EnemyAttacks.choose(attacks, distance, enemy.lastAttack, math.random()) or attacks[1]
+	enemy.attack = attack
+	enemy.lastAttack = attack.Name
+	enemy.attackDistance = distance
+	-- This telegraph lasts as long as this attack needs (EnemyBrain reads Duration).
+	brain.Duration = attack.TelegraphSeconds
+
+	local forward = flatForward(root)
+	local foot = Vector3.new(root.Position.X, groundY(enemy), root.Position.Z)
+	local base = CFrame.lookAt(foot, foot + forward)
+	local area = makeTelegraphPart(enemy)
+	if attack.Shape == "Circle" then
+		local radius = attack.Radius or 0
+		enemy.attackCFrame = base
+		-- A cylinder lies along its X axis; turn it to stand like a flat disc.
+		area.Shape = Enum.PartType.Cylinder
+		area.Size = Vector3.new(0.2, radius * 2, radius * 2)
+		area.CFrame = base * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	else
+		-- "Box" and "Line": a strip from the enemy forwards.
+		local width, length = attack.Width or 0, attack.Length or 0
+		enemy.attackCFrame = base * CFrame.new(0, 0, -length / 2)
+		area.Size = Vector3.new(width, 0.2, length)
+		area.CFrame = (enemy.attackCFrame :: CFrame) * CFrame.new(0, 0.1, 0)
+	end
 	area.Parent = enemy.record.Model
 	enemy.telegraph = area
 end
 
+-- Fixes where the attack will land and shows it as a red area on the ground.
+local function startTelegraph(enemy: Enemy)
+	local config = enemy.config
+	if config.Attacks then
+		startBossTelegraph(enemy, config.Attacks)
+		return
+	end
+	local root = enemy.root :: BasePart
+	local attackCFrame = CFrame.lookAt(root.Position, root.Position + flatForward(root))
+		* CFrame.new(0, 0, -config.HitboxForwardOffset)
+	enemy.attackCFrame = attackCFrame
+
+	local area = makeTelegraphPart(enemy)
+	area.Size = Vector3.new(config.HitboxSize.X, 0.2, config.HitboxSize.Z)
+	local position = attackCFrame.Position
+	area.CFrame = CFrame.new(position.X, groundY(enemy) + 0.1, position.Z) * attackCFrame.Rotation
+	area.Parent = enemy.record.Model
+	enemy.telegraph = area
+end
+
+-- Living players in the enemy's context with a part inside the box.
+local function playersInBox(enemy: Enemy, cframe: CFrame, size: Vector3): { [Player]: Humanoid }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = allCharacters()
+	local found: { [Player]: Humanoid } = {}
+	for _, part in workspace:GetPartBoundsInBox(cframe, size, params) do
+		local character = part:FindFirstAncestorOfClass("Model")
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if player and not found[player] and playerContext(player) == enemy.record.ContextId then
+			local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 then
+				found[player] = humanoid
+			end
+		end
+	end
+	return found
+end
+
+-- Living players in the enemy's context whose root is inside a circle on the ground.
+local function playersInCircle(enemy: Enemy, centre: Vector3, radius: number): { [Player]: Humanoid }
+	local found: { [Player]: Humanoid } = {}
+	for _, player in Players:GetPlayers() do
+		local root = if playerContext(player) == enemy.record.ContextId then livingRoot(player) else nil
+		if root then
+			local position = root.Position
+			local inside = EnemyAttacks.inCircle(centre.X, centre.Z, radius, position.X, position.Z)
+			if inside and math.abs(position.Y - centre.Y) <= ATTACK_HEIGHT then
+				local humanoid = (player.Character :: Model):FindFirstChildOfClass("Humanoid")
+				if humanoid then
+					found[player] = humanoid
+				end
+			end
+		end
+	end
+	return found
+end
+
+-- A charge (P3a-M3): the enemy moves along the line, stopping at the target's distance and
+-- before any wall or door.
+local function dash(enemy: Enemy, attack: EnemyAttacks.Attack)
+	local root = enemy.root :: BasePart
+	local direction = flatForward(root)
+	local start = root.Position
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude = allCharacters()
+	table.insert(exclude, enemiesFolder)
+	params.FilterDescendantsInstances = exclude
+	local result = workspace:Raycast(start, direction * (attack.Length or 0), params)
+	local length = EnemyAttacks.dashLength(
+		attack.Length or 0,
+		enemy.attackDistance or 0,
+		if result then result.Distance else nil,
+		DASH_WALL_MARGIN
+	)
+	if length > 0 then
+		local destination = start + direction * length
+		enemy.record.Model:PivotTo(CFrame.lookAt(destination, destination + direction))
+	end
+end
+
 -- The hit: every player (same context) inside the area takes damage once,
--- unless they are dodging (invulnerable, M6).
+-- unless they are dodging (invulnerable, M6). Armor's Defense (P2-M4) takes some off.
 local function performAttack(enemy: Enemy)
 	local attackCFrame = enemy.attackCFrame
 	if not attackCFrame then
 		return
 	end
 	local config = enemy.config
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = allCharacters()
-	local alreadyHit: { [Player]: boolean } = {}
-	local now = os.clock()
-	for _, part in workspace:GetPartBoundsInBox(attackCFrame, config.HitboxSize, params) do
-		local character = part:FindFirstAncestorOfClass("Model")
-		local player = character and Players:GetPlayerFromCharacter(character)
-		if player and not alreadyHit[player] and playerContext(player) == enemy.record.ContextId then
-			alreadyHit[player] = true
-			local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 then
-				if PlayerCombatState.isInvulnerable(player, now) then
-					-- Dodged through the hit: no damage. Tell the player it worked.
-					combatFeedback:FireClient(player, "Evaded", { EnemyId = enemy.record.Id })
-				else
-					-- Armor's Defense (P2-M4, set by InventoryService) takes some damage off.
-					local defense = PlayerCombatState.getAttributePoints(player, "Defense")
-					humanoid:TakeDamage(InventoryRules.damageTaken(config.Damage, defense))
-				end
-			end
+	local attack = enemy.attack
+	local damage: number
+	local hits: { [Player]: Humanoid }
+	if attack then
+		damage = attack.Damage
+		if attack.Shape == "Circle" then
+			hits = playersInCircle(enemy, attackCFrame.Position, attack.Radius or 0)
+		else
+			local size = Vector3.new(attack.Width or 0, ATTACK_HEIGHT, attack.Length or 0)
+			hits = playersInBox(enemy, attackCFrame * CFrame.new(0, ATTACK_HEIGHT / 2, 0), size)
 		end
+	else
+		damage = config.Damage
+		hits = playersInBox(enemy, attackCFrame, config.HitboxSize)
+	end
+
+	local now = os.clock()
+	for player, humanoid in hits do
+		if PlayerCombatState.isInvulnerable(player, now) then
+			-- Dodged through the hit: no damage. Tell the player it worked.
+			combatFeedback:FireClient(player, "Evaded", { EnemyId = enemy.record.Id })
+		else
+			local defense = PlayerCombatState.getAttributePoints(player, "Defense")
+			humanoid:TakeDamage(InventoryRules.damageTaken(damage, defense))
+		end
+	end
+
+	if attack and attack.Dash then
+		dash(enemy, attack)
 	end
 end
 
@@ -423,6 +565,7 @@ local function onEvent(enemy: Enemy, event: string)
 		end
 		stopMoving(enemy)
 		faceTarget(enemy)
+		enemyEngaged:Fire(enemy.record, (enemy.brain :: EnemyBrain.State).Target :: Player?)
 	elseif event == "Lost" or event == "Chase" or event == "Return" then
 		if alert then
 			alert.Enabled = false
@@ -434,8 +577,13 @@ local function onEvent(enemy: Enemy, event: string)
 		faceTarget(enemy)
 		startTelegraph(enemy)
 	elseif event == "Attack" then
+		local attack = enemy.attack
 		performAttack(enemy)
 		clearTelegraph(enemy)
+		if attack then
+			-- The pause after this attack (EnemyBrain reads Duration in Recover).
+			(enemy.brain :: EnemyBrain.State).Duration = attack.RecoverSeconds
+		end
 		humanoid.AutoRotate = true
 	elseif event == "Reset" then
 		-- Back home: full health again, so earlier damage no longer counts for EXP.
@@ -542,12 +690,21 @@ function EnemyService:Start()
 				counts.TrainingDummy += 1
 			elseif enemyType == "Grunt" then
 				-- Face the middle of the arena when it spawns; arena grunts come back after defeat.
-				spawnGrunt(groundUnder(marker), Vector3.zero, contextId, true, otherContext)
+				spawnFighter("Grunt", groundUnder(marker), Vector3.zero, contextId, true, otherContext)
 				counts.Grunt += 1
 			end
 		end
 	end
 	print(`[VOIDRA][Enemy] Spawned {counts.TrainingDummy} training dummies and {counts.Grunt} grunt(s)`)
+
+	-- Config check (P3a-M3): an enemy with several attacks needs one for every distance.
+	for name, config in EnemyConfig :: any do
+		if type(config) == "table" and config.Attacks then
+			if not EnemyAttacks.coversRange(config.Attacks, config.AttackRange) then
+				warn(`[VOIDRA][Enemy] {name}: Attacks do not cover 0-{config.AttackRange} studs`)
+			end
+		end
+	end
 
 	RunService.Heartbeat:Connect(updateAI)
 end
@@ -601,17 +758,19 @@ function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: P
 	return dealt
 end
 
--- Spawns one enemy for a dungeon run (P3a-M1): `enemyType` is an EnemyConfig key, the enemy
--- stands on `groundPosition`, looks towards `facing` and belongs to `contextId`. It never
--- respawns. Returns its record, or nil for an unknown type.
+-- Spawns one enemy for a dungeon run (P3a-M1): `enemyType` is the EnemyConfig key of an enemy
+-- that fights ("Grunt", or "HollowWarden" since P3a-M3). It stands on `groundPosition`, looks
+-- towards `facing` and belongs to `contextId`. It never respawns. Returns its record, or nil
+-- for an unknown type.
 function EnemyService:SpawnEnemy(
 	enemyType: string,
 	groundPosition: Vector3,
 	facing: Vector3,
 	contextId: string
 ): Combatant?
-	if enemyType == "Grunt" then
-		return spawnGrunt(groundPosition, facing, contextId, false, false)
+	local config = (EnemyConfig :: any)[enemyType]
+	if type(config) == "table" and config.WalkSpeed ~= nil then
+		return spawnFighter(enemyType, groundPosition, facing, contextId, false, false)
 	end
 	warn(`[VOIDRA][Enemy] SpawnEnemy: unknown enemy type "{enemyType}"`)
 	return nil

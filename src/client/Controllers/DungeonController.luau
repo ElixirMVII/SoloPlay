@@ -13,7 +13,8 @@
 	  - Run banner: PlayerStateSync("Dungeon", { Active, State, Name, Rank, Room, Rooms,
 	    RoomName, EnemiesLeft, EndsAt, Result }) shows the dungeon name, the room (P3a-M2),
 	    enemies left in it and the time left. After clearing, it counts down to the Gate
-	    closing.
+	    closing. P3a-M3: while the boss fights (BossId, BossName), a boss health bar reads
+	    the boss model's Health / MaxHealth attributes (copies of the server's values).
 	  - Messages: PlayerStateSync("DungeonNotice", { Reason, Power, Required }) when a Gate
 	    refuses the player or something happens in the run (a door opens, the run is
 	    cleared), and a line when a run ends.
@@ -49,6 +50,7 @@ local NOTICES: { [string]: string } = {
 	-- Events in a run (P3a-M2).
 	DoorOpened = "The door is open",
 	RunCleared = "Dungeon cleared! Leave through the portal",
+	BossAwake = "The boss awakens! The way back is sealed",
 }
 
 -- How a run ended.
@@ -71,12 +73,15 @@ type RunView = {
 	EnemiesLeft: number,
 	EndsAt: number,
 	Result: string?,
+	BossId: string?,
+	BossName: string?,
 }
 
 local hud: DungeonHud.Hud
 local screenGui: ScreenGui
 local run: RunView? = nil
 local shownGate: BasePart? = nil
+local bossModel: Model? = nil -- the boss's model, found by its CombatantId
 
 local DungeonController = {}
 
@@ -109,10 +114,50 @@ local function readRun(payload: unknown): RunView?
 		EnemiesLeft = if type(data.EnemiesLeft) == "number" then data.EnemiesLeft :: number else 0,
 		EndsAt = if type(data.EndsAt) == "number" then data.EndsAt :: number else 0,
 		Result = if isText(result) then result :: string else nil,
+		BossId = if isText(data.BossId) then data.BossId :: string else nil,
+		BossName = if isText(data.BossName) then data.BossName :: string else nil,
 	}
 end
 
+-- The boss bar. The model may not have streamed in yet; then it waits for the next update.
+local function refreshBoss()
+	local view = run
+	local bossId = view and view.Active and view.BossId
+	if not bossId then
+		bossModel = nil
+		hud.setBoss(nil, 0, 0)
+		return
+	end
+	local model = bossModel
+	if not model or model.Parent == nil or model:GetAttribute("CombatantId") ~= bossId then
+		model = nil
+		local runtime = workspace:FindFirstChild("Runtime")
+		local folder = runtime and runtime:FindFirstChild("Enemies")
+		if folder then
+			for _, child in folder:GetChildren() do
+				if child:IsA("Model") and child:GetAttribute("CombatantId") == bossId then
+					model = child
+					break
+				end
+			end
+		end
+		bossModel = model
+	end
+	if not model then
+		hud.setBoss(nil, 0, 0)
+		return
+	end
+	local health = model:GetAttribute("Health")
+	local maxHealth = model:GetAttribute("MaxHealth")
+	hud.setBoss(
+		(view :: RunView).BossName or "Boss",
+		if type(health) == "number" then health else 0,
+		if type(maxHealth) == "number" then maxHealth else 1
+	)
+end
+
 local function refreshRun()
+	refreshBoss()
 	local view = run
 	if not view or not view.Active then
 		hud.setRun(nil, nil)

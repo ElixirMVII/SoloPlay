@@ -33,6 +33,13 @@
 	    the last room, and after DungeonConfig.Session.ClearedCloseSeconds the run is Closed
 	    and the players are sent back to the Gate. The boss (P3a-M3) is the last room's enemy.
 
+	P3a-M3:
+	  - The last room holds the boss (EnemyConfig IsBoss). When it notices the player
+	    (EnemyService.EnemyEngaged) the way into its arena is sealed ("BossAwake") and the
+	    HUD shows its health bar (BossId in the run view). Defeating it clears the last room,
+	    so the run is Cleared and the way back opens.
+	  - Solo: HP 0 is a failed run (P3a-M1); the player respawns by the Gate and can try again.
+
 	Solo only in Phase 3a: one player per run. Parties come in Phase 3b.
 ]]
 
@@ -42,6 +49,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
@@ -73,6 +81,8 @@ type Session = {
 	Connections: { RBXScriptConnection },
 	Progress: DungeonRules.Progress, -- living enemies per room (P3a-M2)
 	EnemyRoom: { [CombatantRegistry.Combatant]: number }, -- which room each enemy belongs to
+	Boss: CombatantRegistry.Combatant?, -- the last room's boss (P3a-M3)
+	ArenaSealed: boolean, -- the boss has noticed a player and its arena is sealed
 }
 
 local GATE_WAIT_SECONDS = 10
@@ -140,7 +150,7 @@ local function runView(session: Session, result: string?): { [string]: any }
 	local rooms = session.Gate.Dungeon.Rooms
 	local current = DungeonRules.currentRoom(session.Progress)
 	local shown = current or #rooms
-	return {
+	local view: { [string]: any } = {
 		Active = not ended,
 		State = session.State,
 		Name = session.Gate.Dungeon.DisplayName,
@@ -152,6 +162,13 @@ local function runView(session: Session, result: string?): { [string]: any }
 		EnemiesLeft = if current and not ended then session.Progress.Alive[current] else 0,
 		Result = result,
 	}
+	-- The boss bar, while the boss fights (P3a-M3).
+	local boss = session.Boss
+	if boss and boss.Alive and session.ArenaSealed and not ended then
+		view.BossId = boss.Id
+		view.BossName = (EnemyConfig :: any)[boss.EnemyType].DisplayName
+	end
+	return view
 end
 
 local function noticeAll(session: Session, reason: string)
@@ -311,6 +328,8 @@ function clearRun(session: Session)
 
 	local area = session.Area
 	if area then
+		-- The boss is defeated: the way back opens too.
+		DungeonBuilder.openEntrance(area, #area.Rooms)
 		local prompt, panel = DungeonBuilder.buildFinalExit(area)
 		table.insert(
 			session.Connections,
@@ -323,6 +342,23 @@ function clearRun(session: Session)
 
 	print(`[VOIDRA][Dungeon] {session.Id} cleared`)
 	noticeAll(session, "RunCleared")
+	sendRun(session)
+end
+
+-- The boss noticed a player (P3a-M3): seal its arena so the fight cannot be escaped and reset.
+local function onEnemyEngaged(record: CombatantRegistry.Combatant)
+	local session = sessions[record.ContextId]
+	if not session or session.State ~= "Active" or session.Boss ~= record or session.ArenaSealed then
+		return
+	end
+	session.ArenaSealed = true
+	local area = session.Area
+	local room = session.EnemyRoom[record]
+	if area and room then
+		DungeonBuilder.sealEntrance(area, room)
+	end
+	print(`[VOIDRA][Dungeon] {session.Id} boss fight started`)
+	noticeAll(session, "BossAwake")
 	sendRun(session)
 end
 
@@ -365,6 +401,8 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 		Connections = {},
 		Progress = DungeonRules.newProgress({}),
 		EnemyRoom = {},
+		Boss = nil,
+		ArenaSealed = false,
 	}
 	sessions[id] = session
 	usedSlots[slot] = session
@@ -402,6 +440,9 @@ local function startRun(gate: GateEntry, player: Player, slot: number)
 			if record then
 				session.EnemyRoom[record] = index
 				counts[index] += 1
+				if (EnemyConfig :: any)[spot.Type].IsBoss then
+					session.Boss = record
+				end
 			end
 		end
 	end
@@ -525,6 +566,7 @@ end
 function DungeonService:Start()
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	EnemyService.EnemyDefeated:Connect(onEnemyDefeated)
+	EnemyService.EnemyEngaged:Connect(onEnemyEngaged)
 	setUpGates()
 end
 

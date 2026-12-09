@@ -76,16 +76,16 @@ print(#workspace.Runtime.Enemies:GetChildren())
 2. กด **F ค้าง 1 วินาที**
    - [ ] กลับมายืนหน้าประตูสีม่วงในสนาม หันหน้าเข้ากลางสนาม
    - [ ] ข้อความด้านบน `You left the dungeon` และแถบดันเจียนหายไป
-   - [ ] Output: `[VOIDRA][Dungeon] Dungeon1 ended: Left (4 enemies removed)`
-         (ตัวเลขคือศัตรูที่ยังเหลือตอนออก: Grunt 4 ตัวในห้อง Barracks)
+   - [ ] Output: `[VOIDRA][Dungeon] Dungeon1 ended: Left (5 enemies removed)`
+         (ตัวเลขคือศัตรูที่ยังเหลือตอนออก: Grunt 4 ตัวในห้อง Barracks + บอส 1 ตัว)
    - [ ] คำสั่งดู context พิมพ์ `TestArena`; จำนวนรอบที่เปิดอยู่ = `0`
    - [ ] ตีหุ่นในสนามได้ตามปกติ; Grunt ในสนามยังสู้กับเราได้
 
 ## Test 4: ออกกลางทาง ศัตรูถูกลบครบ
 
-1. เข้าดันเจียนอีกครั้ง (รอบนี้ชื่อ `Dungeon2`) → [ ] จำนวนศัตรูทั้งหมด = 11 (สนาม 5 + Grunt 6)
+1. เข้าดันเจียนอีกครั้ง (รอบนี้ชื่อ `Dungeon2`) → [ ] จำนวนศัตรูทั้งหมด = 12 (สนาม 5 + Grunt 6 + บอส 1)
 2. ไม่ต้องสู้ กลับไปที่ทางออก กด Leave
-   - [ ] Output: `Dungeon2 ended: Left (6 enemies removed)`
+   - [ ] Output: `Dungeon2 ended: Left (7 enemies removed)`
    - [ ] จำนวนศัตรูทั้งหมดกลับเป็น 5, จำนวนรอบ = 0
 
 ## Test 5: ตายในดันเจียน = รอบล้มเหลว (GDD §9.1)
@@ -135,7 +135,7 @@ Studio → **Test → Clients and Servers** → 2 Players → Start
 
 1. Player1 เข้าดันเจียน → [ ] ได้ `Dungeon1` (area 1)
 2. Player2 เข้าดันเจียน → [ ] ได้ `Dungeon2` (area 2 ห่างออกไป 800 studs) ไม่เจอ Player1
-   - [ ] จำนวนรอบ = 2; ศัตรูทั้งหมด = 17 (สนาม 5 + รอบละ 6)
+   - [ ] จำนวนรอบ = 2; ศัตรูทั้งหมด = 19 (สนาม 5 + รอบละ 7)
 3. Player1 ตี Grunt ของตัวเองได้ Grunt ของ Player2 ไม่สนใจ Player1 (คนละพื้นที่และคนละ context)
 4. ปิดหน้าต่าง Player2 (ออกจากเกม) ตอนอยู่ในดันเจียน
    - [ ] Output: `Dungeon2 ended: Disconnected (...)`; จำนวนรอบ = 1

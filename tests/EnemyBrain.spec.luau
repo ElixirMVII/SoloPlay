@@ -107,6 +107,21 @@ test("Telegraph lasts TelegraphSeconds, then Attack happens once and Recover sta
 	equal(againEvent, nil, "no second Attack")
 end)
 
+test("a Duration on the state replaces TelegraphSeconds and RecoverSeconds (boss attacks)", function()
+	local telegraph = inState("Telegraph", 0)
+	telegraph.Duration = 1.2
+	local state, event = stepTo(telegraph, sees(), 1.0)
+	equal(state.Name, "Telegraph", "still telegraphing at 1.0 s")
+	equal(event, nil, "no attack yet")
+	state, event = stepTo(telegraph, sees(), 1.2)
+	equal(event, "Attack", "attack at 1.2 s")
+	equal(state.Duration, nil, "Recover starts without the telegraph's Duration")
+	local recover = inState("Recover", 0)
+	recover.Duration = 2
+	equal((stepTo(recover, sees(), 1.5)).Name, "Recover", "still recovering at 1.5 s")
+	equal((stepTo(recover, sees(), 2.0)).Name, "Chase", "chases at 2.0 s")
+end)
+
 test("Telegraph still attacks if the target ran away (the area is what counts)", function()
 	local _, event = stepTo(inState("Telegraph", 0), sees({ TargetDistance = 40 }), 0.6)
 	equal(event, "Attack", "event")
