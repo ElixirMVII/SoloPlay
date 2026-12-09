@@ -459,7 +459,8 @@ end
 local function createDebugLabel(): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = "InputDebug"
-	label.Position = UDim2.fromOffset(12, 72) -- top left, below the message line
+	-- Top left, below the area name and the quest tracker (P4-M8: was 72, under the old goal line).
+	label.Position = UDim2.fromOffset(12, 100)
 	label.Size = UDim2.fromOffset(0, 0)
 	label.AutomaticSize = Enum.AutomaticSize.XY
 	label.BackgroundColor3 = PANEL_COLOR

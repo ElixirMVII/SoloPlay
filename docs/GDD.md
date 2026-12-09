@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.9.6
+**Document version:** 0.9.7
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -91,7 +91,10 @@ original worldbuilding, enemies, quests, and visual identity.
   P4-M2 (Hunter rank, profile version 3), P4-M3 (Tutorial Gate, first
   Monster Core), P4-M4 (Core socketing, three Cores), P4-M5 (F Rank
   trial and promotion), P4-M6 (three regular enemy types) and P4-M7
-  (main quests 1–3, `QuestService`) are written.
+  (main quests 1–3, `QuestService`) are written. The P4-M8 review draft
+  is `docs/PHASE4_REVIEW.md`; the vertical slice is complete in code and
+  waits for the Studio tests (`docs/tests/P4-M8.md`: a new player's first
+  session from spawn to the third quest).
 
 ------------------------------------------------------------------------
 
@@ -1872,6 +1875,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.9.7
+- P4-M8: Phase 4 review draft (`docs/PHASE4_REVIEW.md`): vertical slice
+  acceptance (§16) mapped to milestones and tests, trust and
+  exactly-once review, persistence review, first-session numbers (about
+  level 5 and 260 Power after the three quests: past the C Gate's 250,
+  to tune with the C dungeon in Phase 6), known limits. The Studio input
+  debug panel moved below the quest tracker. §1.3.
 
 ### v0.9.6
 - P4-M7: main quests 1–3 (§11, §29): `QuestConfig.Main` (A Hunter's

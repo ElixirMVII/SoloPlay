@@ -5,6 +5,12 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Phase 4 review (P4-M8)
+- `docs/PHASE4_REVIEW.md` (draft): checks the vertical slice against GDD §16, reviews trust,
+  exactly-once rewards and saving, and lists the first session's numbers and known limits.
+- `docs/tests/P4-M8.md`: play a new player's whole first session (Thai checklist).
+- Fixed: in Studio, the input debug panel covered part of the quest tracker.
+
 ### Added: P4-M7 main quests
 - Three **main quests** guide the first session (placeholder names):
   1. **A Hunter's First Steps**: clear the Tutorial Gate, then socket your Monster Core

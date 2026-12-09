@@ -87,7 +87,18 @@ only after Phase 3c passes.
 | P4-M5 | F Rank trial and promotion | 🧪 | Test with [tests/P4-M5.md](tests/P4-M5.md) after P4-M4 |
 | P4-M6 | Enemy roster to three types | 🧪 | Test with [tests/P4-M6.md](tests/P4-M6.md) |
 | P4-M7 | Main quests 1–3 | 🧪 | Test with [tests/P4-M7.md](tests/P4-M7.md) after P4-M6 |
-| P4-M8 | Phase 4 review | ⏳ | Vertical slice acceptance (GDD §16) |
+| P4-M8 | Phase 4 review | 🔨 | Draft in [PHASE4_REVIEW.md](PHASE4_REVIEW.md); first-session test in [tests/P4-M8.md](tests/P4-M8.md) |
+
+## P4-M8 checklist
+
+- [x] Vertical slice acceptance (GDD §16) mapped to milestones and tests
+      ([PHASE4_REVIEW.md](PHASE4_REVIEW.md) §2)
+- [x] Code review: trust and exactly once, persistence; first-session numbers (EXP, level, Power)
+      ([PHASE4_REVIEW.md](PHASE4_REVIEW.md) §4–§6)
+- [x] Fix: the Studio-only input debug panel covered part of the two-line quest tracker; it now
+      starts below it
+- [x] First-session test checklist in Thai ([tests/P4-M8.md](tests/P4-M8.md))
+- [ ] Developer: P4-M1 to P4-M7 tests, then tests/P4-M8.md; results go into review §8
 
 ## P4-M7 checklist
 
