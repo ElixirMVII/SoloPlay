@@ -10,6 +10,7 @@
 
 	  items     list of owned items: { { Id = "<GUID>", Type = "HunterBlade" }, ... }
 	  equipped  slot → item Id: { Weapon = "<GUID>" }
+	  materials material type → count: { MagicStone = 3 } (P3a-M4)
 ]]
 
 local InventoryRules = {}
@@ -207,6 +208,31 @@ function InventoryRules.sorted(items: { Item }, config: Config): { Item }
 		return a.Id < b.Id
 	end)
 	return list
+end
+
+-- Adds material counts (P3a-M4). Returns (materials, added, lost): a new table, what was
+-- really added per type, and how much did not fit because a type reached maxStack.
+-- Amounts that are not whole numbers above 0 are ignored.
+function InventoryRules.addMaterials(
+	materials: { [string]: number },
+	add: { [string]: number },
+	maxStack: number
+): ({ [string]: number }, { [string]: number }, number)
+	local result = table.clone(materials)
+	local added: { [string]: number } = {}
+	local lost = 0
+	for materialType, amount in add do
+		if type(amount) == "number" and amount > 0 and amount % 1 == 0 then
+			local current = result[materialType] or 0
+			local given = math.clamp(maxStack - current, 0, amount)
+			if given > 0 then
+				result[materialType] = current + given
+				added[materialType] = given
+			end
+			lost += amount - given
+		end
+	end
+	return result, added, lost
 end
 
 return table.freeze(InventoryRules)

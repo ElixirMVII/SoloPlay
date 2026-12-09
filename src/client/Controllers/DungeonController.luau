@@ -18,12 +18,16 @@
 	  - Messages: PlayerStateSync("DungeonNotice", { Reason, Power, Required }) when a Gate
 	    refuses the player or something happens in the run (a door opens, the run is
 	    cleared), and a line when a run ends.
+	  - Rewards (P3a-M4): PlayerStateSync("Rewards", { Materials, Item, BagFull }) shows what
+	    the server gave for a cleared run, for REWARD_SECONDS. The server already added them
+	    to the profile; this is only the message.
 ]]
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local HudController = require(script.Parent.HudController)
@@ -33,6 +37,7 @@ local localPlayer = Players.LocalPlayer
 
 local NOTICE_SECONDS = 3
 local TIMER_INTERVAL = 0.25
+local REWARD_SECONDS = 12
 -- Same rule as the HUD: smaller on screens whose shorter side is at most this.
 local SMALL_SCREEN_MAX_AXIS = 500
 local SMALL_SCREEN_SCALE = 0.8
@@ -82,6 +87,7 @@ local screenGui: ScreenGui
 local run: RunView? = nil
 local shownGate: BasePart? = nil
 local bossModel: Model? = nil -- the boss's model, found by its CombatantId
+local rewardShownAt = 0 -- os.clock() of the latest rewards message
 
 local DungeonController = {}
 
@@ -193,6 +199,49 @@ local function refreshGate()
 	})
 end
 
+-- The lines of the rewards card, from the server's message (checked: a wrong shape shows
+-- nothing rather than breaking the HUD).
+local function rewardLines(payload: { [string]: unknown }): { string }
+	local lines: { string } = {}
+	local materials = payload.Materials
+	if type(materials) == "table" then
+		local counts = materials :: { [unknown]: unknown }
+		for _, materialType in ItemConfig.MaterialOrder do
+			local amount = counts[materialType]
+			if type(amount) == "number" and amount > 0 then
+				table.insert(lines, `{ItemConfig.Materials[materialType].DisplayName} x{math.floor(amount)}`)
+			end
+		end
+	end
+	local item = payload.Item
+	if isText(item) then
+		local def = ItemConfig.Items[item :: string]
+		table.insert(lines, if def then `{def.DisplayName} ({def.Rarity})` else item :: string)
+	end
+	if payload.BagFull == true then
+		table.insert(lines, "Bag full: materials instead of an item")
+	end
+	if #lines == 0 then
+		table.insert(lines, "Nothing this time")
+	end
+	return lines
+end
+
+local function showRewards(payload: unknown)
+	if type(payload) ~= "table" then
+		return
+	end
+	hud.setRewards(rewardLines(payload :: { [string]: unknown }))
+	local shownAt = os.clock()
+	rewardShownAt = shownAt
+	task.delay(REWARD_SECONDS, function()
+		-- A newer message keeps its own time on screen.
+		if rewardShownAt == shownAt then
+			hud.setRewards(nil)
+		end
+	end)
+end
+
 local function onStateSync(kind: unknown, payload: unknown)
 	if kind == "Dungeon" then
 		local view = readRun(payload)
@@ -217,6 +266,8 @@ local function onStateSync(kind: unknown, payload: unknown)
 		elseif type(reason) == "string" and NOTICES[reason] then
 			HudController:ShowMessage(NOTICES[reason], NOTICE_SECONDS)
 		end
+	elseif kind == "Rewards" then
+		showRewards(payload)
 	end
 end
 

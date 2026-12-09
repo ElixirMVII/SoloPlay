@@ -6,7 +6,8 @@
 
 	Equipment definitions (GDD §10, P2-M4): what each item is and what it does. The client
 	reads these to show items; the server decides who owns and equips what.
-	No drop rates here: those are server-only (LootConfig, Phase 3a).
+	P3a-M4: crafting materials (GDD §24) that dungeons drop, counted per type.
+	No drop rates here: those are server-only (ServerScriptService.ServerConfig.LootConfig).
 
 	Each item has one main stat, set by its slot:
 	  Weapon  Attack   added to every sword (basic attack) hit, before the STR bonus
@@ -45,5 +46,24 @@ for _, def in items do
 	table.freeze(def)
 end
 ItemConfig.Items = table.freeze(items)
+
+export type MaterialDef = {
+	DisplayName: string,
+}
+
+-- Crafting materials (GDD §24, P3a-M4). Saved as a count per type; crafting and selling come
+-- in Phase 5. Like item keys, a material key is saved, so never rename one.
+local materials: { [string]: MaterialDef } = {
+	MagicStone = { DisplayName = "Magic Stone" },
+	MonsterRemains = { DisplayName = "Monster Remains" },
+}
+for _, def in materials do
+	table.freeze(def)
+end
+ItemConfig.Materials = table.freeze(materials)
+-- The order the bag screen and reward messages list materials in.
+ItemConfig.MaterialOrder = table.freeze({ "MagicStone", "MonsterRemains" })
+-- Most of one material a player can hold; more is not added.
+ItemConfig.MaxMaterialStack = 9999
 
 return table.freeze(ItemConfig)

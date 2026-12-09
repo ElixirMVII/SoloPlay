@@ -7,7 +7,7 @@
 	The bag screen (GDD §10, §13, P2-M4): shows the player's items and equipment and sends
 	equip / unequip requests. It never changes items itself: the server checks every request
 	and sends the result back through PlayerStateSync ("Inventory", { Items, Equipped,
-	MaxItems }).
+	MaxItems, Materials }).
 
 	Opening and closing is the "ToggleInventory" action (InputConfig): B on a keyboard,
 	D-pad right on a controller, and the "Bag" button on the screen.
@@ -68,7 +68,16 @@ local function readView(payload: unknown): InventoryPanel.View?
 			equipped[slot :: string] = id :: string
 		end
 	end
-	return { Items = items, Equipped = equipped, MaxItems = maxItems }
+	-- Materials (P3a-M4): type → whole count above 0.
+	local materials = {}
+	if type(data.Materials) == "table" then
+		for materialType, amount in data.Materials :: { [unknown]: unknown } do
+			if isText(materialType) and type(amount) == "number" and amount > 0 and amount % 1 == 0 then
+				materials[materialType :: string] = amount :: number
+			end
+		end
+	end
+	return { Items = items, Equipped = equipped, MaxItems = maxItems, Materials = materials }
 end
 
 local function selectFirstButton()

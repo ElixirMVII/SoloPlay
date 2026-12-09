@@ -40,6 +40,11 @@
 	    so the run is Cleared and the way back opens.
 	  - Solo: HP 0 is a failed run (P3a-M1); the player respawns by the Gate and can try again.
 
+	P3a-M4:
+	  - DungeonService.RunCleared fires once when a run is cleared, with (sessionId, runId,
+	    dungeonId, players): the players still in the run. RewardService gives the rewards;
+	    runId is a GUID that no other run on any server shares (the reward's grant id).
+
 	Solo only in Phase 3a: one player per run. Parties come in Phase 3b.
 ]]
 
@@ -58,6 +63,7 @@ local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantReg
 local DungeonBuilder = require(ServerScriptService.ServerModules.DungeonBuilder)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 local RateLimiter = require(ServerScriptService.ServerModules.RateLimiter)
+local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local EnemyService = require(script.Parent.EnemyService)
 local PowerService = require(script.Parent.PowerService)
 
@@ -101,9 +107,14 @@ local enterAllowedAt: { [Player]: number } = {}
 local nextSessionNumber = 0
 -- Prompts are held, not spammed: a few per second is plenty.
 local promptLimiter = RateLimiter.new(3, 1)
+-- (sessionId, runId, dungeonId, players) when a run is cleared (P3a-M4).
+local runCleared: Signal.Signal<string, string, string, { Player }> = Signal.new()
 local lastLogAt: { [string]: number } = {}
 
 local DungeonService = {}
+
+-- Fires once when a run is cleared: (sessionId, runId, dungeonId, players still in the run).
+DungeonService.RunCleared = runCleared
 
 -- Refusals are logged at most once per second per player and reason.
 local function logRefusal(player: Player, reason: string, detail: string?)
@@ -343,6 +354,15 @@ function clearRun(session: Session)
 	print(`[VOIDRA][Dungeon] {session.Id} cleared`)
 	noticeAll(session, "RunCleared")
 	sendRun(session)
+
+	-- Rewards (P3a-M4): only players who are still in this run.
+	local present: { Player } = {}
+	for _, player in session.Players do
+		if player.Parent == Players and player:GetAttribute("ContextId") == session.Id then
+			table.insert(present, player)
+		end
+	end
+	runCleared:Fire(session.Id, session.RunId, session.Gate.DungeonId, present)
 end
 
 -- The boss noticed a player (P3a-M3): seal its arena so the fight cannot be escaped and reset.
@@ -570,10 +590,20 @@ function DungeonService:Start()
 	setUpGates()
 end
 
--- The id (ContextId) of the run the player is in, or nil.
-function DungeonService:GetRunId(player: Player): string?
+export type RunInfo = {
+	Id: string, -- the run's ContextId, for example "Dungeon1"
+	RunId: string, -- GUID, unique across servers
+	DungeonId: string,
+	State: string,
+}
+
+-- The run the player is in, or nil. A copy: changing it changes nothing.
+function DungeonService:GetRun(player: Player): RunInfo?
 	local session = sessionOf[player]
-	return if session then session.Id else nil
+	if not session then
+		return nil
+	end
+	return { Id = session.Id, RunId = session.RunId, DungeonId = session.Gate.DungeonId, State = session.State }
 end
 
 return DungeonService

@@ -13,7 +13,9 @@
 	      onEquip = function(itemId) end,
 	      onUnequip = function(slot) end,
 	  })
-	  panel.update({ Items = { { Id = "...", Type = "HunterBlade" } }, Equipped = { Weapon = "..." }, MaxItems = 60 })
+	  panel.update({ Items = { { Id = "...", Type = "HunterBlade" } }, Equipped = { Weapon = "..." }, MaxItems = 60,
+	      Materials = { MagicStone = 3 } })
+	P3a-M4: a line under the equipment totals lists the player's crafting materials.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +29,7 @@ export type View = {
 	Items: { InventoryRules.Item },
 	Equipped: { [string]: string },
 	MaxItems: number,
+	Materials: { [string]: number },
 }
 
 export type Callbacks = {
@@ -64,6 +67,7 @@ local REMOVE_COLOR = Color3.fromRGB(150, 80, 70)
 local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
 local DIM_TEXT_COLOR = Color3.fromRGB(170, 175, 190)
 local TOTALS_COLOR = Color3.fromRGB(240, 200, 70)
+local MATERIALS_COLOR = Color3.fromRGB(150, 210, 230)
 
 -- Name colours by rarity (GDD §10).
 local RARITY_COLORS: { [string]: Color3 } = {
@@ -163,7 +167,7 @@ function InventoryPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Pane
 	-- The bag screen, in the middle of the screen.
 	local equippedHeight = #config.Slots * (ROW_HEIGHT + ROW_GAP)
 	local listHeight = VISIBLE_ROWS * (ROW_HEIGHT + ROW_GAP)
-	local height = PADDING * 2 + TITLE_HEIGHT + equippedHeight + LINE_HEIGHT * 2 + listHeight
+	local height = PADDING * 2 + TITLE_HEIGHT + equippedHeight + LINE_HEIGHT * 3 + listHeight
 	local window = Instance.new("Frame")
 	window.Name = "InventoryPanel"
 	window.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -225,6 +229,10 @@ function InventoryPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Pane
 	totals.Position = UDim2.fromOffset(0, y)
 	totals.Size = UDim2.new(1, 0, 0, LINE_HEIGHT)
 	y += LINE_HEIGHT
+	local materialsLine = text(inner, "Materials", 15, MATERIALS_COLOR)
+	materialsLine.Position = UDim2.fromOffset(0, y)
+	materialsLine.Size = UDim2.new(1, 0, 0, LINE_HEIGHT)
+	y += LINE_HEIGHT
 	local header = text(inner, "Header", 15, DIM_TEXT_COLOR)
 	header.Position = UDim2.fromOffset(0, y)
 	header.Size = UDim2.new(1, 0, 0, LINE_HEIGHT)
@@ -284,6 +292,12 @@ function InventoryPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Pane
 
 			local sum = InventoryRules.totals(view.Items, view.Equipped, config)
 			totals.Text = string.format("Attack +%d  ·  Defense +%d", sum.Attack, sum.Defense)
+			local parts: { string } = {}
+			for _, materialType in ItemConfig.MaterialOrder do
+				local def = ItemConfig.Materials[materialType]
+				table.insert(parts, string.format("%s %d", def.DisplayName, view.Materials[materialType] or 0))
+			end
+			materialsLine.Text = table.concat(parts, "  ·  ")
 			header.Text = string.format("Items (%d / %d)", #view.Items, view.MaxItems)
 
 			for _, old in itemRows do

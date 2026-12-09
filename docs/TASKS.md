@@ -43,8 +43,32 @@ pick the recommended options (GDD §17.4). Test Phase 3a only after Phase 2 pass
 | P3a-M1 | Gate and dungeon session | 🧪 | Test with [tests/P3a-M1.md](tests/P3a-M1.md) after P2-M5 |
 | P3a-M2 | Fixed graybox layout (rooms, doors) | 🧪 | Test with [tests/P3a-M2.md](tests/P3a-M2.md) after P3a-M1 |
 | P3a-M3 | D Rank boss, run cleared / failed | 🧪 | Test with [tests/P3a-M3.md](tests/P3a-M3.md) after P3a-M2 |
-| P3a-M4 | Rewards exactly once, saved materials | ⏳ | |
+| P3a-M4 | Rewards exactly once, saved materials | 🧪 | Test with [tests/P3a-M4.md](tests/P3a-M4.md) after P3a-M3 |
 | P3a-M5 | Phase 3a review | ⏳ | |
+
+## P3a-M4 checklist
+
+- [x] Decisions (GDD §10, §20.1): rewards only when a run is cleared, rolled per player;
+      D Rank 2–4 Magic Stones, 1–3 Monster Remains, 40% chance of a starter item; full bag →
+      2 extra Magic Stones; no completion reward for a failed run
+- [x] Server-only `ServerScriptService/ServerConfig/LootConfig` (never sent to clients)
+- [x] Pure `ServerModules/RewardRules`: rolls, weighted pick, bag-full swap, grant ids
+      (`Run:<RunId>`, newest 100 kept), loot config checks, log text
+- [x] `ProfileSchema` version 2: `Materials` and `Grants`, migration from version 1, repairs
+      and size limits
+- [x] `ItemConfig.Materials` (Magic Stone, Monster Remains), `InventoryRules.addMaterials`,
+      `InventoryService:GrantMaterials`; materials in the inventory sync
+- [x] `DungeonService.RunCleared` signal and `GetRun(player)`; `RewardService` gives each
+      player's reward exactly once and sends PlayerStateSync("Rewards")
+- [x] Client: Rewards card under the run banner; materials line in the Bag
+- [x] Lune tests: RewardRules, the real LootConfig, schema v2, addMaterials (207 tests pass)
+- [x] Test checklist in Thai ([tests/P3a-M4.md](tests/P3a-M4.md)); module counts updated
+- [ ] Developer: Tests 1–4 and 7 in tests/P3a-M4.md (Test 5 needs the published place,
+      Test 6 two players)
+
+Known limits:
+- Materials have no use yet: crafting and selling come in Phase 5.
+- No currency yet (GDD §4 step 7); it arrives with selling.
 
 ## P3a-M3 checklist
 
@@ -105,7 +129,7 @@ Known limits:
 - [ ] Developer: Tests 1–8 in tests/P3a-M1.md (Test 9 optional)
 
 Known limits:
-- No rewards yet (P3a-M4); a run is left through an exit portal.
+- A run is left through an exit portal.
 - Solo only: one player per run (parties are Phase 3b).
 
 ## P2-M5 checklist

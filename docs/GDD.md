@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.6.2
+**Document version:** 0.6.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -679,6 +679,25 @@ server-only config and are never replicated to clients.
 
 Avoid pay-to-win monetization.
 
+**P3a-M4 implementation (v0.6.3):**
+- Rewards are given when a run is cleared (`DungeonService.RunCleared`),
+  to each player still in the run, by `RewardService`. Each player rolls
+  separately from `ServerScriptService.ServerConfig.LootConfig`
+  (server-only). D Rank (`GrayboxD`): 2–4 magic stones, 1–3 monster
+  remains, and a 40% chance of one of the four starter items (weights
+  3/3/2/2: Training Sword, Cloth Vest, Hunter Blade, Leather Coat).
+- A full bag gets 2 extra magic stones instead of the item. A material
+  stops at 9,999 (`ItemConfig.MaxMaterialStack`).
+- Exactly once: the run's grant id (`Run:<RunId GUID>`) is stored in the
+  profile's `Grants` together with the reward. A grant id already there
+  gives nothing; the newest 100 ids are kept (a run is only checked while
+  it is being cleared).
+- A run that ends before it is cleared (failed, left, timed out) gives
+  no completion reward (§9.1); EXP from enemies defeated on the way is
+  kept.
+- The player sees a Rewards card under the run banner and materials in
+  the bag screen. Pure rules in `ServerModules/RewardRules`.
+
 P2-M4 implementation (values in `ItemConfig`, tuned after playtests):
 
 - Main stat by slot: **Weapon → Attack** (added to each sword hit before
@@ -854,7 +873,7 @@ ReplicatedStorage
 └─ Remotes/  (Folder, created by the server at startup)
    ├─ CombatAction      RemoteEvent C→S  [P1] (actionName, targetId?)
    ├─ CombatFeedback    RemoteEvent S→C  [P1] hit confirm, rejection, telegraph
-   ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...})
+   ├─ PlayerStateSync   RemoteEvent S→C  [P2] the player's own data: ("Inventory", {...}); [P3a] ("Dungeon", {...}), ("DungeonNotice", {...}), ("Rewards", {...})
    ├─ AttributeRequest  RemoteEvent C→S  [P2] spend stat points (attributeName, amount)
    ├─ InventoryRequest  RemoteEvent C→S  [P2] ("Equip", itemId) / ("Unequip", slot) / ("Sync"); [P4] socket / unsocket Core
    ├─ DungeonRequest    RemoteEvent C→S  [P3b] party Gate entry, bot count (solo Phase 3a uses ProximityPrompts only)
@@ -888,6 +907,7 @@ ServerScriptService
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested)
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
    ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure)
+   ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks (pure)
    ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
@@ -1090,6 +1110,10 @@ because inventory and rewards depend on it.
   - Studio without DataStore access runs on an in-memory store and says
     so; a live server never does (a failed load asks the player to
     rejoin rather than risk overwriting their save).
+  - Schema version 2 (P3a-M4) adds `Materials` (type → count) and
+    `Grants` (reward grant id → time given). Version 1 saves are
+    migrated on load; a server running older code refuses a version 2
+    save instead of overwriting it.
 - Autosave cadence, save on leave, save on shutdown (`game:BindToClose`).
 - Retries and request-budget awareness.
 - Migration between schema versions.
@@ -1472,6 +1496,7 @@ Principles:
 | Power formula (v0.5.4) | Level, spent attribute points, Attack, Defense (§6.4) |
 | Dungeon runs (v0.6.0) | Same server; graybox areas built in code, one per run; Gate and exit are server-checked `ProximityPrompt`s (§5.2) |
 | D run length (v0.6.0) | Target 3–5 minutes; hard limit 15 minutes |
+| Dungeon rewards (v0.6.3) | Per-player rolls on clear from server-only `LootConfig`; grant id stored in the profile; full bag → materials; no completion reward for a failed run (§10) |
 | Terminology | Keep Hunter / Gate / letter ranks (§29); shadow summon removed |
 | Name (v0.4) | VOIDRA |
 | Signature system (v0.4) | Monster Cores |
@@ -1501,7 +1526,6 @@ Principles:
 | Final names and effects of the first three Cores | §24 proposals | Phase 4 |
 | F Rank trial boss design | Reuse the boss arena with a new trial boss | Phase 4 |
 | Death penalty in overworld beyond MVP | None | Phase 4 |
-| Partial rewards on failed run | None | Phase 3 |
 | Story, factions, god and enemy names | To be written | Phase 4 |
 | Class roster | 2–3 distinct classes after base combat works | Phase 6 |
 | Class switching / respec | Changeable with a cost or safe-area rule | Phase 6 |
@@ -1551,6 +1575,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.6.3
+- P3a-M4: dungeon rewards (§10): `RewardService`, server-only
+  `ServerConfig/LootConfig`, `ServerModules/RewardRules` (§14.2).
+  Per-player rolls when a run is cleared, exactly once through grant ids
+  stored in the profile; materials saved (profile schema version 2,
+  §14.7); full bag → materials. "Partial rewards on failed run" decided:
+  none (§20.1).
 
 ### v0.6.2
 - P3a-M3: D Rank boss Hollow Warden (§8): three telegraphed attacks

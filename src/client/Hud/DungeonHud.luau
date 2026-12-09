@@ -12,6 +12,7 @@
 	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120 })
 	  hud.setGate(nil)                                                -- hides the Gate card
 	  hud.setBoss("Hollow Warden", 520, 700)                          -- P3a-M3; nil name hides it
+	  hud.setRewards({ "Magic Stone x3", "Hunter Blade" })            -- P3a-M4; nil hides it
 	  hud.setScale(0.8)
 ]]
 
@@ -28,6 +29,7 @@ export type Hud = {
 	setRun: (title: string?, info: string?) -> (),
 	setGate: (card: GateCard?) -> (),
 	setBoss: (name: string?, health: number, maxHealth: number) -> (),
+	setRewards: (lines: { string }?) -> (),
 	setScale: (scale: number) -> (),
 }
 
@@ -40,6 +42,9 @@ local SHORT_COLOR = Color3.fromRGB(255, 110, 100)
 local BOSS_BAR_COLOR = Color3.fromRGB(200, 60, 70)
 local BAR_BACK_COLOR = Color3.fromRGB(30, 30, 36)
 local BOSS_BAR_SIZE = Vector2.new(360, 14)
+local REWARD_COLOR = Color3.fromRGB(240, 200, 70)
+-- Most reward lines shown (materials, an item, a note).
+local MAX_REWARD_LINES = 5
 
 local function corner(parent: GuiObject, radius: number)
 	local c = Instance.new("UICorner")
@@ -133,6 +138,18 @@ function DungeonHud.create(parent: Instance): Hud
 	fill.Parent = back
 	local bossHealth = line(boss, 3, 14, MUTED_COLOR, false)
 
+	-- Rewards of a cleared run (P3a-M4), in the boss bar's place (the boss is defeated by then).
+	local rewards = panel("Rewards")
+	rewards.AnchorPoint = Vector2.new(0.5, 0)
+	rewards.Position = UDim2.new(0.5, 0, 0, 132)
+	rewards.Parent = parent
+	local rewardsTitle = line(rewards, 1, 18, REWARD_COLOR, true)
+	rewardsTitle.Text = "Rewards"
+	local rewardLines: { TextLabel } = {}
+	for index = 1, MAX_REWARD_LINES do
+		table.insert(rewardLines, line(rewards, index + 1, 16, TEXT_COLOR, false))
+	end
+
 	local hud: Hud = {
 		setRun = function(title: string?, info: string?)
 			run.Visible = title ~= nil
@@ -174,6 +191,19 @@ function DungeonHud.create(parent: Instance): Hud
 			fill.Size = UDim2.fromScale(current / max, 1)
 			bossHealth.Text = string.format("%d / %d", math.floor(current), math.floor(max))
 			boss.Visible = true
+		end,
+
+		setRewards = function(lines: { string }?)
+			if not lines then
+				rewards.Visible = false
+				return
+			end
+			for index, label in rewardLines do
+				local text = lines[index]
+				label.Text = text or ""
+				label.Visible = text ~= nil
+			end
+			rewards.Visible = true
 		end,
 
 		setScale = function(scale: number)

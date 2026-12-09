@@ -5,6 +5,21 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P3a-M4 Dungeon rewards
+- Clearing a dungeon gives every player in the run their own reward: 2–4 Magic Stones,
+  1–3 Monster Remains and a 40% chance of a piece of starter equipment (D Rank). A full bag
+  gets 2 extra Magic Stones instead of the item.
+- Each reward is given exactly once: the run's id is saved in the player's profile together
+  with the reward, and a run already in the profile gives nothing more.
+- Drop rates live in `ServerScriptService.ServerConfig.LootConfig`, which clients never see.
+- Materials are saved (profile version 2; version 1 saves are migrated on load) and shown in
+  the Bag. A Rewards card under the run banner shows what was given.
+- A run that ends before it is cleared gives no completion reward.
+- `RewardService`, `RewardRules`, `InventoryService:GrantMaterials`, `DungeonService.RunCleared`
+  and `DungeonService:GetRun`.
+- 25 new unit tests (207 in total).
+- `docs/tests/P3a-M4.md`: test checklist (Thai).
+
 ### Added: P3a-M3 D Rank boss
 - The Boss Arena now holds the Hollow Warden: 700 HP, 150 EXP, larger than a Grunt, never
   respawns.

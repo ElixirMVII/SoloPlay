@@ -157,4 +157,79 @@ test("a save keeps at most MAX_ITEMS items", function()
 	equal(problems[1], "too many items", "problem")
 end)
 
+test("a version 1 save is migrated: no materials and no grants yet", function()
+	local profile, problems = ProfileSchema.normalize({ Version = 1, Level = 5, Items = {} }, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.Version, ProfileSchema.CURRENT_VERSION, "Version")
+	equal(profile.Level, 5, "Level kept")
+	equal(next(profile.Materials), nil, "Materials empty")
+	equal(next(profile.Grants), nil, "Grants empty")
+end)
+
+test("materials and grants are kept", function()
+	local saved = ProfileSchema.new(NOW)
+	saved.Materials.MagicStone = 7
+	saved.Materials.OldMaterial = 2 -- a type no longer in the config is kept
+	saved.Grants["Run:abc"] = NOW - 60
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(#problems, 0, "problems")
+	equal(profile.Materials.MagicStone, 7, "stone")
+	equal(profile.Materials.OldMaterial, 2, "unknown type kept")
+	equal(profile.Grants["Run:abc"], NOW - 60, "grant")
+	profile.Materials.MagicStone = 1
+	equal(saved.Materials.MagicStone, 7, "not shared")
+end)
+
+test("bad materials are dropped and reported; zero counts are dropped quietly", function()
+	local saved = ProfileSchema.new(NOW)
+	local materials: { [any]: any } = {
+		MagicStone = -1,
+		MonsterRemains = 1.5,
+		Empty = 0,
+		[5] = 3,
+		Good = 4,
+		Huge = ProfileSchema.MAX_MATERIAL_AMOUNT + 10,
+	}
+	saved.Materials = materials
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	equal(profile.Materials.MagicStone, nil, "negative")
+	equal(profile.Materials.MonsterRemains, nil, "not whole")
+	equal(profile.Materials.Empty, nil, "zero")
+	equal(profile.Materials.Good, 4, "good")
+	equal(profile.Materials.Huge, ProfileSchema.MAX_MATERIAL_AMOUNT, "capped")
+	equal(#problems, 3, "problems")
+end)
+
+test("bad grants are dropped; past MAX_GRANTS only the newest are kept", function()
+	local saved = ProfileSchema.new(NOW)
+	local grants: { [any]: any } = { ["Run:bad-time"] = -1, [7] = NOW }
+	for index = 1, ProfileSchema.MAX_GRANTS + 3 do
+		grants["Run:" .. index] = NOW - 1000 + index
+	end
+	saved.Grants = grants
+	local profile, problems = ProfileSchema.normalize(saved, NOW)
+	assert(profile)
+	local count = 0
+	for _ in profile.Grants do
+		count += 1
+	end
+	equal(count, ProfileSchema.MAX_GRANTS, "count")
+	equal(profile.Grants["Run:1"], nil, "oldest dropped")
+	equal(profile.Grants["Run:3"], nil, "third oldest dropped")
+	equal(profile.Grants["Run:4"] ~= nil, true, "fourth oldest kept")
+	equal(profile.Grants["Run:" .. (ProfileSchema.MAX_GRANTS + 3)] ~= nil, true, "newest kept")
+	equal(#problems, 3, "two bad grants and too many")
+end)
+
+test("Materials or Grants that are not tables are reported", function()
+	local profile, problems = ProfileSchema.normalize({ Version = 2, Materials = "x", Grants = 5 }, NOW)
+	assert(profile)
+	equal(next(profile.Materials), nil, "Materials")
+	equal(next(profile.Grants), nil, "Grants")
+	equal(#problems, 2, "problems")
+end)
+
 Harness.finish("ProfileSchema")

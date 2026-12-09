@@ -10,6 +10,8 @@
 	  - InventoryService:GrantItem(player, itemType)  server only (later: loot, rewards).
 	    Phase 2 has no loot yet, so the test checklist uses it from the Command Bar.
 	  - InventoryService:ClearItems(player)            server-only test tool.
+	  - InventoryService:GrantMaterials(player, { MagicStone = 3 })  server only (P3a-M4,
+	    RewardService). Each material stops at ItemConfig.MaxMaterialStack.
 	  - InventoryRequest:FireServer("Equip", itemId)
 	    InventoryRequest:FireServer("Unequip", slot)
 	    InventoryRequest:FireServer("Sync")        asks for the list again
@@ -18,7 +20,7 @@
 	nothing and is logged (at most once per second per player and reason).
 
 	The owner gets their items through PlayerStateSync ("Inventory", { Items, Equipped,
-	MaxItems }) after loading and after every change. Equipment totals are player attributes
+	MaxItems, Materials }) after loading and after every change. Equipment totals are player attributes
 	(Attack, Defense) that CombatService and EnemyService read.
 ]]
 
@@ -65,7 +67,12 @@ local function sync(player: Player, profile: ProfileSchema.Profile)
 		table.insert(items, { Id = item.Id, Type = item.Type })
 	end
 	local equipped = table.clone(profile.Equipped)
-	playerStateSync:FireClient(player, "Inventory", { Items = items, Equipped = equipped, MaxItems = config.MaxItems })
+	playerStateSync:FireClient(player, "Inventory", {
+		Items = items,
+		Equipped = equipped,
+		MaxItems = config.MaxItems,
+		Materials = table.clone(profile.Materials),
+	})
 end
 
 -- Equipment totals as player attributes (read by CombatService and EnemyService).
@@ -112,6 +119,24 @@ function InventoryService:GrantItem(player: Player, itemType: string): string?
 	print(string.format("[VOIDRA][Inventory] %s got %s", player.Name, displayName(itemType)))
 	sync(player, profile)
 	return item.Id
+end
+
+-- Server only: adds materials (material type → whole count). Returns (added, lost): what was
+-- really added per type and how much did not fit (stack limit), or nil if the player's data
+-- has not loaded.
+function InventoryService:GrantMaterials(player: Player, amounts: { [string]: number }): ({ [string]: number }?, number)
+	local profile = PlayerDataService:GetProfile(player)
+	if not profile then
+		warn(string.format("[VOIDRA][Inventory] %s gets no materials: data not loaded", player.Name))
+		return nil, 0
+	end
+	local materials, added, lost = InventoryRules.addMaterials(profile.Materials, amounts, ItemConfig.MaxMaterialStack)
+	profile.Materials = materials
+	if lost > 0 then
+		warn(string.format("[VOIDRA][Inventory] %s: %d material(s) did not fit (stack limit)", player.Name, lost))
+	end
+	sync(player, profile)
+	return added, lost
 end
 
 -- Server only, a test tool (no remote reaches it): removes every item and empties every slot.

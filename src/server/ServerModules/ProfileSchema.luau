@@ -19,7 +19,8 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 1
+-- Version 2 (P3a-M4): Materials and Grants.
+ProfileSchema.CURRENT_VERSION = 2
 
 ProfileSchema.ATTRIBUTE_NAMES = table.freeze({ "STR", "AGI", "VIT", "INT" })
 
@@ -28,6 +29,11 @@ ProfileSchema.ATTRIBUTE_NAMES = table.freeze({ "STR", "AGI", "VIT", "INT" })
 ProfileSchema.MAX_ITEMS = 200
 -- Longest item Id or item type kept (a GUID is 36 characters).
 local MAX_ITEM_TEXT = 64
+-- Safety limits on the save size; the gameplay limits (ItemConfig.MaxMaterialStack,
+-- RewardRules.MAX_GRANTS) are lower.
+ProfileSchema.MAX_MATERIAL_TYPES = 50
+ProfileSchema.MAX_MATERIAL_AMOUNT = 1_000_000
+ProfileSchema.MAX_GRANTS = 200
 
 -- An owned item (P2-M4). Id is a server-made GUID; Type is a key of ItemConfig.Items.
 -- Types that are no longer in the config are kept, so changing the config never deletes items.
@@ -43,6 +49,11 @@ export type Profile = {
 	Items: { Item },
 	Equipped: { [string]: string },
 	Flags: { [string]: boolean },
+	-- Crafting materials (P3a-M4): material type → count. Unknown types are kept.
+	Materials: { [string]: number },
+	-- Rewards already given (P3a-M4): grant id (for example "Run:<GUID>") → os.time() when it
+	-- was given. RewardService never gives a reward whose id is already here.
+	Grants: { [string]: number },
 	Stats: {
 		Joins: number,
 		FirstJoinAt: number, -- os.time() of the first join
@@ -65,13 +76,24 @@ function ProfileSchema.new(now: number): Profile
 		Items = {},
 		Equipped = {},
 		Flags = {},
+		Materials = {},
+		Grants = {},
 		Stats = { Joins = 0, FirstJoinAt = now, LastJoinAt = now },
 	}
 end
 
 -- Steps from one version to the next: MIGRATIONS[n] turns version n into version n + 1.
--- Version 1 is the first saved version, so there are no steps yet.
-local MIGRATIONS: { [number]: (data: { [string]: any }) -> () } = {}
+local MIGRATIONS: { [number]: (data: { [string]: any }) -> () } = {
+	-- 1 → 2 (P3a-M4): no materials and no rewards given yet.
+	[1] = function(data: { [string]: any })
+		if data.Materials == nil then
+			data.Materials = {}
+		end
+		if data.Grants == nil then
+			data.Grants = {}
+		end
+	end,
+}
 
 local function isWholeNumber(value: unknown, min: number): boolean
 	return type(value) == "number" and value == value and value >= min and value % 1 == 0 and value < 2 ^ 53
@@ -135,6 +157,8 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 		Items = fresh.Items,
 		Equipped = fresh.Equipped,
 		Flags = fresh.Flags,
+		Materials = fresh.Materials,
+		Grants = fresh.Grants,
 		Stats = fresh.Stats,
 	}
 
@@ -189,6 +213,53 @@ function ProfileSchema.normalize(saved: unknown, now: number): (Profile?, { stri
 				profile.Flags[name] = true
 			end
 		end
+	end
+
+	-- Materials: short text type → whole count. Zero counts are dropped quietly.
+	local materials = data.Materials
+	if type(materials) == "table" then
+		local kinds = 0
+		for materialType, amount in materials do
+			if not isItemText(materialType) or not isWholeNumber(amount, 0) then
+				table.insert(problems, "bad material")
+			elseif amount > 0 then
+				if kinds >= ProfileSchema.MAX_MATERIAL_TYPES then
+					table.insert(problems, "too many material types")
+					break
+				end
+				kinds += 1
+				profile.Materials[materialType] = math.min(amount, ProfileSchema.MAX_MATERIAL_AMOUNT)
+			end
+		end
+	elseif materials ~= nil then
+		table.insert(problems, "bad Materials")
+	end
+
+	-- Grants: short text id → os.time(). Past MAX_GRANTS only the newest are kept.
+	local grants = data.Grants
+	if type(grants) == "table" then
+		local list: { { Id: string, At: number } } = {}
+		for grantId, at in grants do
+			if isItemText(grantId) and isWholeNumber(at, 0) then
+				table.insert(list, { Id = grantId, At = at })
+			else
+				table.insert(problems, "bad grant")
+			end
+		end
+		if #list > ProfileSchema.MAX_GRANTS then
+			table.insert(problems, "too many grants")
+			table.sort(list, function(a, b)
+				if a.At ~= b.At then
+					return a.At > b.At
+				end
+				return a.Id < b.Id
+			end)
+		end
+		for index = 1, math.min(#list, ProfileSchema.MAX_GRANTS) do
+			profile.Grants[list[index].Id] = list[index].At
+		end
+	elseif grants ~= nil then
+		table.insert(problems, "bad Grants")
 	end
 
 	local stats = data.Stats

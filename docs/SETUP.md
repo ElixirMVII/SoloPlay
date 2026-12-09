@@ -143,6 +143,8 @@ ReplicatedStorage
       └─ Loader
 ServerScriptService
 ├─ Bootstrap
+├─ ServerConfig
+│  └─ LootConfig
 └─ Services
    ├─ CombatService
    ├─ DungeonService
@@ -150,7 +152,8 @@ ServerScriptService
    ├─ InventoryService
    ├─ PlayerDataService
    ├─ PowerService
-   └─ ProgressionService
+   ├─ ProgressionService
+   └─ RewardService
 StarterPlayer
 └─ StarterPlayerScripts
    ├─ ClientBootstrap
@@ -187,21 +190,23 @@ StarterPlayer
    และอาจมีบรรทัดอื่นแทรกระหว่างกลาง เช่น `[VOIDRA][Data] ...` หรือ `[VOIDRA][Enemy] Spawned ...` ซึ่งปกติ
 
 ```text
-[VOIDRA][Server] Init 1/7 PlayerDataService
-[VOIDRA][Server] Init 2/7 EnemyService
-[VOIDRA][Server] Init 3/7 ProgressionService
-[VOIDRA][Server] Init 4/7 InventoryService
-[VOIDRA][Server] Init 5/7 PowerService
-[VOIDRA][Server] Init 6/7 CombatService
-[VOIDRA][Server] Init 7/7 DungeonService
-[VOIDRA][Server] Start 1/7 PlayerDataService
-[VOIDRA][Server] Start 2/7 EnemyService
-[VOIDRA][Server] Start 3/7 ProgressionService
-[VOIDRA][Server] Start 4/7 InventoryService
-[VOIDRA][Server] Start 5/7 PowerService
-[VOIDRA][Server] Start 6/7 CombatService
-[VOIDRA][Server] Start 7/7 DungeonService
-[VOIDRA][Server] Ready: 7 module(s) in 0.000 s
+[VOIDRA][Server] Init 1/8 PlayerDataService
+[VOIDRA][Server] Init 2/8 EnemyService
+[VOIDRA][Server] Init 3/8 ProgressionService
+[VOIDRA][Server] Init 4/8 InventoryService
+[VOIDRA][Server] Init 5/8 PowerService
+[VOIDRA][Server] Init 6/8 CombatService
+[VOIDRA][Server] Init 7/8 DungeonService
+[VOIDRA][Server] Init 8/8 RewardService
+[VOIDRA][Server] Start 1/8 PlayerDataService
+[VOIDRA][Server] Start 2/8 EnemyService
+[VOIDRA][Server] Start 3/8 ProgressionService
+[VOIDRA][Server] Start 4/8 InventoryService
+[VOIDRA][Server] Start 5/8 PowerService
+[VOIDRA][Server] Start 6/8 CombatService
+[VOIDRA][Server] Start 7/8 DungeonService
+[VOIDRA][Server] Start 8/8 RewardService
+[VOIDRA][Server] Ready: 8 module(s) in 0.000 s
 [VOIDRA][Client] Init 1/10 InputController
 [VOIDRA][Client] Init 2/10 TouchControlsController
 [VOIDRA][Client] Init 3/10 CameraController

@@ -157,4 +157,48 @@ test("describe shows the main stat", function()
 	equal(InventoryRules.describe(SMALL.Items.Vest), "Defense +3", "armor")
 end)
 
+test("addMaterials adds counts without changing its input", function()
+	local start = { MagicStone = 2 }
+	local materials, added, lost = InventoryRules.addMaterials(start, { MagicStone = 3, MonsterRemains = 1 }, 99)
+	equal(materials.MagicStone, 5, "added to existing")
+	equal(materials.MonsterRemains, 1, "new type")
+	equal(added.MagicStone, 3, "added stone")
+	equal(added.MonsterRemains, 1, "added remains")
+	equal(lost, 0, "nothing lost")
+	equal(start.MagicStone, 2, "input unchanged")
+	equal(start.MonsterRemains, nil, "input unchanged (new type)")
+end)
+
+test("addMaterials stops at the stack limit and counts what did not fit", function()
+	local materials, added, lost = InventoryRules.addMaterials({ MagicStone = 98 }, { MagicStone = 5 }, 99)
+	equal(materials.MagicStone, 99, "capped")
+	equal(added.MagicStone, 1, "only 1 fit")
+	equal(lost, 4, "lost")
+	local full, addedFull, lostFull = InventoryRules.addMaterials({ MagicStone = 99 }, { MagicStone = 2 }, 99)
+	equal(full.MagicStone, 99, "already full")
+	equal(addedFull.MagicStone, nil, "nothing added")
+	equal(lostFull, 2, "all lost")
+end)
+
+test("addMaterials ignores amounts that are not whole numbers above 0", function()
+	local bad: { [string]: number } = { A = 0, B = -3, C = 1.5, D = 0 / 0 }
+	local materials, added, lost = InventoryRules.addMaterials({}, bad, 99)
+	equal(next(materials), nil, "nothing added")
+	equal(next(added), nil, "nothing reported")
+	equal(lost, 0, "nothing lost")
+end)
+
+test("the real ItemConfig lists every material in MaterialOrder once", function()
+	local seen: { [string]: boolean } = {}
+	for _, materialType in ItemConfig.MaterialOrder do
+		equal(ItemConfig.Materials[materialType] ~= nil, true, materialType)
+		equal(seen[materialType], nil, "listed once: " .. materialType)
+		seen[materialType] = true
+	end
+	for materialType in ItemConfig.Materials do
+		equal(seen[materialType], true, "in MaterialOrder: " .. materialType)
+	end
+	equal(ItemConfig.MaxMaterialStack > 0, true, "stack limit")
+end)
+
 Harness.finish("InventoryRules")
