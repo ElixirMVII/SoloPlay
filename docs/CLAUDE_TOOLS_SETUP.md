@@ -295,22 +295,26 @@ devforum.roblox.com
    winget install --id=astral-sh.uv -e
    ```
 
-   แล้วปิด PowerShell แล้วเปิดใหม่
+   แล้วปิด PowerShell **และ Claude Code** แล้วเปิดใหม่ (ไม่งั้นจะยังหา `uvx` ไม่เจอ)
 3. เพิ่ม Blender MCP ให้ Claude Code พร้อมเปิดโหมดปลอดภัยและปิดการส่งข้อมูลการใช้งาน
    **รันในโฟลเดอร์โปรเจกต์** แบบเดียวกับข้อ 2.3 (GitHub Desktop → Open in Command Prompt → `powershell`):
 
    ```powershell
-   claude mcp add --env BLENDER_MCP_SAFE_MODE=1 --env DISABLE_TELEMETRY=true blender -- uvx mcp-for-blender
+   claude mcp add blender --env BLENDER_MCP_SAFE_MODE=1 --env DISABLE_TELEMETRY=true -- uvx mcp-for-blender
    ```
 
-4. ติดตั้ง add-on เข้า Blender:
+   ชื่อ server (`blender`) ต้องอยู่**หน้า** `--env` เพราะ `--env` รับได้หลายค่า ถ้าเขียนไว้ข้างหลัง
+   จะขึ้น `Invalid environment variable format: blender`
+
+4. **ปิด Blender ก่อน** แล้วติดตั้ง add-on:
 
    ```powershell
    uvx mcp-for-blender install-addon
    ```
 
 5. เปิด Blender → **Edit → Preferences → Add-ons** → ติ๊กเปิด **Interface: MCP for Blender**
-   (ถ้าไม่เห็น ให้รีสตาร์ต Blender)
+   (ถ้าไม่เห็น หรือขึ้น `Add-on not loaded: "blender_mcp", cause: No module named 'blender_mcp'` ให้ปิด Blender
+   ทั้งโปรแกรมแล้วเปิดใหม่ เพราะ Blender หาโฟลเดอร์ add-on แค่ตอนเปิดโปรแกรม)
 
 ### 5.2 เชื่อมต่อ
 
@@ -323,7 +327,7 @@ devforum.roblox.com
 
 ```powershell
 claude mcp remove blender
-claude mcp add --env BLENDER_MCP_SAFE_MODE=1 --env DISABLE_TELEMETRY=true blender -- cmd /c uvx mcp-for-blender
+claude mcp add blender --env BLENDER_MCP_SAFE_MODE=1 --env DISABLE_TELEMETRY=true -- cmd /c uvx mcp-for-blender
 ```
 
 แล้วปิด Claude Code (`/exit`) แล้วเปิดใหม่
