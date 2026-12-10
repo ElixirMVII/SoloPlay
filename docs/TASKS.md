@@ -130,7 +130,7 @@ the Phase 1–5 tests come first.
 | P6-M7 | C Rank dungeon | 🧪 | Test with [tests/P6-M7.md](tests/P6-M7.md) after P6-M6 |
 | P6-M8 | C boss | 🧪 | Test with [tests/P6-M8.md](tests/P6-M8.md) after P6-M7 |
 | P6-M9 | C loot and main quest 5 | 🧪 | Test with [tests/P6-M9.md](tests/P6-M9.md) after P6-M8 |
-| P6-M10 | Phase 6 review | ⏳ | Decide: keep the Shield Brute and Rift Caster in the test arena? |
+| P6-M10 | Phase 6 review | 🔨 | Draft in [PHASE6_REVIEW.md](PHASE6_REVIEW.md); Phase 6 loop test in [tests/P6-M10.md](tests/P6-M10.md) |
 
 ## Phase 7 — Hardening, Polish, Public Release (outline)
 
@@ -139,6 +139,21 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M10 checklist
+
+- [x] Code review of every Phase 6 path (class change and respec, the Duelist unlock, Riposte,
+      Lunge, the guard, the C Gate, the boss phase, the skill shield, quests 4 and 5): one step
+      that does not yield, every client value checked
+- [x] Fixed: the Trainer refuses a dead character (`NotAlive`), as the `ClassService` header said
+- [x] C balance numbers worked out from the configs (about 850 EXP per C run, a Bastion Core in
+      about 4 runs, a Rare item in about 8; 350 Power at level 7 with gear)
+- [x] Decided: the Shield Brute and Rift Caster stay in the test arena for the Studio tests;
+      Phase 7 decides whether the test arena ships
+- [x] Review draft [PHASE6_REVIEW.md](PHASE6_REVIEW.md), Phase 6 loop test in Thai
+      ([tests/P6-M10.md](tests/P6-M10.md)), GDD v0.11.10
+- [ ] Developer: Studio tests P6-M1 to P6-M9, then tests/P6-M10.md; results go into
+      PHASE6_REVIEW.md §6 and §8
 
 ## P6-M9 checklist
 

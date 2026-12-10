@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.9
+**Document version:** 0.11.10
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -112,7 +112,12 @@ original worldbuilding, enemies, quests, and visual identity.
   at a Trainer in the Hub; levels to 20; the C Rank dungeon. Phase 7 is
   outlined (§17.10). The developer asked to start Phase 6 while the
   Phase 1–5 tests wait.
-- **Phase 6 is in progress.** P6-M1 (class framework and the Trainer:
+- **Phase 6 is complete in code** and waits for the Studio tests
+  (`docs/tests/P6-M10.md`: the Class Trial, the Trainer's checks, a C
+  loop to the Bastion Core, saves after a rejoin). The P6-M10 review
+  draft is `docs/PHASE6_REVIEW.md`. Phase 7 (§17.10) is outlined only and
+  is detailed after the Phase 1–6 tests and a first playtest.
+- P6-M1 (class framework and the Trainer:
   `ClassService`, profile version 6, everyone starts as Hunter) is
   written. P6-M2 (level cap 20), P6-M3 (the Duelist's Riposte) and
   P6-M4 (Skill 2: the Duelist's Lunge) are written: the Duelist's kit
@@ -123,8 +128,7 @@ original worldbuilding, enemies, quests, and visual identity.
   dungeon `GrayboxC` and its Gate in the Outskirts, minimum Power 350)
   and P6-M8 (the C boss, the Rift Tyrant, the first boss with a second
   phase) and P6-M9 (C loot: Rift Crystal, Rare items with a bonus stat,
-  the Bastion Core; main quest 5) are written. Next: the Phase 6 review
-  (P6-M10).
+  the Bastion Core; main quest 5) are written, then the P6-M10 review.
 
 ------------------------------------------------------------------------
 
@@ -775,7 +779,8 @@ they respawn after 8 s in the Outskirts and appear in the D Rank Gate):
 
 P6-M6 implementation (two C Rank enemies, placeholder names; they
 respawn after 10 s; only in the test arena until the C Rank dungeon,
-P6-M7, and never in the Outskirts):
+P6-M7, and never in the Outskirts; P6-M10: they stay in the test arena
+for the Studio tests, and Phase 7 decides whether the test arena ships):
 
 - **Shield Brute** (`EnemyConfig.ShieldBrute`, slow and tough): 260 HP,
   70 EXP, 1.25× grunt size, walk speed 10, detect range 30. Bash (box
@@ -2209,6 +2214,23 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.10
+- P6-M10: **Phase 6 review draft** (`docs/PHASE6_REVIEW.md`) and the
+  Phase 6 loop test (`docs/tests/P6-M10.md`). Phase 6 is complete in
+  code. The review checked every Phase 6 path (class change and respec,
+  the Duelist unlock, Riposte, Lunge, the guard, the C Gate, the boss
+  phase, the skill shield, quests 4 and 5): each changes the profile in
+  one step that does not yield and checks every client value. Fixed: the
+  Trainer now refuses a dead character (`NotAlive`), as `ClassService`'s
+  header always said. C balance numbers worked out from the configs
+  (about 850 EXP and 97 Gold per C run, a Bastion Core in about 4 runs, a
+  Rare item in about 8; with gear the C Gate's 350 Power is reached at
+  level 7, one level earlier than §17.9 planned: kept until playtests).
+  Decided under the developer's standing instruction (recommended
+  option): the Shield Brute and Rift Caster **stay in the test arena**
+  while the Phase 6 tests run (tests/P6-M6.md uses them); whether the test
+  arena ships at all is a Phase 7 decision. §1.3, §8.
 
 ### v0.11.9
 - P6-M9: **C loot and main quest 5** (§10, §17.9, §24, §29). New material

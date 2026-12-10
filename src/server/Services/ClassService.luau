@@ -140,6 +140,12 @@ local function trainerProblem(player: Player): string?
 		return "TooFar"
 	end
 	local character = player.Character
+	-- P6-M10: the header always said "alive"; a dead character (still standing there until it
+	-- respawns) is refused now.
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return "NotAlive"
+	end
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local part = trainerPart
 	if not part or not root or not root:IsA("BasePart") then

@@ -5,6 +5,16 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Changed: P6-M10 Phase 6 review
+- Review draft `docs/PHASE6_REVIEW.md`: every Phase 6 path checked (class change, the Duelist
+  unlock, Riposte, Lunge, the guard, the C Gate, the boss phase, the shield, quests 4 and 5),
+  and the C balance numbers worked out from the configs.
+- Fixed: the Trainer no longer accepts a class change or a point reset from a character that
+  has just died.
+- The Shield Brute and Rift Caster stay in the test arena for the Studio tests.
+- New Thai test checklist `docs/tests/P6-M10.md`: the Phase 6 loop from the Class Trial to a
+  Bastion Core, and saves after a rejoin.
+
 ### Added: P6-M9 C Rank loot and main quest 5
 - New material **Rift Crystal**, only from the C Rank Gate (1-2 a run). The Market buys it for
   25 Gold.
