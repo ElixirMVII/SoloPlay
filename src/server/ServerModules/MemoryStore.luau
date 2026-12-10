@@ -23,6 +23,9 @@ export type MemoryStore = typeof(setmetatable(
 		_values: { [string]: any },
 		-- Tests: how many of the next updates fail as if the DataStore had an error.
 		failNext: number,
+		-- Tests (P7-M1): how many of the next updates are written but still report an error,
+		-- as if the reply from Roblox was lost.
+		loseReplyNext: number,
 		-- Tests: a function called inside the next update, before the transform (to simulate
 		-- another server writing at the same moment).
 		beforeNextUpdate: ((key: string) -> ())?,
@@ -43,7 +46,10 @@ local function deepCopy(value: any): any
 end
 
 function MemoryStore.new(): MemoryStore
-	return setmetatable({ _values = {}, failNext = 0, beforeNextUpdate = nil, updateCount = 0 }, MemoryStore)
+	return setmetatable(
+		{ _values = {}, failNext = 0, loseReplyNext = 0, beforeNextUpdate = nil, updateCount = 0 },
+		MemoryStore
+	)
 end
 
 -- Same contract as the DataStore adapter: the transform gets a copy of the current value and
@@ -70,6 +76,10 @@ function MemoryStore.update(
 	end
 	if result ~= nil then
 		self._values[key] = deepCopy(result)
+	end
+	if self.loseReplyNext > 0 then
+		self.loseReplyNext -= 1
+		return false, "simulated lost reply"
 	end
 	return true, nil
 end

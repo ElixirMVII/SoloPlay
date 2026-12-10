@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.10
+**Document version:** 0.12.0
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -129,6 +129,14 @@ original worldbuilding, enemies, quests, and visual identity.
   and P6-M8 (the C boss, the Rift Tyrant, the first boss with a second
   phase) and P6-M9 (C loot: Rift Crystal, Rare items with a bonus stat,
   the Bastion Core; main quest 5) are written, then the P6-M10 review.
+- **Phase 7 has started** (§17.10, detailed in v0.12.0) under the
+  developer's standing instruction, while the Phase 1–6 tests wait. The
+  code milestones come first, in order of risk: P7-M1 (persistence
+  failures) → P7-M2 (anti-exploit) → P7-M4 (UI polish) → the code part of
+  P7-M3 (mobile performance). P7-M5 to P7-M10 need the developer. P7-M1
+  is written: a failed leave save is kept and tried again, and a player
+  who comes back to the same server gets their newest data back
+  (`docs/tests/P7-M1.md`).
 
 ------------------------------------------------------------------------
 
@@ -1603,11 +1611,21 @@ because inventory and rewards depend on it.
   P4-M5: `PlayerDataService:SaveSoon(player)` saves early after a
   promotion or a once-ever Core (at most once per player every 15 s), so
   those are not lost to a crash before the next autosave.
+- P7-M1: a leave save that fails is not dropped. The server still holds
+  the lock, so it keeps the profile and tries again in the background
+  (about 5 minutes). A player who comes back to the same server first
+  gets that newest profile back: `ProfileSession.resume` writes it only
+  if the lock is still this server's, else the saved data is loaded as
+  usual. The close makes one last try and also waits for loads in
+  progress. The biggest profile the save keeps is about 107,000
+  characters (budget 256 KB; a DataStore value holds 4,194,304);
+  `tests/ProfileSize.spec.luau` checks it.
 - Retries and request-budget awareness.
 - Migration between schema versions.
 - Test DataStore failure cases in a separate development experience.
 - Phase 7 hardens and stress-tests persistence before release. Never
-  claim persistence is reliable until failure cases are tested.
+  claim persistence is reliable until failure cases are tested. P7-M1
+  tests them in Lune; the Studio checks are `docs/tests/P7-M1.md`.
 
 ### 14.8 Performance and Scalability
 
@@ -2038,24 +2056,40 @@ and number is a placeholder to tune in playtests.
 | P6-M9 | C loot and main quest 5 | Rift Crystal, Rare items with a bonus stat, the Bastion Core recipe; quest 5 |
 | P6-M10 | Phase 6 review | Class unlock and switch exactly once and safe; C balance numbers; review draft |
 
-### 17.10 Phase 7 — Outline (detailed when Phase 6 ends)
+### 17.10 Phase 7 — Detailed Milestones (proposed)
 
-Hardening, polish and the public release (§17.1, §28). Planned only in
-outline; the details depend on what the Phase 1–6 tests and the first
-playtest find.
+Hardening, polish and the public release (§17.1, §28). Detailed in
+v0.12.0 under the developer's standing instruction (keep building with
+the recommended option, record it here, skip the Studio tests for now)
+while the Phase 1–6 tests wait. The milestones that need only code come
+first, in order of risk; the others need the developer (assets, names,
+real players, Roblox forms). The phase gates still apply: data-loss,
+exploit and replication bugs found in the tests are fixed first.
 
-| # | Milestone | Done when |
+**Decisions:**
+
+| Question | Decision | Why |
 |---|---|---|
-| P7-M1 | Persistence failure tests | DataStore errors, a server shutting down, a session lock held by another server, large profiles: no loss and no duplication |
-| P7-M2 | Anti-exploit audit | Flying and walking through walls caught; combat ranges use the on-demand movement check; every remote fuzzed |
-| P7-M3 | Mobile performance | A low-end phone holds a steady frame rate in the Hub, the Outskirts and a full party run |
-| P7-M4 | UI polish | A message queue, a quest log, a settings screen (camera sensitivity, controls) |
-| P7-M5 | Art, animation and sound | Graybox replaced; assets uploaded under the Group by the developer (§21) |
-| P7-M6 | Names and story | Placeholder names replaced; story and tutorial texts written with the developer |
-| P7-M7 | Daily quests, if wanted | The P5-M8 decision revisited with playtest results |
-| P7-M8 | Friends playtest | A test round with friends; balance and fun notes acted on |
-| P7-M9 | Roblox requirements | Maturity questionnaire and community standards (the developer answers them) |
-| P7-M10 | Release candidate | Launch checklist; the MVP is public (§28) |
+| Order while the tests wait | P7-M1 (persistence) → P7-M2 (anti-exploit) → P7-M4 (UI polish) → the code part of P7-M3 (mobile performance). P7-M5 to P7-M10 wait for the developer | Lost data and exploits are the hardest problems to fix after release; the rest needs assets, decisions or players |
+| A leave save fails (P7-M1) | The server keeps the profile (it still holds the lock) and tries again in the background after 5, 10, 20, 30, 60, 60, 60 and 60 s (about 5 minutes; each try asks the DataStore up to 3 times). A player who comes back to the same server first gets that profile back (`ProfileSession.resume`). The server closing makes one last try | Before, the progress since the last autosave was lost, and a rejoin to the same server loaded the older autosave (the lock was still this server's) |
+| When the tries stop | Saved and released; the lock is no longer this server's (another server took it after 180 s, or a save that "failed" had been written and only the reply was lost); a damaged record. After the last try the profile stays kept until the player comes back or the server closes | Every write still checks the lock, so a late try can never overwrite another server's data |
+| A load during the close | The close waits for loads too, and a load stops waiting for another server's lock once the server is closing | A load that ended after the close would hold the lock for 3 minutes |
+| Profile size | Budget: 256 KB per stored record, 1/16 of a DataStore value (4,194,304 characters). The biggest profile the save keeps (every list at its limit, 500 flags) is about 107,000 characters; a Lune test encodes it as JSON like Roblox does | Room for later content without a migration |
+| A count limit on `Flags` and `Equipped` | **No.** Only server code adds them, with names from the configs. Dropping a flag could give a once-ever reward again | A limit would risk more than it saves |
+| Studio failure test | `PlayerDataService:DevFailRequests(n)` (Studio only): the next n DataStore requests fail | The developer can watch the retries in the Output (`docs/tests/P7-M1.md`) |
+
+| # | Milestone | Who | Done when |
+|---|---|---|---|
+| P7-M1 | Persistence failure tests | Code | DataStore errors, a lost reply, a server shutting down, a lock held by another server, the biggest profile: no loss beyond the last save and no duplication (Lune tests); Studio checks in `docs/tests/P7-M1.md` |
+| P7-M2 | Anti-exploit audit | Code | Flying and walking through walls caught (`MovementService`); combat ranges use the on-demand movement check; every remote fuzzed with bad payloads in Lune |
+| P7-M3 | Mobile performance | Code, then the developer on a phone | Code part: limits on effects and parts, fewer per-frame loops. Then a low-end phone holds a steady frame rate in the Hub, the Outskirts and a full party run |
+| P7-M4 | UI polish | Code | A message queue (messages never overlap), a quest log, a settings screen (camera sensitivity, controls) |
+| P7-M5 | Art, animation and sound | Developer | Graybox replaced; assets uploaded under the Group by the developer (§21) |
+| P7-M6 | Names and story | Developer | Placeholder names replaced; story and tutorial texts written with the developer |
+| P7-M7 | Daily quests, if wanted | Developer decides | The P5-M8 decision revisited with playtest results |
+| P7-M8 | Friends playtest | Developer | A test round with friends; balance and fun notes acted on; whether the test arena ships |
+| P7-M9 | Roblox requirements | Developer | Maturity questionnaire and community standards (the developer answers them) |
+| P7-M10 | Release candidate | Both | Launch checklist; the MVP is public (§28) |
 
 ### Phase gates
 - Do not build the dungeon until the combat sandbox is fun and stable.
@@ -2214,6 +2248,22 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.12.0
+- **Phase 7 has started** under the developer's standing instruction:
+  §17.10 is detailed (the order of the code milestones, who does what,
+  the P7-M1 decisions). §1.3, §17.10.
+- P7-M1: **persistence failure handling** (§14.7). A failed leave save
+  is kept and tried again in the background for about 5 minutes; a
+  player who comes back to the same server gets the newest profile back
+  (`ProfileSession.resume`); the close makes one last try for kept
+  profiles and waits for loads; a load stops waiting for another
+  server's lock once the server closes. New Lune tests: failed leave
+  saves, a lost reply, a takeover after a failure, the retry loop, and
+  the biggest profile (about 107,000 characters, budget 256 KB). Studio
+  test command `PlayerDataService:DevFailRequests(n)`. Decided
+  (recommended option): no count limit on `Flags` and `Equipped`. No
+  change to saved data.
 
 ### v0.11.10
 - P6-M10: **Phase 6 review draft** (`docs/PHASE6_REVIEW.md`) and the

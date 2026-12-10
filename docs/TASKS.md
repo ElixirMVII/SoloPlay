@@ -132,13 +132,41 @@ the Phase 1–5 tests come first.
 | P6-M9 | C loot and main quest 5 | 🧪 | Test with [tests/P6-M9.md](tests/P6-M9.md) after P6-M8 |
 | P6-M10 | Phase 6 review | 🔨 | Draft in [PHASE6_REVIEW.md](PHASE6_REVIEW.md); Phase 6 loop test in [tests/P6-M10.md](tests/P6-M10.md) |
 
-## Phase 7 — Hardening, Polish, Public Release (outline)
+## Phase 7 — Hardening, Polish, Public Release
 
-Outlined in GDD §17.10; detailed when Phase 6 ends. P7-M1 persistence failure tests, P7-M2
-anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animation and sound
-(the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
-friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
-candidate.
+Detailed in GDD §17.10 (v0.12.0) under the developer's standing instruction while the Phase
+1–6 tests wait. Code milestones first, in order of risk: P7-M1 → P7-M2 → P7-M4 → the code part
+of P7-M3. The others need the developer. Bugs found in the Phase 1–6 tests come first.
+
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| P7-M1 | Persistence failure tests | 🧪 | Test with [tests/P7-M1.md](tests/P7-M1.md) (any time; best after [tests/P2-M1.md](tests/P2-M1.md)) |
+| P7-M2 | Anti-exploit audit | ⏳ | Next |
+| P7-M3 | Mobile performance | ⏳ | Code part after P7-M4; then the developer on a phone |
+| P7-M4 | UI polish | ⏳ | After P7-M2 |
+| P7-M5 | Art, animation and sound | ⏳ | Developer (assets under the Group) |
+| P7-M6 | Names and story | ⏳ | With the developer |
+| P7-M7 | Daily quests, if wanted | ⏳ | Developer decides after a playtest |
+| P7-M8 | Friends playtest | ⏳ | Developer |
+| P7-M9 | Roblox requirements | ⏳ | Developer answers the forms |
+| P7-M10 | Release candidate | ⏳ | Both |
+
+## P7-M1 checklist
+
+- [x] `PlayerDataService`: a failed leave save keeps the profile (`pendingRelease`) and tries
+      again in the background (5, 10, 20, 30, 60 × 4 s); every leave goes through it, so a
+      player back on the same server gets the newest profile even while the leave save waits
+- [x] `ProfileSession.resume` (write the kept profile only if the lock is still ours) and
+      `ProfileSession.retryRelease` (the retry loop, pure); `Options.shouldStop`
+- [x] The close makes one last try for kept profiles and waits for loads (`activeLoads`)
+- [x] Studio test command `PlayerDataService:DevFailRequests(n)` and `GetPendingSaveCount()`
+- [x] `MemoryStore.loseReplyNext` (written, but the reply is lost) for the tests
+- [x] Lune: 14 new ProfileSession tests and a new `tests/ProfileSize.spec.luau` (4 tests: the
+      biggest profile is about 107,000 characters, budget 256 KB); 466 tests in total
+- [x] Decided: no count limit on `Flags` and `Equipped`
+- [x] GDD v0.12.0 (§1.3, §14.7, §17.10, §23), test checklist in Thai
+      ([tests/P7-M1.md](tests/P7-M1.md)), DEV_COMMANDS rows
+- [ ] Developer: Studio test with tests/P7-M1.md
 
 ## P6-M10 checklist
 

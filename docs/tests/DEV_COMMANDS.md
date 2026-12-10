@@ -65,6 +65,8 @@
 | ดูอาชีพปัจจุบัน (P6-M1) | `"ClassService", "GetClass", p` |
 | กลับเป็น Hunter และล็อกอาชีพอื่นทั้งหมด (P6-M1) | `"ClassService", "ResetClasses", p` |
 | ล้าง flag ของ Class Trial ให้เคลียร์ "ครั้งแรก" ได้อีก (P6-M5; อาชีพยังปลดล็อกอยู่ ใช้ `ResetClasses` ด้วย) | `"RewardService", "ResetClassTrial", p` |
+| ให้การบันทึก/โหลด DataStore **ล้มเหลว** n ครั้งถัดไป (P7-M1; 0–100, บันทึก 1 ครั้งลองสูงสุด 3 ครั้ง; `0` = ยกเลิก) | `"PlayerDataService", "DevFailRequests", 3` |
+| ดูว่า server เก็บข้อมูลของผู้เล่นที่ออกไปแล้วแต่ยังบันทึกไม่สำเร็จไว้กี่คน (P7-M1) | `"PlayerDataService", "GetPendingSaveCount"` |
 
 ตัวอย่างเต็ม:
 

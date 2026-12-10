@@ -20,6 +20,14 @@
 	If a save finds that another server has taken the lock, this server stops saving that
 	player and removes them, so the same items can never exist on two servers.
 
+	P7-M1, when the DataStore fails:
+	  - A failed autosave or early save is simply tried again at the next one.
+	  - A failed leave save: this server still holds the lock, so it keeps the profile and
+	    tries again in the background (RELEASE_RETRY_DELAYS). If the player comes back to this
+	    server first, they get that profile back (ProfileSession.resume) instead of the older
+	    saved one. The server closing makes one last try.
+	  - Studio test: DevFailRequests(n) makes the next n DataStore requests fail.
+
 	Studio: DataStores need a published place with "Enable Studio Access to API Services"
 	turned on (Game Settings → Security). Without it, Studio uses MemoryStore: the game runs,
 	but nothing is saved, and Output says so. A live server never falls back to memory; if
@@ -50,6 +58,13 @@ local MAX_BUDGET_WAIT_SECONDS = 10
 local EARLY_SAVE_GAP_SECONDS = 15
 -- Roblox gives BindToClose at most 30 seconds.
 local CLOSE_TIMEOUT_SECONDS = 25
+-- P7-M1: seconds before each background try of a failed leave save (about 5 minutes in all;
+-- each try already tries the DataStore up to 3 times). The lock goes stale after
+-- staleSeconds (180) without a save, so another server can take the player over after that
+-- anyway; until then these tries are the only way their newest data reaches the store.
+local RELEASE_RETRY_DELAYS = { 5, 10, 20, 30, 60, 60, 60, 60 }
+-- P7-M1 Studio test: the most requests DevFailRequests can make fail.
+local MAX_TEST_FAILURES = 100
 
 local SESSION_OPTIONS: ProfileSession.Options = {
 	now = os.time,
@@ -62,6 +77,7 @@ local SESSION_OPTIONS: ProfileSession.Options = {
 	lockRetryDelay = 3,
 	errorRetries = 3,
 	errorRetryDelay = 1,
+	-- shouldStop is set below, once `closing` exists.
 }
 
 local KICK_LOCKED = "Your data is still being saved on another server. Please wait a minute and rejoin."
@@ -81,7 +97,20 @@ local profiles: { [Player]: Profile } = {}
 -- UserIds with a load or save in progress on this server: the next one waits its turn.
 local busyUsers: { [number]: boolean } = {}
 local activeSaves = 0
+-- P7-M1: loads in progress (the close handler waits for them too, so a load that finishes
+-- during the close still gives its lock back).
+local activeLoads = 0
 local closing = false
+-- P7-M1: a load stops waiting for another server's lock once this server is closing.
+SESSION_OPTIONS.shouldStop = function(): boolean
+	return closing
+end
+-- P7-M1: profiles whose leave save failed, by UserId. This server still holds their lock.
+-- `label` is the player's name and UserId, for the log.
+type Pending = { profile: Profile, label: string }
+local pendingRelease: { [number]: Pending } = {}
+-- P7-M1 Studio test: how many of the next DataStore requests fail on purpose.
+local failNextRequests = 0
 -- SaveSoon: when each player's last early save started (os.clock), and who has one waiting.
 local lastEarlySave: { [Player]: number } = {}
 local earlySaveWaiting: { [Player]: boolean } = {}
@@ -134,6 +163,24 @@ local function dataStoreAdapter(dataStore: DataStore): ProfileSession.Store
 	return adapter :: any
 end
 
+-- P7-M1: wraps a store so DevFailRequests (Studio only) can make requests fail on purpose.
+local function withTestFailures(inner: ProfileSession.Store): ProfileSession.Store
+	local wrapper = {}
+	function wrapper.update(
+		_self: any,
+		key: string,
+		transform: (old: any) -> any,
+		userIds: { number }?
+	): (boolean, string?)
+		if failNextRequests > 0 then
+			failNextRequests -= 1
+			return false, "simulated DataStore error (Studio test)"
+		end
+		return inner:update(key, transform, userIds)
+	end
+	return wrapper :: any
+end
+
 local function lockUser(userId: number)
 	while busyUsers[userId] do
 		task.wait(0.1)
@@ -149,31 +196,147 @@ local function describe(player: Player): string
 	return string.format("%s (%d)", player.Name, player.UserId)
 end
 
--- Saves one profile. With `release`, also gives the lock up. Returns the save status.
-local function saveProfile(
-	player: Player,
-	userId: number,
-	profile: Profile,
-	release: boolean
-): ProfileSession.SaveStatus
-	activeSaves += 1
-	lockUser(userId)
+-- Saves one profile and logs problems. The caller holds the player's lock (lockUser).
+local function runSave(label: string, userId: number, profile: Profile, release: boolean): ProfileSession.SaveStatus
 	local ok, status =
 		pcall(ProfileSession.save, store, keyFor(userId), userId, owner, profile, release, SESSION_OPTIONS)
-	unlockUser(userId)
-	activeSaves -= 1
 	if not ok then
-		warn(string.format("[VOIDRA][Data] Save error for %s: %s", describe(player), tostring(status)))
+		warn(string.format("[VOIDRA][Data] Save error for %s: %s", label, tostring(status)))
 		return "Error"
 	end
 	if status == "Error" or status == "BadRecord" then
-		warn(string.format("[VOIDRA][Data] Could not save %s: %s", describe(player), status))
+		warn(string.format("[VOIDRA][Data] Could not save %s: %s", label, status))
 	elseif status == "LockLost" then
 		warn(
-			string.format("[VOIDRA][Data] %s is now on another server; this server stops saving them", describe(player))
+			string.format(
+				"[VOIDRA][Data] %s's data is no longer this server's (another server has it, or it was"
+					.. " already released); this server stops saving them",
+				label
+			)
 		)
 	end
 	return status
+end
+
+-- Saves one profile. With `release`, also gives the lock up. Returns the save status.
+local function saveProfile(label: string, userId: number, profile: Profile, release: boolean): ProfileSession.SaveStatus
+	activeSaves += 1
+	lockUser(userId)
+	local status = runSave(label, userId, profile, release)
+	unlockUser(userId)
+	activeSaves -= 1
+	return status
+end
+
+-- P7-M1: one try at saving and releasing a kept profile. Returns nil when there is nothing
+-- left to do (the player came back and took it, or another try already finished it).
+local function savePending(userId: number, entry: Pending): ProfileSession.SaveStatus?
+	activeSaves += 1
+	lockUser(userId)
+	local status: ProfileSession.SaveStatus? = nil
+	if pendingRelease[userId] == entry then
+		status = runSave(entry.label, userId, entry.profile, true)
+		if status ~= "Error" then
+			pendingRelease[userId] = nil
+		end
+	end
+	unlockUser(userId)
+	activeSaves -= 1
+	return status
+end
+
+-- P7-M1: keep trying, in the background, to save a kept profile whose leave save failed.
+local function retryInBackground(userId: number, entry: Pending)
+	local label = entry.label
+	warn(
+		string.format(
+			"[VOIDRA][Data] Keeping %s's data on this server and trying to save it again in the background",
+			label
+		)
+	)
+	task.spawn(function()
+		local tries = 0
+		local outcome = ProfileSession.retryRelease(RELEASE_RETRY_DELAYS, SESSION_OPTIONS.sleep, function()
+			-- Closing: onClose makes the last try itself.
+			if closing then
+				return nil
+			end
+			tries += 1
+			return savePending(userId, entry)
+		end)
+		if outcome == "Released" then
+			print(string.format("[VOIDRA][Data] Saved %s on background try %d", label, tries))
+		elseif outcome == "GaveUp" then
+			-- Still kept: a rejoin to this server gets it back, and the close makes one last try.
+			warn(
+				string.format(
+					"[VOIDRA][Data] Still could not save %s after %d background tries; their data stays on"
+						.. " this server until they rejoin it or it closes",
+					label,
+					tries
+				)
+			)
+		end
+	end)
+end
+
+-- P7-M1: the player left (or left while loading). Keep the profile until it is saved and
+-- released: if the player comes back to this server before that (even while this save waits
+-- its turn behind an autosave), they get this newest profile back. On a DataStore error, keep
+-- trying in the background. Returns the save status (nil: the player came back first).
+local function releaseOnLeave(userId: number, profile: Profile, label: string): ProfileSession.SaveStatus?
+	local entry: Pending = { profile = profile, label = label }
+	pendingRelease[userId] = entry
+	local status = savePending(userId, entry)
+	if status == "Released" then
+		print(string.format("[VOIDRA][Data] Saved %s on leave", label))
+	elseif status == "Error" and not closing then
+		retryInBackground(userId, entry)
+	end
+	return status
+end
+
+-- P7-M1: the player's kept profile if they came back to this server and it could be saved,
+-- else a normal load. The caller holds the player's lock.
+local function loadOrResume(userId: number, label: string): ProfileSession.LoadResult
+	local pending = pendingRelease[userId]
+	if pending then
+		pendingRelease[userId] = nil
+		local ok, status =
+			pcall(ProfileSession.resume, store, keyFor(userId), userId, owner, pending.profile, SESSION_OPTIONS)
+		if ok and status == "Resumed" then
+			print(string.format("[VOIDRA][Data] %s came back; using the data this server kept for them", label))
+			return {
+				Status = "Loaded",
+				Profile = pending.profile,
+				IsNew = false,
+				Stolen = false,
+				Problems = {},
+				Error = nil,
+			}
+		elseif ok and status == "LoadAgain" then
+			warn(
+				string.format(
+					"[VOIDRA][Data] The data this server kept for %s is no longer its to save; loading the saved data",
+					label
+				)
+			)
+		else
+			-- Still the newest data, and the lock is still ours: keep it, keep trying.
+			local entry: Pending = { profile = pending.profile, label = pending.label }
+			pendingRelease[userId] = entry
+			retryInBackground(userId, entry)
+			return {
+				Status = "Error",
+				Profile = nil,
+				IsNew = false,
+				Stolen = false,
+				Problems = {},
+				Error = if ok then "resume failed" else tostring(status),
+			}
+		end
+	end
+	return ProfileSession.load(store, keyFor(userId), userId, owner, SESSION_OPTIONS)
 end
 
 local function onPlayerAdded(player: Player)
@@ -181,22 +344,26 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	local userId = player.UserId
+	local label = describe(player)
+	activeLoads += 1
 	lockUser(userId)
-	local ok, result = pcall(ProfileSession.load, store, keyFor(userId), userId, owner, SESSION_OPTIONS)
+	local ok, result = pcall(loadOrResume, userId, label)
 	unlockUser(userId)
 
 	if not ok then
-		warn(string.format("[VOIDRA][Data] Load error for %s: %s", describe(player), tostring(result)))
+		activeLoads -= 1
+		warn(string.format("[VOIDRA][Data] Load error for %s: %s", label, tostring(result)))
 		player:Kick(KICK_LOAD_FAILED)
 		return
 	end
 	local loaded = result :: ProfileSession.LoadResult
 
 	if loaded.Status ~= "Loaded" or not loaded.Profile then
+		activeLoads -= 1
 		warn(
 			string.format(
 				"[VOIDRA][Data] Could not load %s: %s%s",
-				describe(player),
+				label,
 				loaded.Status,
 				if loaded.Error then " (" .. loaded.Error .. ")" else ""
 			)
@@ -208,17 +375,17 @@ local function onPlayerAdded(player: Player)
 
 	-- The player left while we were loading: give the lock straight back.
 	if player.Parent ~= Players or closing then
-		saveProfile(player, userId, profile, true)
+		releaseOnLeave(userId, profile, label)
+		activeLoads -= 1
 		return
 	end
+	activeLoads -= 1
 
 	for _, problem in loaded.Problems do
-		warn(string.format("[VOIDRA][Data] Repaired %s's profile: %s", describe(player), problem))
+		warn(string.format("[VOIDRA][Data] Repaired %s's profile: %s", label, problem))
 	end
 	if loaded.Stolen then
-		warn(
-			string.format("[VOIDRA][Data] Took over %s's lock from a server that stopped responding", describe(player))
-		)
+		warn(string.format("[VOIDRA][Data] Took over %s's lock from a server that stopped responding", label))
 	end
 
 	profile.Stats.Joins += 1
@@ -228,7 +395,7 @@ local function onPlayerAdded(player: Player)
 	print(
 		string.format(
 			"[VOIDRA][Data] Loaded %s: %s profile, joins %d, level %d%s",
-			describe(player),
+			label,
 			if loaded.IsNew then "new" else "saved",
 			profile.Stats.Joins,
 			profile.Level,
@@ -246,10 +413,7 @@ local function onPlayerRemoving(player: Player)
 		return
 	end
 	profiles[player] = nil
-	local status = saveProfile(player, player.UserId, profile, true)
-	if status == "Released" then
-		print(string.format("[VOIDRA][Data] Saved %s on leave", describe(player)))
-	end
+	releaseOnLeave(player.UserId, profile, describe(player))
 end
 
 -- A copy of the current profiles, so the table can change (players joining and leaving)
@@ -269,7 +433,7 @@ local function autosaveAll()
 		if profiles[player] ~= profile then
 			continue
 		end
-		local status = saveProfile(player, player.UserId, profile, false)
+		local status = saveProfile(describe(player), player.UserId, profile, false)
 		if status == "LockLost" and profiles[player] == profile then
 			profiles[player] = nil
 			player:Kick(KICK_LOCK_LOST)
@@ -283,15 +447,43 @@ local function onClose()
 	closing = true
 	for _, entry in snapshot() do
 		profiles[entry.player] = nil
-		task.spawn(saveProfile, entry.player, entry.player.UserId, entry.profile, true)
+		task.spawn(saveProfile, describe(entry.player), entry.player.UserId, entry.profile, true)
 	end
-	-- Wait for every save in progress (including ones started by players leaving).
+	-- P7-M1: one last try for each kept profile whose leave save failed. (A copy first: a try
+	-- that finishes at once removes its entry.)
+	local kept: { { userId: number, entry: Pending } } = {}
+	for userId, entry in pendingRelease do
+		table.insert(kept, { userId = userId, entry = entry })
+	end
+	for _, item in kept do
+		task.spawn(savePending, item.userId, item.entry)
+	end
+	-- Wait for every save in progress (including ones started by players leaving) and every
+	-- load in progress (a load that finishes now gives its lock straight back).
 	local started = os.clock()
-	while activeSaves > 0 and os.clock() - started < CLOSE_TIMEOUT_SECONDS do
+	while (activeSaves > 0 or activeLoads > 0) and os.clock() - started < CLOSE_TIMEOUT_SECONDS do
 		task.wait(0.1)
 	end
-	if activeSaves > 0 then
-		warn(string.format("[VOIDRA][Data] Server closed with %d save(s) unfinished", activeSaves))
+	if activeSaves > 0 or activeLoads > 0 then
+		warn(
+			string.format(
+				"[VOIDRA][Data] Server closed with %d save(s) and %d load(s) unfinished",
+				activeSaves,
+				activeLoads
+			)
+		)
+	end
+	local unsaved = 0
+	for _ in pendingRelease do
+		unsaved += 1
+	end
+	if unsaved > 0 then
+		warn(
+			string.format(
+				"[VOIDRA][Data] %d player(s) whose last data could not be saved; their last autosave stands",
+				unsaved
+			)
+		)
 	end
 end
 
@@ -321,7 +513,7 @@ function PlayerDataService:SaveSoon(player: Player)
 			return
 		end
 		lastEarlySave[player] = os.clock()
-		local status = saveProfile(player, player.UserId, profile, false)
+		local status = saveProfile(describe(player), player.UserId, profile, false)
 		if status == "Saved" then
 			print(string.format("[VOIDRA][Data] Saved %s early", describe(player)))
 		elseif status == "LockLost" and profiles[player] == profile then
@@ -336,17 +528,42 @@ function PlayerDataService:IsMemoryOnly(): boolean
 	return usingMemory
 end
 
+-- P7-M1: how many players' data this server keeps because their leave save failed.
+function PlayerDataService:GetPendingSaveCount(): number
+	local count = 0
+	for _ in pendingRelease do
+		count += 1
+	end
+	return count
+end
+
+-- P7-M1, Studio only: the next `count` DataStore requests (0 to MAX_TEST_FAILURES) fail as if
+-- Roblox had an error. One save tries up to 3 times. Returns the count, or nil if refused.
+-- Does nothing on a live server.
+function PlayerDataService:DevFailRequests(count: unknown): number?
+	if not RunService:IsStudio() then
+		return nil
+	end
+	if type(count) ~= "number" or count ~= count or count < 0 or count > MAX_TEST_FAILURES or count % 1 ~= 0 then
+		warn(string.format("[VOIDRA][Data] DevFailRequests: give a whole number from 0 to %d", MAX_TEST_FAILURES))
+		return nil
+	end
+	failNextRequests = count
+	warn(string.format("[VOIDRA][Data] Studio test: the next %d DataStore request(s) will fail", count))
+	return count
+end
+
 -- Runs once at startup, before any Start(). Set up state here. Must not yield.
 function PlayerDataService:Init()
 	local ok, dataStoreOrError = pcall(function()
 		return DataStoreService:GetDataStore(STORE_NAME)
 	end)
 	if ok then
-		store = dataStoreAdapter(dataStoreOrError)
+		store = withTestFailures(dataStoreAdapter(dataStoreOrError))
 	else
 		-- Only happens in Studio (for example, the place was never published).
 		usingMemory = true
-		store = MemoryStore.new() :: any
+		store = withTestFailures(MemoryStore.new() :: any)
 		warn("[VOIDRA][Data] DataStore unavailable (" .. tostring(dataStoreOrError) .. ")")
 	end
 end
@@ -361,7 +578,7 @@ function PlayerDataService:Start()
 		end)
 		if not probeOk then
 			usingMemory = true
-			store = MemoryStore.new() :: any
+			store = withTestFailures(MemoryStore.new() :: any)
 		end
 	end
 	if usingMemory then

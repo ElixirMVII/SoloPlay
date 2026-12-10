@@ -5,6 +5,19 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Changed: P7-M1 Saving when the DataStore fails
+- If saving fails when you leave, the server keeps your data and tries again in the background
+  for about 5 minutes, instead of losing what you did since the last autosave.
+- If you come back to the same server before that save works, you get your newest data back,
+  not the older autosave.
+- When a server closes, it tries those saves once more and waits for players who are still
+  loading.
+- Studio test command: `PlayerDataService:DevFailRequests(n)` makes the next n DataStore
+  requests fail (Studio only). New Thai test checklist `docs/tests/P7-M1.md`.
+- Phase 7 is planned in detail (GDD §17.10).
+- No change to saved data. 18 new unit tests (466 in total), including a check that the
+  biggest possible save stays far below the DataStore limit.
+
 ### Changed: P6-M10 Phase 6 review
 - Review draft `docs/PHASE6_REVIEW.md`: every Phase 6 path checked (class change, the Duelist
   unlock, Riposte, Lunge, the guard, the C Gate, the boss phase, the shield, quests 4 and 5),

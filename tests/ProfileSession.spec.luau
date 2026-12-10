@@ -267,4 +267,178 @@ test("another server taking the lock between two tries is handled", function()
 	equal(ProfileSession.load(store, KEY, 1, SERVER_A, options).Status, "Locked")
 end)
 
+-- ===== P7-M1: when the DataStore fails =====
+
+-- Server A loads the player, autosaves Level 2, and the player reaches Level 5. Then the save
+-- when they leave fails (every try). Returns the store, options, clock and A's profile.
+local function failedLeave()
+	local store = MemoryStore.new()
+	local options, clock = makeOptions()
+	local profile = assert(ProfileSession.load(store, KEY, 1, SERVER_A, options).Profile)
+	profile.Level = 2
+	equal(ProfileSession.save(store, KEY, 1, SERVER_A, profile, false, options), "Saved", "autosave")
+	profile.Level = 5
+	store.failNext = options.errorRetries
+	equal(ProfileSession.save(store, KEY, 1, SERVER_A, profile, true, options), "Error", "leave save")
+	return store, options, clock, profile
+end
+
+test("a failed leave save keeps the lock and the older data", function()
+	local store = failedLeave()
+	local stored = store:peek(KEY)
+	equal(stored.Data.Level, 2, "the autosave stands")
+	equal(stored.Session.ServerId, "server-a", "A still holds the lock")
+end)
+
+test("a later try of the leave save writes the newer data and releases the lock", function()
+	local store, options, _, profile = failedLeave()
+	equal(ProfileSession.save(store, KEY, 1, SERVER_A, profile, true, options), "Released")
+	local stored = store:peek(KEY)
+	equal(stored.Data.Level, 5, "newest data")
+	equal(stored.Session, nil, "lock released")
+	equal(ProfileSession.load(store, KEY, 1, SERVER_B, options).Status, "Loaded", "another server can load")
+end)
+
+test("while the lock is kept, another server must wait (no duplicates)", function()
+	local store, options = failedLeave()
+	options.lockRetries = 1
+	equal(ProfileSession.load(store, KEY, 1, SERVER_B, options).Status, "Locked")
+end)
+
+test("resume: back on the same server, the kept profile is saved and used", function()
+	local store, options, _, profile = failedLeave()
+	equal(ProfileSession.resume(store, KEY, 1, SERVER_A, profile, options), "Resumed")
+	local stored = store:peek(KEY)
+	equal(stored.Data.Level, 5, "kept profile written")
+	equal(stored.Session.ServerId, "server-a", "lock still held for the player")
+end)
+
+test("resume: a plain load instead would bring back the older autosave", function()
+	-- Why resume exists: the same server holds the lock, so load succeeds but reads Level 2.
+	local store, options = failedLeave()
+	local loaded = ProfileSession.load(store, KEY, 1, SERVER_A, options)
+	equal(loaded.Status, "Loaded")
+	equal((loaded.Profile :: any).Level, 2, "older data")
+end)
+
+test("resume: after another server took the stale lock, nothing is overwritten", function()
+	local store, options, clock, profile = failedLeave()
+	clock.now += options.staleSeconds
+	local taken = ProfileSession.load(store, KEY, 1, SERVER_B, options)
+	equal(taken.Stolen, true, "B took over")
+	equal(ProfileSession.resume(store, KEY, 1, SERVER_A, profile, options), "LoadAgain")
+	local stored = store:peek(KEY)
+	equal(stored.Data.Level, 2, "B's data stays")
+	equal(stored.Session.ServerId, "server-b", "B keeps the lock")
+	-- A background try of the old leave save is refused too.
+	equal(ProfileSession.save(store, KEY, 1, SERVER_A, profile, true, options), "LockLost", "late try")
+	equal(store:peek(KEY).Data.Level, 2, "still B's data")
+end)
+
+test("resume: the DataStore still failing gives Error and writes nothing", function()
+	local store, options, _, profile = failedLeave()
+	store.failNext = options.errorRetries
+	equal(ProfileSession.resume(store, KEY, 1, SERVER_A, profile, options), "Error")
+	equal(store:peek(KEY).Data.Level, 2, "unchanged")
+	equal(store:peek(KEY).Session.ServerId, "server-a", "lock still A's")
+end)
+
+test("a lost reply: the release was written, later tries change nothing", function()
+	local store = MemoryStore.new()
+	local options = makeOptions()
+	local profile = assert(ProfileSession.load(store, KEY, 1, SERVER_A, options).Profile)
+	profile.Level = 5
+	-- The first try is written but reports an error; the next try finds the lock released.
+	store.loseReplyNext = 1
+	equal(ProfileSession.save(store, KEY, 1, SERVER_A, profile, true, options), "LockLost")
+	local stored = store:peek(KEY)
+	equal(stored.Data.Level, 5, "the data was written")
+	equal(stored.Session, nil, "and released")
+	-- Coming back: resume says load again, and the load reads the written data.
+	equal(ProfileSession.resume(store, KEY, 1, SERVER_A, profile, options), "LoadAgain", "resume")
+	equal((ProfileSession.load(store, KEY, 1, SERVER_A, options).Profile :: any).Level, 5, "load")
+end)
+
+test("a lost reply on an autosave still counts as saved", function()
+	local store = MemoryStore.new()
+	local options = makeOptions()
+	local profile = assert(ProfileSession.load(store, KEY, 1, SERVER_A, options).Profile)
+	profile.Level = 3
+	store.loseReplyNext = 1
+	equal(ProfileSession.save(store, KEY, 1, SERVER_A, profile, false, options), "Saved")
+	equal(store:peek(KEY).Session.ServerId, "server-a", "lock kept")
+end)
+
+test("retryRelease: waits each delay, stops at the first status that is not Error", function()
+	local slept = 0
+	local statuses = { "Error", "Error", "Released" }
+	local tries = 0
+	local outcome = ProfileSession.retryRelease({ 5, 10, 20, 30 }, function(seconds)
+		slept += seconds
+	end, function(): ProfileSession.SaveStatus?
+		tries += 1
+		return statuses[tries] :: any
+	end)
+	equal(outcome, "Released")
+	equal(tries, 3, "tries")
+	equal(slept, 5 + 10 + 20, "waited")
+end)
+
+test("retryRelease: LockLost and BadRecord stop the tries", function()
+	for _, status in { "LockLost", "BadRecord" } do
+		local tries = 0
+		local outcome = ProfileSession.retryRelease({ 1, 1, 1 }, function() end, function(): ProfileSession.SaveStatus?
+			tries += 1
+			return status :: any
+		end)
+		equal(outcome, status, status)
+		equal(tries, 1, status .. " tries")
+	end
+end)
+
+test("retryRelease: nil cancels; all errors give up after the last delay", function()
+	equal(
+		ProfileSession.retryRelease({ 1, 1 }, function() end, function()
+			return nil
+		end),
+		"Cancelled",
+		"cancelled"
+	)
+	local tries = 0
+	equal(
+		ProfileSession.retryRelease({ 1, 2, 3 }, function() end, function(): ProfileSession.SaveStatus?
+			tries += 1
+			return "Error"
+		end),
+		"GaveUp",
+		"gave up"
+	)
+	equal(tries, 3, "one try per delay")
+end)
+
+test("retryRelease with real saves: the newest data arrives once the DataStore recovers", function()
+	local store, options, _, profile = failedLeave()
+	-- The first two background tries fail too (each save tries errorRetries times).
+	store.failNext = options.errorRetries * 2
+	local outcome = ProfileSession.retryRelease({ 5, 10, 20, 30 }, options.sleep, function()
+		return ProfileSession.save(store, KEY, 1, SERVER_A, profile, true, options)
+	end)
+	equal(outcome, "Released")
+	equal(store:peek(KEY).Data.Level, 5, "newest data")
+	equal(store:peek(KEY).Session, nil, "released")
+end)
+
+test("shouldStop: a load stops waiting for another server's lock", function()
+	local store = MemoryStore.new()
+	local options, clock = makeOptions()
+	ProfileSession.load(store, KEY, 1, SERVER_B, options)
+	local before = store.updateCount
+	options.shouldStop = function()
+		return true
+	end
+	equal(ProfileSession.load(store, KEY, 1, SERVER_A, options).Status, "Locked")
+	equal(store.updateCount - before, 1, "one try only")
+	equal(clock.slept, 0, "no waiting")
+end)
+
 Harness.finish("ProfileSession")
