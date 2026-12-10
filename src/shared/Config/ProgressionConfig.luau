@@ -67,7 +67,7 @@ ProgressionConfig.Attributes = table.freeze({
 })
 
 -- Power (GDD §6.4, §29, P2-M5): one number the server calculates. Gates need a minimum Power
--- (D 100, C 250 to start). A new character must already have the D minimum: Base does that.
+-- (D 100; C 350 since P6-M7). A new character must already have the D minimum: Base does that.
 --   Power = Base + PerLevel × (level − 1) + PerAttributePoint × spent points
 --           + PerAttack × weapon Attack + PerDefense × armor Defense
 --           + the socketed Monster Core's Power (P4-M4, CoreConfig)

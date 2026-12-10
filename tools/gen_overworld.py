@@ -9,7 +9,7 @@ Layout (top view, studs; the Baseplate template's top surface is y = 0):
     Path                                    x -8..8,     z 71..100
     Hunter Hub (safe zone, spawn)           x -60..60,   z 100..220
     Road                                    x 61..100,   z 152..168
-    Outskirts (combat, D Rank Gate)         x 100..340,  z 40..280
+    Outskirts (combat, D and C Rank Gates)  x 100..340,  z 40..280
 
 Walls are at least 8 studs high so players cannot jump out onto the empty baseplate.
 Every name here is a placeholder until the story is written (GDD 17.7).
@@ -20,8 +20,8 @@ Folders read by the server:
     EnemySpawns markers like the test arena's (EnemyType, optional FacingDegrees). P4-M6: Rift
                 Spitters and Rift Hounds too.
     Gates       markers like the test arena's (DungeonId, FacingDegrees): the Outskirts' D Rank
-                Gate, (P4-M3) the Tutorial Gate, (P4-M5) the F Rank trial and (P6-M5) the Class
-                Trial in the Hub.
+                Gate and (P6-M7) C Rank Gate, (P4-M3) the Tutorial Gate, (P4-M5) the F Rank trial
+                and (P6-M5) the Class Trial in the Hub.
     HubSpawn    the SpawnLocation every player (re)spawns at (WorldService sets RespawnLocation).
     Shops       P5-M1: MarketCounter, the stall in front of the Market; CraftingService puts the
                 "Sell materials" prompt on it. P5-M2: ForgeAnvil, in front of the Forge, with the
@@ -205,6 +205,10 @@ spawns = [
 gates = [
     # The D Rank Gate of the region, at the far end; it faces the way in (-X).
     marker("GateD2", 322, 230, MARKER_GATE, {"DungeonId": "GrayboxD", "FacingDegrees": 90}),
+    # P6-M7: the C Rank Gate, on the east side 100 studs north of the D Gate, also facing the way
+    # in (-X). Players coming out stand more than 50 studs from the nearest enemy (a Rift
+    # Hound), so nothing attacks them at once.
+    marker("GateC1", 322, 130, MARKER_GATE, {"DungeonId": "GrayboxC", "FacingDegrees": 90}),
     # P4-M3: the Tutorial Gate in the Hub, between the Hunter Association and the Market,
     # facing the spawn (-Z).
     marker("GateTutorial", 5, 198, MARKER_GATE, {"DungeonId": "Tutorial", "FacingDegrees": 0}),

@@ -678,6 +678,59 @@ test("the D Rank Gate has all three regular enemy types (P4-M6)", function()
 	end
 end)
 
+test("the C Rank Gate: 3 of 4 middle rooms, a C enemy in every group, Frenzy allowed (P6-M7)", function()
+	local dungeon = DungeonConfig.Dungeons.GrayboxC
+	equal(dungeon ~= nil, true, "the C Gate exists")
+	equal(dungeon.Rank, "C", "rank")
+	equal(dungeon.MiddleRooms, 3, "3 middle rooms per run")
+	equal(#dungeon.Rooms - 2, 4, "4 middle rooms to pick from")
+	local C_ENEMIES = { ShieldBrute = true, RiftCaster = true }
+	local found = {}
+	for index = 2, #dungeon.Rooms - 1 do
+		local room = dungeon.Rooms[index]
+		equal(room.Groups ~= nil, true, `{room.Name} has enemy groups`)
+		for groupIndex, group in DungeonRules.roomGroups(room :: any) do
+			local hasC = false
+			for _, placement in group do
+				found[placement.Type] = true
+				hasC = hasC or C_ENEMIES[placement.Type] == true
+			end
+			equal(hasC, true, `{room.Name} group {groupIndex} has a C Rank enemy`)
+		end
+	end
+	equal(found.ShieldBrute, true, "Shield Brute")
+	equal(found.RiftCaster, true, "Rift Caster")
+	local special = dungeon.Special
+	equal(special ~= nil and special.Rules[1] == "Frenzy", true, "Frenzy allowed (GDD §17.9)")
+	-- A run: the entry, 3 different middle rooms, the boss arena last.
+	local nextInteger = fakeRandom({ 4, 1, 2, 1, 2, 1 })
+	local rolled = DungeonRules.rollRooms(dungeon.Rooms :: any, dungeon.MiddleRooms, nextInteger)
+	equal(#rolled, 5, "five rooms per run")
+	equal(rolled[1].Name, "Entry", "entry first")
+	equal(rolled[5].Name, "Boss Arena", "boss last")
+	local seen = {}
+	for index = 2, 4 do
+		equal(seen[rolled[index].Name], nil, `{rolled[index].Name} only once`)
+		seen[rolled[index].Name] = true
+		equal(#rolled[index].Enemies > 0, true, `{rolled[index].Name} got a group`)
+	end
+end)
+
+test("the C Gate needs 350 Power: after the Class Trial, not right after quest 3 (P6-M7)", function()
+	local power = ProgressionConfig.Power
+	local function powerAt(level: number, core: number): number
+		-- Every attribute point spent (P2-M3); one Monster Core socketed (P4-M4).
+		local points = ProgressionConfig.StatPointsPerLevel * (level - 1)
+		return power.Base + power.PerLevel * (level - 1) + power.PerAttributePoint * points + core
+	end
+	local core = CoreConfig.Cores.EchoCore.Power
+	local minPower = RankConfig.Gates.C.MinPower
+	equal(minPower, 350, "GDD §17.9")
+	equal(powerAt(5, core) < minPower, true, "level 5 with a Core (about quest 3) cannot enter yet")
+	equal(powerAt(8, core) >= minPower, true, "level 8 with a Core (the Class Trial level) can")
+	equal(minPower > RankConfig.Gates.D.MinPower, true, "C needs more than D")
+end)
+
 test("every enemy stands inside its room", function()
 	local margin = DungeonConfig.Build.SpawnMargin
 	for id, dungeon in DungeonConfig.Dungeons do

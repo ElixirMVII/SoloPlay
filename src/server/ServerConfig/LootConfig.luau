@@ -69,6 +69,20 @@ local runs: { [string]: RunLoot } = {
 		},
 		BagFull = { Type = "MagicStone", Amount = 2 },
 	},
+	-- P6-M7: the C Rank dungeon. More materials and better odds than D, and only the better
+	-- (Uncommon) starter items. P6-M9 adds Rift Crystal and Rare items with a bonus stat.
+	GrayboxC = {
+		Materials = {
+			{ Type = "MagicStone", Min = 4, Max = 7 },
+			{ Type = "MonsterRemains", Min = 3, Max = 5 },
+		},
+		ItemChance = 0.5,
+		Items = {
+			{ Type = "HunterBlade", Weight = 1 },
+			{ Type = "LeatherCoat", Weight = 1 },
+		},
+		BagFull = { Type = "MagicStone", Amount = 4 },
+	},
 	-- P4-M3: the Tutorial Gate can be replayed, so it gives nothing per run (no farming); the
 	-- first clear gives the first Monster Core.
 	Tutorial = {

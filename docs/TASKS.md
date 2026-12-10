@@ -127,10 +127,10 @@ the Phase 1–5 tests come first.
 | P6-M4 | Skill 2 and Lunge | 🧪 | Test with [tests/P6-M4.md](tests/P6-M4.md) after P6-M1 |
 | P6-M5 | Class trial and main quest 4 | 🧪 | Test with [tests/P6-M5.md](tests/P6-M5.md) after P6-M1 |
 | P6-M6 | Two C enemies | 🧪 | Test with [tests/P6-M6.md](tests/P6-M6.md) (Test 4 after P6-M3) |
-| P6-M7 | C Rank dungeon | ⏳ | C Gate minimum Power 350 |
+| P6-M7 | C Rank dungeon | 🧪 | Test with [tests/P6-M7.md](tests/P6-M7.md) after P6-M6 |
 | P6-M8 | C boss | ⏳ | |
 | P6-M9 | C loot and main quest 5 | ⏳ | |
-| P6-M10 | Phase 6 review | ⏳ | |
+| P6-M10 | Phase 6 review | ⏳ | Decide: keep the Shield Brute and Rift Caster in the test arena? |
 
 ## Phase 7 — Hardening, Polish, Public Release (outline)
 
@@ -139,6 +139,22 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M7 checklist
+
+- [x] `DungeonConfig.Dungeons.GrayboxC` ("Rift Hollow", C Rank): Entry with a hint, 4 middle
+      rooms with 2 enemy groups each (every group has a Shield Brute or a Rift Caster),
+      `MiddleRooms = 3`, Boss Arena with the Hollow Warden (stand-in until P6-M8), Frenzy allowed
+- [x] `RankConfig.Gates.C.MinPower` 250 → 350
+- [x] `LootConfig.Runs.GrayboxC` (placeholder until P6-M9)
+- [x] The C Gate marker `GateC1` in the Outskirts (`tools/gen_overworld.py`)
+- [x] Tests: the C dungeon's layout and roll, the 350 Power need against levels 5 and 8
+- [x] GDD v0.11.7, test checklist in Thai ([tests/P6-M7.md](tests/P6-M7.md))
+- [ ] Developer: Studio test with tests/P6-M7.md
+
+Known limits:
+- The boss is the D boss (Hollow Warden) until P6-M8.
+- Rooms are empty boxes (no cover), so a Rift Caster always sees you inside a room.
 
 ## P6-M6 checklist
 

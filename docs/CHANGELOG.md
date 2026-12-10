@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M7 C Rank dungeon
+- New **C Rank Gate** ("Rift Hollow") in the Outskirts, 100 studs north of the D Gate. It
+  needs **350 Power** (C Rank was 250).
+- Each run: the Entry, **3 of 4** rooms in a random order (Shield Wall, Caster Hall, Brute
+  Pen, Crossfire), each with a random enemy group that has a Shield Brute or a Rift Caster,
+  then the boss arena. The Gate can be a Frenzy Gate, like the D Gate.
+- Until the C boss arrives (P6-M8), the Hollow Warden guards the arena.
+- Rewards for now: Magic Stone 4-7, Monster Remains 3-5, and a 50% chance of a Hunter Blade or
+  a Leather Coat.
+- 2 new unit tests (430 in total).
+
 ### Added: P6-M6 Two C Rank enemies
 - **Shield Brute**: a big, slow enemy with a shield. Sword hits from the front are blocked
   ("Blocked! Hit it from the side or back"); hit it from the side or back while it recovers

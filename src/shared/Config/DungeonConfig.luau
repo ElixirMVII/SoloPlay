@@ -31,6 +31,9 @@
 	RankConfig.Hunter id) on top of its Power; the server checks both when the Gate is used
 	(DungeonRules.checkEntry). A dungeon with UnlocksClass (a ClassConfig.Classes id) unlocks
 	that class on each player's first clear, exactly once (RewardService and ClassService).
+	P6-M7: GrayboxC, the C Rank dungeon (GDD §17.9): 3 of its 4 middle rooms per run, with the
+	C Rank enemies (Shield Brute, Rift Caster) among the regular ones. Its Gate stands in the
+	Outskirts. Until the C boss (P6-M8) its arena holds the Hollow Warden as a stand-in.
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -250,6 +253,109 @@ local dungeons: { [string]: Dungeon } = {
 			},
 			-- The boss stands in the far half, so it only wakes up when the player is well inside
 			-- (its DetectRange is 30; the way in is 42 studs from it). Then the arena is sealed.
+			{
+				Name = "Boss Arena",
+				Size = { X = 64, Z = 64 },
+				Enemies = { { Type = "HollowWarden", X = 0, Z = -10 } },
+			},
+		},
+	},
+
+	-- P6-M7: the C Rank dungeon (GDD §17.9, §29: 5-8 minutes). Each run picks 3 of the 4 middle
+	-- rooms in a random order, and one enemy group in each. Every group has a Shield Brute or a
+	-- Rift Caster, so every room asks for flanking or moving out of circles.
+	GrayboxC = {
+		DisplayName = "Rift Hollow",
+		Rank = "C",
+		MiddleRooms = 3,
+		-- Frenzy is allowed here too, as often as at the D Gates (P5-M5).
+		Special = { Chance = 0.1, Rules = { "Frenzy" } },
+		Rooms = {
+			{
+				Name = "Entry",
+				Size = { X = 36, Z = 36 },
+				Enemies = {},
+				Hint = "C Rank: Shield Brutes block sword hits from the front. Rift Casters place red circles under you.",
+			},
+			-- A Shield Brute holds the front while ranged enemies shoot past it.
+			{
+				Name = "Shield Wall",
+				Size = { X = 56, Z = 60 },
+				Enemies = {},
+				Hint = "Walk round the Shield Brute while it rests after an attack, then strike its side or back.",
+				Groups = {
+					{
+						{ Type = "ShieldBrute", X = 0, Z = 2 },
+						{ Type = "RiftCaster", X = -12, Z = -20 },
+						{ Type = "RiftCaster", X = 12, Z = -20 },
+					},
+					{
+						{ Type = "ShieldBrute", X = -10, Z = 2 },
+						{ Type = "ShieldBrute", X = 10, Z = 2 },
+						{ Type = "RiftSpitter", X = 0, Z = -20 },
+					},
+				},
+			},
+			-- Casters at the back, something fast in front to keep the player busy.
+			{
+				Name = "Caster Hall",
+				Size = { X = 60, Z = 64 },
+				Enemies = {},
+				Hint = "A red circle under you bursts soon: step out of it. Rift Casters back away, so chase them down.",
+				Groups = {
+					{
+						{ Type = "RiftCaster", X = -16, Z = -18 },
+						{ Type = "RiftCaster", X = 16, Z = -18 },
+						{ Type = "RiftHound", X = 0, Z = -2 },
+					},
+					{
+						{ Type = "RiftCaster", X = 0, Z = -22 },
+						{ Type = "Grunt", X = -12, Z = 4 },
+						{ Type = "Grunt", X = 12, Z = 4 },
+						{ Type = "RiftHound", X = 0, Z = -6 },
+					},
+				},
+			},
+			-- A smaller room: a Shield Brute with helpers that punish standing in front of it.
+			{
+				Name = "Brute Pen",
+				Size = { X = 52, Z = 56 },
+				Enemies = {},
+				Groups = {
+					{
+						{ Type = "ShieldBrute", X = 0, Z = -8 },
+						{ Type = "Grunt", X = -12, Z = 4 },
+						{ Type = "Grunt", X = 12, Z = 4 },
+					},
+					{
+						{ Type = "ShieldBrute", X = -10, Z = -6 },
+						{ Type = "RiftHound", X = 10, Z = -10 },
+						{ Type = "RiftCaster", X = 0, Z = -20 },
+					},
+				},
+			},
+			-- Ranged enemies on both sides: keep moving.
+			{
+				Name = "Crossfire",
+				Size = { X = 60, Z = 60 },
+				Enemies = {},
+				Groups = {
+					{
+						{ Type = "ShieldBrute", X = 0, Z = 0 },
+						{ Type = "RiftSpitter", X = -16, Z = -18 },
+						{ Type = "RiftSpitter", X = 16, Z = -18 },
+						{ Type = "RiftCaster", X = 0, Z = -22 },
+					},
+					{
+						{ Type = "RiftCaster", X = -14, Z = -20 },
+						{ Type = "RiftCaster", X = 14, Z = -20 },
+						{ Type = "Grunt", X = -8, Z = 4 },
+						{ Type = "Grunt", X = 8, Z = 4 },
+					},
+				},
+			},
+			-- P6-M8 puts the C boss here. Until then the Hollow Warden stands in, deep in the
+			-- arena like at the D Gate (its DetectRange is 30; the way in is 42 studs from it).
 			{
 				Name = "Boss Arena",
 				Size = { X = 64, Z = 64 },
