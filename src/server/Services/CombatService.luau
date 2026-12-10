@@ -16,6 +16,10 @@
 	  4. target id type          BadTargetId     (nil or a short string; numbers, NaN, tables fail)
 	  5. character alive         NoCharacter / Dead / Downed
 	     not in a safe zone      SafeZone        (P4-M1; BasicAttack and Skill1 only)
+	     where it really is      PulledBack      (P7-M2; not for Dodge: MovementService:CheckNow
+	                                              pulls back a character moved too far since the
+	                                              last movement check, so a teleport cannot
+	                                              reach an enemy for one hit)
 	  6. action rules
 	       BasicAttack: TooSoon, then the target checks
 	                    (UnknownTarget, TargetDead, WrongContext, TargetOutOfRange)
@@ -712,6 +716,14 @@ local function onCombatAction(player: Player, ...: unknown)
 	-- Nobody fights in a safe zone (P4-M1, the Hunter Hub). Dodging is still allowed.
 	if actionName ~= "Dodge" and WorldService:IsSafePosition(root.Position) then
 		reject(player, "SafeZone", string.format(" action=%q", actionName :: string))
+		return
+	end
+
+	-- P7-M2: an attack counts from where the character really is. A character moved too far
+	-- since the last movement check (a teleport cheat) is pulled back now, and the attack is
+	-- refused instead of landing from the teleported spot.
+	if actionName ~= "Dodge" and not MovementService:CheckNow(player) then
+		reject(player, "PulledBack", string.format(" action=%q", actionName :: string))
 		return
 	end
 

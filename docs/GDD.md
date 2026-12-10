@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.12.0
+**Document version:** 0.12.1
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -136,7 +136,9 @@ original worldbuilding, enemies, quests, and visual identity.
   P7-M3 (mobile performance). P7-M5 to P7-M10 need the developer. P7-M1
   is written: a failed leave save is kept and tried again, and a player
   who comes back to the same server gets their newest data back
-  (`docs/tests/P7-M1.md`).
+  (`docs/tests/P7-M1.md`). P7-M2 is written: flying and walking through
+  walls are pulled back, attacks and revives check the position first,
+  and every remote that changes a profile is fuzzed (`docs/tests/P7-M2.md`).
 
 ------------------------------------------------------------------------
 
@@ -1998,7 +2000,7 @@ placeholder to tune in playtests.
 | Daily / weekly quests | Last, and only if playtests show the core loop is fun (§17.1) | Avoid building chores on an unproven loop |
 | Daily quests, P5-M8 (v0.10.7) | **Skipped for now.** Phase 5 was built while the Phase 1–4 Studio tests wait, so no playtest has judged the loop yet. Revisit after the Phase 4–5 tests and a first playtest: build them then (reusing `QuestRules`, reset by date on the server, each reward once through profile `Flags`) only if testers want to come back for the loop itself | The developer's standing instruction (recommended option): the condition in this table is not met, so the milestone waits rather than adding chores to an untested loop |
 | Movement sanity checks | Server compares each character's movement with its allowed speed (walk, run, dodge) and pulls back impossible moves; logs only, no bans | Anti-exploit basics before public tests |
-| Movement checks, details (P5-M6) | Every 0.25 s each character spends its horizontal distance from an allowance that grows at the **server's** WalkSpeed × 1.25 + 4 studs/s, kept up to 1.5 s' worth (lag spikes); an accepted dodge adds 18 studs; server teleports go through `MovementService:Teleport` (1 s grace); height is never checked. Too far = pulled back to the last good spot and logged (one line per player per 2 s); no kick or ban. The numbers live in server-only `ServerConfig/MovementConfig`. P5-M9: a sale, a craft, a re-roll and a Gate entry first call `MovementService:CheckNow`, which runs the check at once | Catches speed and teleport cheats without flagging dodge, lag, falls or server teleports; the on-demand check closes the gap between two regular checks (teleport, then request at once); flying and noclip are later work |
+| Movement checks, details (P5-M6) | Every 0.25 s each character spends its horizontal distance from an allowance that grows at the **server's** WalkSpeed × 1.25 + 4 studs/s, kept up to 1.5 s' worth (lag spikes); an accepted dodge adds 18 studs; server teleports go through `MovementService:Teleport` (1 s grace); height is never checked. Too far = pulled back to the last good spot and logged (one line per player per 2 s); no kick or ban. The numbers live in server-only `ServerConfig/MovementConfig`. P5-M9: a sale, a craft, a re-roll and a Gate entry first call `MovementService:CheckNow`, which runs the check at once | Catches speed and teleport cheats without flagging dodge, lag, falls or server teleports; the on-demand check closes the gap between two regular checks (teleport, then request at once); flying and noclip are later work (done in P7-M2, §17.10) |
 | Load tests | A Studio-only server stats readout and a 12-player test checklist (Studio Local Server with players) | Server size question (§20.2) |
 | Load tests, details (P5-M7) | DevCommands `stats` prints players, runs, enemies, bots, server heartbeat FPS and the worst frame (10 s windows), physics FPS, memory, instances, network and movement pull backs; it warns below **50 FPS** or over **100 ms** a frame, and repeats every 5–120 s. `DungeonService:DevOpenRun` (Studio only) opens a run with 0–2 bots for one player without the Gate checks, so the checklist can fill every slot: Hub, all in runs, back in the Hub, at 4, 8 and the most players Studio allows (target 12) | All in the existing DevCommands, so no new remote or live-server code; Studio puts every client on one computer, so the numbers show trends and leaks, and the server size (§20.2) stays 12 until real playtests |
 
@@ -2077,6 +2079,11 @@ exploit and replication bugs found in the tests are fixed first.
 | Profile size | Budget: 256 KB per stored record, 1/16 of a DataStore value (4,194,304 characters). The biggest profile the save keeps (every list at its limit, 500 flags) is about 107,000 characters; a Lune test encodes it as JSON like Roblox does | Room for later content without a migration |
 | A count limit on `Flags` and `Equipped` | **No.** Only server code adds them, with names from the configs. Dropping a flag could give a once-ever reward again | A limit would risk more than it saves |
 | Studio failure test | `PlayerDataService:DevFailRequests(n)` (Studio only): the next n DataStore requests fail | The developer can watch the retries in the Output (`docs/tests/P7-M1.md`) |
+| Flying (P7-M2) | At every movement check a ray looks down for solid ground. A root more than **12 studs** above it must drop **20 studs every 2.5 s**; one that does not is pulled back to where it last stood | A jump stays under 12 studs, and a real fall drops hundreds of studs in 2.5 s, so only hovering is caught |
+| Walking through walls (P7-M2) | **Every frame** a ray follows the line from the last position known to be clear to the current one. A line that goes **0.5 studs** into or through a solid part (one players collide with) is pulled back to the clear position. Characters, enemies, bots and parts players walk through (zones, open doors) are ignored | A character's centre stays about a stud from any wall; tracing every frame keeps the line short, so turning a corner never counts |
+| Attacks and revives (P7-M2) | `MovementService:CheckNow` before every attack and skill (not the dodge) and every revive check; a character pulled back is refused (`PulledBack`) or counts as too far | Closes the gap between two regular checks: teleport, hit (or revive), teleport back |
+| Remote fuzzing (P7-M2) | A Lune test sends 3,000+ bad and random values through each remote's checks and rules (every remote that changes a profile); the Studio half is a client snippet that fires junk at all six request remotes (`docs/tests/P7-M2.md`) | The handlers need Roblox; their checks and rules are pure and fully covered |
+| Kicks and bans | **Still none**: every movement check logs and pulls back only | False positives must be measured in real play first (P7-M8) |
 
 | # | Milestone | Who | Done when |
 |---|---|---|---|
@@ -2248,6 +2255,18 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.12.1
+- P7-M2: **anti-exploit audit** (§17.10). `MovementService` now catches
+  flying (more than 12 studs above solid ground without dropping 20
+  studs every 2.5 s: pulled back to the last ground spot) and walking
+  through walls (every frame, the line from the last clear position may
+  not go 0.5 studs into or through a solid part: pulled back to the
+  clear position). Attacks, skills and revive checks call
+  `MovementService:CheckNow` first, so a teleport cannot land one hit
+  or revive. New Lune fuzz test `tests/RemoteFuzz.spec.luau` (every
+  remote that changes a profile, 3,000+ values per argument). Still no
+  kicks or bans. §1.3, §17.10.
 
 ### v0.12.0
 - **Phase 7 has started** under the developer's standing instruction:

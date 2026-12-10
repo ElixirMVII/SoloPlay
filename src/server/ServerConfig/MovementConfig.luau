@@ -15,6 +15,8 @@
 	than the allowance is pulled back. A dodge the server accepts adds its dash distance x
 	DashSlack; a server teleport starts a new allowance.
 
+	P7-M2: flying and walking through walls (see MovementRules.airStep and wallCrossing).
+
 	All numbers are starting values for playtesting. Plain data, so Lune tests can load it.
 ]]
 
@@ -38,6 +40,19 @@ local MovementConfig = table.freeze({
 	PullBackGraceSeconds = 0.5,
 	-- At most one log line per player this often; the others are counted in the next line.
 	LogIntervalSeconds = 2,
+	-- P7-M2, flying. A root more than AirHeight studs above the solid ground under it is "in the
+	-- air" (standing, the root is about 3 studs up; a jump adds about 7). The server looks
+	-- AirRayStuds down for ground; none that far counts as in the air.
+	AirHeight = 12,
+	AirRayStuds = 60,
+	-- In the air, a character must drop at least AirDrop studs every AirSeconds (a real fall
+	-- drops hundreds). One that does not is flying and is pulled back to where it last stood.
+	AirSeconds = 2.5,
+	AirDrop = 20,
+	-- P7-M2, walking through walls. A move whose line goes WallDepth studs or more into or
+	-- through a solid part is pulled back. A real character's centre stays about a stud from
+	-- any wall, so only a cheat gets that far.
+	WallDepth = 0.5,
 })
 
 return MovementConfig

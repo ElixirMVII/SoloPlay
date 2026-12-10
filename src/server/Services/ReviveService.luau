@@ -42,6 +42,7 @@ local RevivePrompt = require(ServerScriptService.ServerModules.RevivePrompt)
 local BotService = require(script.Parent.BotService)
 local DungeonService = require(script.Parent.DungeonService)
 local EnemyService = require(script.Parent.EnemyService)
+local MovementService = require(script.Parent.MovementService)
 
 type Downed = {
 	Player: Player,
@@ -223,7 +224,12 @@ end
 local function measure(entry: Downed, reviver: Player, held: number?, other: boolean): ReviveRules.ReviveFacts
 	local reviverHumanoid, reviverRoot = livingParts(reviver)
 	local _, targetRoot = livingParts(entry.Player)
-	local distance = if reviverRoot and targetRoot
+	-- P7-M2: a reviver moved too far since the last movement check (a teleport cheat) is
+	-- pulled back first, and counts as too far away.
+	local trusted = MovementService:CheckNow(reviver)
+	local distance = if trusted
+			and reviverRoot
+			and targetRoot
 		then (reviverRoot.Position - targetRoot.Position).Magnitude
 		else math.huge
 	return {

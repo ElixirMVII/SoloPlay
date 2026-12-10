@@ -141,15 +141,31 @@ of P7-M3. The others need the developer. Bugs found in the Phase 1–6 tests com
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | P7-M1 | Persistence failure tests | 🧪 | Test with [tests/P7-M1.md](tests/P7-M1.md) (any time; best after [tests/P2-M1.md](tests/P2-M1.md)) |
-| P7-M2 | Anti-exploit audit | ⏳ | Next |
+| P7-M2 | Anti-exploit audit | 🧪 | Test with [tests/P7-M2.md](tests/P7-M2.md) after [tests/P5-M6.md](tests/P5-M6.md) |
 | P7-M3 | Mobile performance | ⏳ | Code part after P7-M4; then the developer on a phone |
-| P7-M4 | UI polish | ⏳ | After P7-M2 |
+| P7-M4 | UI polish | ⏳ | Next |
 | P7-M5 | Art, animation and sound | ⏳ | Developer (assets under the Group) |
 | P7-M6 | Names and story | ⏳ | With the developer |
 | P7-M7 | Daily quests, if wanted | ⏳ | Developer decides after a playtest |
 | P7-M8 | Friends playtest | ⏳ | Developer |
 | P7-M9 | Roblox requirements | ⏳ | Developer answers the forms |
 | P7-M10 | Release candidate | ⏳ | Both |
+
+## P7-M2 checklist
+
+- [x] `MovementRules.airStep` (flying) and `MovementRules.wallCrossing` (walking through walls),
+      pure, with Lune tests; `MovementConfig` AirHeight 12, AirRayStuds 60, AirSeconds 2.5,
+      AirDrop 20, WallDepth 0.5
+- [x] `MovementService`: a ray down at every check (flying), a ray along the line from the last
+      clear position every frame (walls); characters, enemies, bots and parts players walk
+      through are ignored; pull back and log only
+- [x] `CombatService`: `CheckNow` before every attack and skill (not the dodge), new refusal
+      `PulledBack`; `ReviveService`: `CheckNow` before every revive check
+- [x] New `tests/RemoteFuzz.spec.luau`: Validate, AttributeRequest, InventoryRequest,
+      ClassRequest, CraftingRequest (Sell, Craft, Reroll) with 3,045 values per argument;
+      12 new MovementRules tests; 484 tests in total
+- [x] GDD v0.12.1 (§1.3, §17.10, §23), test checklist in Thai ([tests/P7-M2.md](tests/P7-M2.md))
+- [ ] Developer: Studio test with tests/P7-M2.md (Test 5, normal play, matters most)
 
 ## P7-M1 checklist
 

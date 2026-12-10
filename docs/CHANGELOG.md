@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Changed: P7-M2 Anti-exploit checks
+- Flying is caught: a character that stays high above the ground without falling is pulled back
+  to where it last stood.
+- Walking through walls is caught: a character that moves into or through a solid wall is pulled
+  back to where it was.
+- An attack, a skill or a revive first checks where the character really is, so teleporting to
+  an enemy (or a downed friend) between two movement checks no longer works.
+- Nobody is kicked or banned yet: the checks only pull back and log.
+- New unit tests throw thousands of bad and random values at every request that changes saved
+  data (18 new tests, 484 in total). New Thai test checklist `docs/tests/P7-M2.md`.
+
 ### Changed: P7-M1 Saving when the DataStore fails
 - If saving fails when you leave, the server keeps your data and tries again in the background
   for about 5 minutes, instead of losing what you did since the last autosave.

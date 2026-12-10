@@ -180,4 +180,139 @@ test("the real MovementConfig is sensible", function()
 	equal(#MovementRules.checkConfig(bad), 2, "two mistakes found")
 end)
 
+-- ===== P7-M2: flying =====
+
+-- Roblox defaults: gravity 196.2 studs/s², a jump about 7.2 studs high; a standing root is
+-- about 3 studs above the ground.
+local GRAVITY = 196.2
+local JUMP_HEIGHT = 7.2
+local ROOT_HEIGHT = 3
+
+-- Checks a character every STEP for `seconds`. `heightAt(t)` is the root's height above a
+-- floor at y = `floor` (nil: no floor within the ray). Returns the verdicts seen.
+local function fly(seconds: number, floor: number?, rootY: (t: number) -> number, grace: number?)
+	local state = MovementRules.newState(0, rootY(0), 0, 0, WALK, config, grace or 0)
+	local seen: { [string]: number } = {}
+	local t = 0
+	while t < seconds do
+		t += STEP
+		local y = rootY(t)
+		local ground = if floor and y - floor <= config.AirRayStuds then y - floor else nil
+		local verdict = MovementRules.airStep(state, ground, 0, y, 0, t, config)
+		seen[verdict] = (seen[verdict] or 0) + 1
+		if verdict == "Flying" then
+			break
+		end
+	end
+	return seen, state
+end
+
+test("airStep: standing and jumping stay on the ground", function()
+	local seen = fly(5, 0, function(t)
+		-- A jump every second: up JUMP_HEIGHT and down again.
+		local phase = t % 1
+		local up = math.sqrt(2 * GRAVITY * JUMP_HEIGHT)
+		return ROOT_HEIGHT + math.max(0, up * phase - GRAVITY * phase * phase / 2)
+	end)
+	equal(seen.Air, nil, "never in the air")
+	equal(seen.Flying, nil, "never flying")
+end)
+
+test("airStep: a long fall from a high ledge is not flying", function()
+	local seen = fly(5, 0, function(t)
+		return math.max(ROOT_HEIGHT, 200 - GRAVITY * t * t / 2)
+	end)
+	equal((seen.Air or 0) > 0, true, "in the air for a while")
+	equal(seen.Flying, nil, "not flying")
+end)
+
+test("airStep: falling off the world (no ground at all) is not flying", function()
+	local seen = fly(10, nil, function(t)
+		return 50 - GRAVITY * t * t / 2
+	end)
+	equal(seen.Flying, nil, "not flying")
+end)
+
+test("airStep: hovering high up is flying, and the pull back goes to the last ground", function()
+	local state = MovementRules.newState(5, ROOT_HEIGHT, 7, 0, WALK, config, 0)
+	equal(MovementRules.airStep(state, ROOT_HEIGHT, 5, ROOT_HEIGHT, 7, 0.25, config), "Ground")
+	local verdict = "Ground"
+	local t = 0.25
+	while verdict ~= "Flying" and t < 10 do
+		t += STEP
+		verdict = MovementRules.airStep(state, 25, 9, 28, 9, t, config)
+	end
+	equal(verdict, "Flying")
+	equal(t <= 0.25 + config.AirSeconds + 2 * STEP, true, "caught within AirSeconds")
+	equal(state.GroundX, 5, "ground X")
+	equal(state.GroundY, ROOT_HEIGHT, "ground Y")
+	equal(state.GroundZ, 7, "ground Z")
+end)
+
+test("airStep: sinking slowly is still flying", function()
+	local seen = fly(10, 0, function(t)
+		return 40 - 2 * t -- 2 studs a second
+	end)
+	equal(seen.Flying, 1, "flying")
+end)
+
+test("airStep: a grace time does not judge and restarts the timing", function()
+	local seen = fly(config.AirSeconds + 0.5, 0, function()
+		return 30
+	end, config.AirSeconds)
+	equal(seen.Flying, nil, "not caught while the grace lasts")
+	local after = fly(2 * config.AirSeconds + 1, 0, function()
+		return 30
+	end, config.AirSeconds)
+	equal(after.Flying, 1, "caught after the grace")
+end)
+
+-- ===== P7-M2: walking through walls =====
+
+test("wallCrossing: nothing on the line is clear", function()
+	equal(MovementRules.wallCrossing(1, nil, nil, config), "Clear")
+	equal(MovementRules.wallCrossing(1, 1.2, nil, config), "Clear", "hit beyond the line")
+end)
+
+test("wallCrossing: touching a corner is only a graze", function()
+	local verdict, depth = MovementRules.wallCrossing(1, 0.45, 0.45, config)
+	equal(verdict, "Graze")
+	equal(depth < config.WallDepth, true, "shallow")
+end)
+
+test("wallCrossing: through a 1-stud wall in one move", function()
+	local verdict, depth = MovementRules.wallCrossing(3, 1, 1, config)
+	equal(verdict, "Through")
+	equal(depth, 1, "the wall's thickness")
+end)
+
+test("wallCrossing: ending inside a wall waits, then counts once deep enough", function()
+	equal(MovementRules.wallCrossing(1.2, 1, nil, config), "Entering", "0.2 in")
+	local verdict, depth = MovementRules.wallCrossing(2, 1, nil, config)
+	equal(verdict, "Through", "1 in")
+	equal(depth, 1, "depth")
+	-- A back ray that starts inside the wall finds the far side of something else: still inside.
+	equal(MovementRules.wallCrossing(2, 1, 1.5, config), "Through", "back hit before the entry")
+end)
+
+test("newState and anchor set the ground and clear positions", function()
+	local state = MovementRules.newState(1, 2, 3, 0, WALK, config, 0)
+	equal(state.ClearX + state.ClearY + state.ClearZ, 6, "clear")
+	equal(state.GroundX + state.GroundY + state.GroundZ, 6, "ground")
+	state.AirTime = 5
+	MovementRules.anchor(state, 10, 20, 30, 1, WALK, config, 0)
+	equal(state.ClearX + state.ClearY + state.ClearZ, 60, "clear after anchor")
+	equal(state.GroundX + state.GroundY + state.GroundZ, 60, "ground after anchor")
+	equal(state.AirTime, nil, "air timing restarts")
+end)
+
+test("the P7-M2 numbers are sensible", function()
+	equal(config.AirHeight > ROOT_HEIGHT + JUMP_HEIGHT, true, "a jump is not in the air")
+	equal(config.AirDrop < GRAVITY * config.AirSeconds * config.AirSeconds / 2 / 10, true, "far less than a fall")
+	equal(config.WallDepth < 1, true, "less than a character's half width")
+	local bad = table.clone(config) :: any
+	bad.AirRayStuds = bad.AirHeight
+	equal(#MovementRules.checkConfig(bad), 1, "the ray must reach past AirHeight")
+end)
+
 Harness.finish("MovementRules")
