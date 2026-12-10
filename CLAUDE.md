@@ -53,7 +53,8 @@ run before every commit.
 - `src/world/Overworld.model.json` is generated: don't edit it by hand.
   1. Edit `tools/gen_overworld.py`.
   2. Run `python3 tools/gen_overworld.py src/world/Overworld.model.json`.
-- Player data uses profile version 3 (`ProfileSchema.CURRENT_VERSION`).
+- Player data uses profile version 6 (`ProfileSchema.CURRENT_VERSION`; check that file,
+  it is the source of truth).
   - Once-ever events (tutorial, rewards, quest steps) use profile `Flags`.
   - Set the flag and grant the reward in one step that does not yield.
   - A schema change needs a version bump, a migration and tests.

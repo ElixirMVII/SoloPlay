@@ -115,7 +115,8 @@ Claude Code บนเครื่องคุณ **จำแชทใน cloud �
 
 | อาการ | วิธีแก้ |
 |---|---|
-| `'claude' is not recognized` | ปิด PowerShell แล้วเปิดใหม่ ถ้ายังไม่หายให้รีสตาร์ตเครื่อง |
+| `'claude' is not recognized` และตอนติดตั้งมีข้อความ `...\.local\bin is not in your PATH` | ตัวติดตั้งไม่ได้เพิ่ม PATH ให้: Start → พิมพ์ `environment` → **Edit environment variables for your account** → เลือก **Path** (กล่องบน) → **Edit** → **New** → วาง `C:\Users\<ชื่อผู้ใช้ Windows>\.local\bin` → OK → OK แล้วปิด terminal ทั้งโปรแกรม (Windows Terminal หรือ VS Code) แล้วเปิดใหม่ |
+| `'claude' is not recognized` (ไม่มีข้อความเรื่อง PATH) | ปิด PowerShell แล้วเปิดใหม่ ถ้ายังไม่หายให้รีสตาร์ตเครื่อง |
 | Claude Code บอกว่าหา Git Bash ไม่เจอ | ตรวจว่าติดตั้ง Git for Windows แล้ว (ข้อ 1.1) ถ้ายังไม่หาย ส่งข้อความ error มาให้ Claude ดู |
 | ล็อกอินแล้วบอกว่าใช้ไม่ได้ | ตรวจว่าบัญชีเป็นแบบเสียเงิน แพ็กเกจฟรีใช้ Claude Code ไม่ได้ |
 
