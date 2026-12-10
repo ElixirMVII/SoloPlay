@@ -133,6 +133,7 @@ repository. Cloud sessions use the environment's network secrets.
 ## Other AI agents
 
 - Codex and Antigravity read `AGENTS.md`, which points them to this file.
+  Gemini CLI reads `GEMINI.md`, which imports `AGENTS.md`.
 - Claude Code is the main agent: it writes milestones, runs Studio tests,
   commits and pushes. The others review and answer questions, read only.
 - Only one agent edits files at a time. Before editing, check that
