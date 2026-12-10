@@ -4,7 +4,8 @@
 	Roblox path: ReplicatedStorage.Shared.Config.UiConfig (ModuleScript)
 	File:        src/shared/Config/UiConfig.luau
 
-	Numbers for the HUD message line and the Settings screen (GDD §13, P7-M4).
+	Numbers for the HUD message line and the Settings screen (GDD §13, P7-M4), and the limits
+	for phones (P7-M3).
 	Plain data (no Roblox types), so Lune tests can read it.
 ]]
 
@@ -28,6 +29,15 @@ UiConfig.CameraSensitivity = table.freeze({
 	Max = 2,
 	Step = 0.25,
 	Default = 1,
+})
+
+-- P7-M3 (phones): damage numbers on screen at once (the oldest goes first), and the window
+-- of the "Frame rate" readout in the Settings screen.
+UiConfig.Effects = table.freeze({
+	MaxDamageNumbers = 10,
+})
+UiConfig.FrameMeter = table.freeze({
+	WindowSeconds = 1,
 })
 
 return table.freeze(UiConfig)

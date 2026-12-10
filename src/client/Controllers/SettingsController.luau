@@ -13,16 +13,21 @@
 	    Phones and controllers turn the camera with Roblox's own Camera Sensitivity setting.
 	  - Controls: every action with its keyboard / mouse and controller inputs, read from
 	    InputConfig (Shared.Ui.ControlsList), so the list is never out of date.
+	  - P7-M3: "Frame rate" On / Off shows the frames per second and the slowest frame in the
+	    top right corner (Shared.Ui.FrameMeter), for the phone test (docs/tests/P7-M3.md). Off
+	    at every join; while off, nothing runs every frame.
 ]]
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
 local UiConfig = require(ReplicatedStorage.Shared.Config.UiConfig)
 local ControlsList = require(ReplicatedStorage.Shared.Ui.ControlsList)
+local FrameMeter = require(ReplicatedStorage.Shared.Ui.FrameMeter)
 local InputController = require(script.Parent.InputController)
 local MenuWindow = require(script.Parent.Parent.Hud.MenuWindow)
 local Windows = require(script.Parent.Parent.Hud.Windows)
@@ -42,12 +47,18 @@ local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
 local DIM_TEXT_COLOR = Color3.fromRGB(170, 175, 190)
 local ROW_COLOR = Color3.fromRGB(32, 36, 50)
 local BUTTON_COLOR = Color3.fromRGB(46, 52, 74)
+local ON_COLOR = Color3.fromRGB(70, 150, 90)
+local READOUT_COLOR = Color3.fromRGB(10, 12, 18)
 
 local sensitivityConfig: ControlsList.SensitivityConfig = UiConfig.CameraSensitivity :: any
 
 local window: MenuWindow.Window? = nil
 local valueLabel: TextLabel? = nil
 local plusButton: TextButton? = nil
+-- P7-M3: the frame rate readout and its On / Off button.
+local readout: TextLabel? = nil
+local frameButton: TextButton? = nil
+local frameConnection: RBXScriptConnection? = nil
 
 local SettingsController = {}
 
@@ -124,6 +135,61 @@ local function sensitivityRow(list: ScrollingFrame, order: number)
 	refreshValue()
 end
 
+-- P7-M3: turns the frame rate readout on or off. While off, nothing runs every frame.
+local function setFrameRate(on: boolean)
+	local label = readout
+	if frameConnection then
+		frameConnection:Disconnect()
+		frameConnection = nil
+	end
+	if label then
+		label.Visible = on
+		label.Text = "Measuring..."
+	end
+	local toggle = frameButton
+	if toggle then
+		toggle.Text = if on then "On" else "Off"
+		toggle.BackgroundColor3 = if on then ON_COLOR else BUTTON_COLOR
+	end
+	if on and label then
+		local meter = FrameMeter.new(UiConfig.FrameMeter.WindowSeconds)
+		frameConnection = RunService.RenderStepped:Connect(function(deltaTime: number)
+			local report = FrameMeter.add(meter, deltaTime)
+			if report then
+				label.Text = FrameMeter.describe(report)
+			end
+		end)
+	end
+end
+
+-- "Frame rate   [Off]"
+local function frameRateRow(list: ScrollingFrame, order: number)
+	local row = Instance.new("Frame")
+	row.Name = "FrameRate"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -10, 0, ROW_HEIGHT)
+	row.BackgroundColor3 = ROW_COLOR
+	row.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = row
+	row.Parent = list
+
+	local name = text(row, "Name", 16, TEXT_COLOR, true)
+	name.Position = UDim2.fromOffset(10, 0)
+	name.Size = UDim2.new(1, -(10 + 80), 1, 0)
+	name.Text = "Frame rate"
+
+	local toggle = MenuWindow.button(row, "Toggle", "Off", BUTTON_COLOR)
+	toggle.AnchorPoint = Vector2.new(1, 0.5)
+	toggle.Position = UDim2.new(1, -2, 0.5, 0)
+	toggle.Size = UDim2.fromOffset(72, STEP_BUTTON_SIZE.Y)
+	toggle.Activated:Connect(function()
+		setFrameRate(frameConnection == nil)
+	end)
+	frameButton = toggle
+end
+
 -- One line of the controls table: action, keyboard / mouse, controller.
 local function controlRow(list: ScrollingFrame, order: number, cells: { string }, color: Color3, bold: boolean)
 	local row = Instance.new("Frame")
@@ -167,6 +233,17 @@ local function build(list: ScrollingFrame)
 		list,
 		nextOrder(),
 		"Kept until you leave the game. Phones and controllers: use Camera Sensitivity in the Roblox menu.",
+		DIM_TEXT_COLOR,
+		14,
+		false
+	)
+
+	MenuWindow.label(list, nextOrder(), "Performance", HEADER_COLOR, 17, true)
+	frameRateRow(list, nextOrder())
+	MenuWindow.label(
+		list,
+		nextOrder(),
+		"Shows frames per second and the slowest frame in the top right corner.",
 		DIM_TEXT_COLOR,
 		14,
 		false
@@ -264,6 +341,30 @@ function SettingsController:Start()
 			setOpen(false, nil)
 		end,
 	})
+	-- P7-M3: the frame rate readout, top right under Roblox's top bar.
+	local label = Instance.new("TextLabel")
+	label.Name = "FrameRate"
+	label.AnchorPoint = Vector2.new(1, 0)
+	label.Position = UDim2.new(1, -12, 0, 8)
+	label.Size = UDim2.fromOffset(0, 24)
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.BackgroundColor3 = READOUT_COLOR
+	label.BackgroundTransparency = 0.35
+	label.BorderSizePixel = 0
+	label.Font = Enum.Font.Code
+	label.TextSize = 15
+	label.TextColor3 = TEXT_COLOR
+	label.Visible = false
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 8)
+	padding.PaddingRight = UDim.new(0, 8)
+	padding.Parent = label
+	local labelCorner = Instance.new("UICorner")
+	labelCorner.CornerRadius = UDim.new(0, 6)
+	labelCorner.Parent = label
+	label.Parent = screenGui
+	readout = label
+
 	-- Every visit starts at the default speed (GDD §17.10: not saved).
 	UserInputService.MouseDeltaSensitivity = sensitivityConfig.Default
 	build(view.list)

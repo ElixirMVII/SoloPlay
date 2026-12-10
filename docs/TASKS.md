@@ -142,7 +142,7 @@ of P7-M3. The others need the developer. Bugs found in the Phase 1–6 tests com
 |---|---|---|---|
 | P7-M1 | Persistence failure tests | 🧪 | Test with [tests/P7-M1.md](tests/P7-M1.md) (any time; best after [tests/P2-M1.md](tests/P2-M1.md)) |
 | P7-M2 | Anti-exploit audit | 🧪 | Test with [tests/P7-M2.md](tests/P7-M2.md) after [tests/P5-M6.md](tests/P5-M6.md) |
-| P7-M3 | Mobile performance | ⏳ | Next: the code part; then the developer on a phone |
+| P7-M3 | Mobile performance | 🧪 | Code part done; the developer tests on a phone with [tests/P7-M3.md](tests/P7-M3.md) |
 | P7-M4 | UI polish | 🧪 | Test with [tests/P7-M4.md](tests/P7-M4.md) |
 | P7-M5 | Art, animation and sound | ⏳ | Developer (assets under the Group) |
 | P7-M6 | Names and story | ⏳ | With the developer |
@@ -150,6 +150,20 @@ of P7-M3. The others need the developer. Bugs found in the Phase 1–6 tests com
 | P7-M8 | Friends playtest | ⏳ | Developer |
 | P7-M9 | Roblox requirements | ⏳ | Developer answers the forms |
 | P7-M10 | Release candidate | ⏳ | Both |
+
+## P7-M3 checklist (code part)
+
+- [x] Audit: every per-frame loop (client and server) and every effect part and billboard;
+      results in GDD §17.10
+- [x] At most 10 damage numbers at once (`Shared.Util.FifoLimit`, pure, Lune tests;
+      `UiConfig.Effects`)
+- [x] `StatusBars` changes nothing on frames without a cooldown; `HudController` reads
+      `RiposteUntil` on change; `TargetLockController` sets `AutoRotate` once; the enemy alert
+      billboard has `MaxDistance` 80
+- [x] Settings → "Frame rate" readout (`Shared.Ui.FrameMeter`, pure, Lune tests)
+- [x] 8 new tests (516 in total)
+- [x] GDD v0.12.3 (§1.3, §17.10, §23), test checklist in Thai ([tests/P7-M3.md](tests/P7-M3.md))
+- [ ] Developer: phone test with tests/P7-M3.md (Hub, Outskirts, a full party run)
 
 ## P7-M4 checklist
 

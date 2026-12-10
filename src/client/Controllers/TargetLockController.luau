@@ -244,7 +244,9 @@ local function faceTarget()
 	if not root or not humanoid or not point or humanoid.Health <= 0 then
 		return
 	end
-	humanoid.AutoRotate = false
+	if humanoid.AutoRotate then
+		humanoid.AutoRotate = false
+	end
 	local position = root.Position
 	local flatTarget = Vector3.new(point.X, position.Y, point.Z)
 	if (flatTarget - position).Magnitude > 0.5 then

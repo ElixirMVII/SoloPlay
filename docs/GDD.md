@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.12.2
+**Document version:** 0.12.3
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -140,8 +140,11 @@ original worldbuilding, enemies, quests, and visual identity.
   walls are pulled back, attacks and revives check the position first,
   and every remote that changes a profile is fuzzed (`docs/tests/P7-M2.md`).
   P7-M4 is written: messages wait their turn on one line, a quest log
-  and a Settings screen (`docs/tests/P7-M4.md`). Next: the code part of
-  P7-M3.
+  and a Settings screen (`docs/tests/P7-M4.md`). The code part of P7-M3
+  is written: an audit of every per-frame loop and effect, a limit on
+  damage numbers, and a frame rate readout for the phone test
+  (`docs/tests/P7-M3.md`). Every code milestone of Phase 7 is now
+  written; P7-M3's phone test and P7-M5 to P7-M10 wait for the developer.
 
 ------------------------------------------------------------------------
 
@@ -2095,6 +2098,9 @@ exploit and replication bugs found in the tests are fixed first.
 | Message line (P7-M4) | **One line** at the top (`Shared.Ui.MessageQueue`). Notices (level up, promotion, entering an area, a new quest goal, party and run events) wait in line and are never replaced; while others wait each shows at most 2.5 s; at most 5 wait (the oldest waiting one is dropped); a repeat of a waiting notice is dropped. Feedback (refusals, cooldowns, lock messages) shows at once, replaces older feedback and pauses the notice, which comes back with the time it had left (at least 1 s) | A second line would sit on the dungeon run banner; pausing keeps both kinds readable without losing a notice |
 | Quest log (P7-M4) | A window built on the client from the two quest attributes and `QuestConfig` (`QuestRules.log`): done quests, the current quest with every step and its reward, and the quests still to come (titles only). No server change | Main quests are done in order, so the attributes already say everything |
 | Settings (P7-M4) | Mouse camera speed (`UserInputService.MouseDeltaSensitivity`, 0.25 to 2 in steps of 0.25, starts at 1 each visit) and a controls list read from `InputConfig`. **Not saved**: saving needs a profile version 7 and a remote, for one number. Phones and controllers use Roblox's own Camera Sensitivity setting | Roblox's menu already covers touch and controller camera speed; saving can come later if players ask |
+| Per-frame work (P7-M3) | Audited. On the client only three things run every frame: the HUD cooldowns (they change nothing while no cooldown runs), turning to face a locked target (only while locked; the release check runs every 0.1 s) and the frame rate readout (only while it is on). Timers (run clock, party list, revive panel, shop distance) run every 0.2 to 0.5 s. The Riposte window is read when its attribute changes, not every frame. Server loops are measured with the P5-M7 load tools | A phone spends its frame on drawing; the scripts already leave it alone |
+| Effects and parts (P7-M3) | Every effect part (bot swings, telegraphs, Core burns and shockwaves, the client's previews) is anchored, does not collide, touch, cast shadows or show up in rays, and is removed after a fixed time. Billboards are drawn up to 80 to 120 studs only (the enemy "!" alert now too). At most **10** damage numbers at once (the oldest goes first). The graybox world is about 100 parts | Nothing piles up during a long fight; the numbers still read well with a full party |
+| Measuring on a phone (P7-M3) | Settings → "Frame rate" On shows frames per second and the slowest frame (over 1 s) in the top right corner. Off at every join; while off nothing runs every frame | The developer needs a number to report from a real phone; Roblox's own stats are not on every device |
 | New menu buttons (P7-M4) | "Quests" and "Settings" are a second column left of "Stats" and "Bag"; keys `J` and `K`. No controller button (all are taken): a controller reaches them with Roblox's UI selection (Select / View) | Above "Party" the buttons would leave the screen on small phones; below "Stats" they would sit on the touch buttons |
 
 | # | Milestone | Who | Done when |
@@ -2267,6 +2273,17 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.12.3
+- P7-M3 (code part): **mobile performance** (§17.10). Audit of every
+  per-frame loop and effect (recorded in §17.10). Changes: at most 10
+  damage numbers at once (`Shared.Util.FifoLimit`); the HUD changes
+  nothing on frames without a cooldown and reads the Riposte window on
+  change; the target lock sets `AutoRotate` once; the enemy alert
+  billboard is drawn up to 80 studs. New Settings toggle "Frame rate"
+  (`Shared.Ui.FrameMeter`) for the phone test (`docs/tests/P7-M3.md`).
+  No server rule change and no change to saved data. Every Phase 7 code
+  milestone is written. §1.3, §17.10.
 
 ### v0.12.2
 - P7-M4: **UI polish** (§13, §17.10). The HUD message line goes through

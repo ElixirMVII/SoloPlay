@@ -125,6 +125,9 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	local shades: { [string]: Frame } = {}
 	local timers: { [string]: TextLabel } = {}
 	local names: { [string]: TextLabel } = {}
+	-- P7-M3: slots already drawn as ready, so an idle frame changes nothing.
+	local readySlots: { [string]: boolean } = {}
+	local riposteShown = false -- the timer starts hidden
 	local boxes: { [string]: Frame } = {}
 	for _, slot in SLOTS do
 		local action, text, x = slot[1] :: string, slot[2] :: string, slot[3] :: number
@@ -296,11 +299,15 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 				return
 			end
 			if remaining <= 0 or total <= 0 then
-				shade.Size = UDim2.fromScale(1, 0)
-				timer.Visible = false
-				nameLabel.Visible = true
+				if not readySlots[slot] then
+					readySlots[slot] = true
+					shade.Size = UDim2.fromScale(1, 0)
+					timer.Visible = false
+					nameLabel.Visible = true
+				end
 				return
 			end
+			readySlots[slot] = nil
 			shade.Size = UDim2.fromScale(1, math.clamp(remaining / total, 0, 1))
 			-- While cooling down, the seconds left replace the name.
 			nameLabel.Visible = false
@@ -350,9 +357,13 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 
 		setRiposte = function(remaining: number, total: number)
 			if remaining <= 0 or total <= 0 then
-				riposteBack.Visible = false
+				if riposteShown then
+					riposteShown = false
+					riposteBack.Visible = false
+				end
 				return
 			end
+			riposteShown = true
 			riposteBack.Visible = true
 			riposteFill.Size = UDim2.fromScale(math.clamp(remaining / total, 0, 1), 1)
 			riposteText.Text = string.format("Riposte %.1f", remaining)

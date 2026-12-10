@@ -251,6 +251,8 @@ function EnemyFactory.addAlert(adornee: BasePart, height: number): BillboardGui
 	billboard.Size = UDim2.fromOffset(40, 40)
 	billboard.StudsOffset = Vector3.new(0, height, 0)
 	billboard.AlwaysOnTop = true
+	-- P7-M3: like the health display, not drawn from far away (it shows through walls).
+	billboard.MaxDistance = 80
 	billboard.Enabled = false
 
 	local label = Instance.new("TextLabel")

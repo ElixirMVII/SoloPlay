@@ -55,6 +55,9 @@
 	    feedback); ShowNotice is something that happened (gold, waits its turn: "Level up!",
 	    "Promoted to F Rank!", "Entering ...", "New goal: ..."). Feedback pauses a notice.
 	  - Action labels come from InputConfig.Labels.
+	P7-M3 (phones):
+	  - At most UiConfig.Effects.MaxDamageNumbers damage numbers at once (the oldest goes first).
+	  - The Riposte window is read when its attribute changes, not every frame.
 ]]
 
 local Players = game:GetService("Players")
@@ -69,6 +72,7 @@ local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
 local UiConfig = require(ReplicatedStorage.Shared.Config.UiConfig)
 local MessageQueue = require(ReplicatedStorage.Shared.Ui.MessageQueue)
+local FifoLimit = require(ReplicatedStorage.Shared.Util.FifoLimit)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local ClassConfig = require(ReplicatedStorage.Shared.Config.ClassConfig)
@@ -147,6 +151,11 @@ local lastLockLine = "none"
 -- The current target indicator (destroyed when the target changes).
 local indicatorBillboard: BillboardGui? = nil
 local indicatorHighlight: Highlight? = nil
+
+-- P7-M3: damage numbers on screen (the oldest goes when there are too many).
+local damageNumbers = FifoLimit.new(UiConfig.Effects.MaxDamageNumbers)
+-- P6-M3 / P7-M3: the server's "RiposteUntil" attribute, kept up to date by its change signal.
+local riposteUntil: number? = nil
 
 local HudController = {}
 
@@ -259,11 +268,16 @@ local function showDamageNumber(model: Model, damage: number, isFinisher: boolea
 	label.Parent = billboard
 	-- A BillboardGui shows in PlayerGui when its Adornee is set.
 	billboard.Parent = playerGui
+	local oldest = FifoLimit.add(damageNumbers, billboard)
+	if oldest then
+		(oldest :: BillboardGui):Destroy()
+	end
 
 	local info = TweenInfo.new(DAMAGE_NUMBER_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(billboard, info, { StudsOffset = startOffset + Vector3.new(0, 2, 0) }):Play()
 	TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	task.delay(DAMAGE_NUMBER_SECONDS, function()
+		FifoLimit.remove(damageNumbers, billboard)
 		billboard:Destroy()
 	end)
 end
@@ -421,11 +435,7 @@ local function refreshCooldowns()
 		CombatController:GetCooldownSeconds("Skill2")
 	)
 	-- P6-M3: the Duelist's Riposte window (server time; 0 = closed).
-	local riposteUntil = localPlayer:GetAttribute("RiposteUntil")
-	bars.setRiposte(
-		RiposteRules.remaining(if type(riposteUntil) == "number" then riposteUntil else nil, now),
-		ClassConfig.Riposte.WindowSeconds
-	)
+	bars.setRiposte(RiposteRules.remaining(riposteUntil, now), ClassConfig.Riposte.WindowSeconds)
 end
 
 local function refreshScale(camera: Camera)
@@ -660,6 +670,12 @@ function HudController:Start()
 		task.spawn(watchHealth, character)
 	end
 
+	local function readRiposte()
+		local value = localPlayer:GetAttribute("RiposteUntil")
+		riposteUntil = if type(value) == "number" then value else nil
+	end
+	readRiposte()
+	localPlayer:GetAttributeChangedSignal("RiposteUntil"):Connect(readRiposte)
 	RunService.RenderStepped:Connect(refreshCooldowns)
 
 	-- The camera normally exists by now; wait for it just in case.

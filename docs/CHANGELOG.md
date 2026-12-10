@@ -5,6 +5,16 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Changed: P7-M3 Phone performance (code part)
+- Checked everything that runs every frame and every effect: they were already light, and now
+  a little lighter.
+- At most 10 damage numbers are on screen at once; the oldest one goes first.
+- The HUD does no work on frames where no cooldown is running.
+- New in Settings: "Frame rate" shows frames per second and the slowest frame in the top right
+  corner, to measure the game on a phone. It is off every time you join.
+- No change to the rules or to saved data. 8 new unit tests (516 in total). New Thai test
+  checklist `docs/tests/P7-M3.md` for the phone test.
+
 ### Changed: P7-M4 UI polish
 - Messages at the top of the screen no longer cut each other off. Things that happened (level
   up, promotion, entering an area, a new quest goal, party and dungeon events) are shown in
