@@ -135,13 +135,106 @@ Tuning notes for playtests:
 
 ## 8. Observations from testing _(developer)_
 
+### 8.1 Automated Studio run (Claude via Studio MCP, 2026-12-10)
+
+Place: VOIDRA Dev, not published. DataStore access was off, so every Play was a new player
+(`Saving: memory only`) and `fresh` was not needed. The client was driven by script: walking
+(`Humanoid:MoveTo`), Gate prompts (`InputHoldBegin`), and `CombatAction` (attack, Spin Slash,
+dodge). The Core screen was opened with the real **V** key and **Socket** was clicked with the
+mouse. The only DevCommand used was `MovementService:GetPullBacks`, which reads and returned `0`.
+Feel, phone and multi-player items need a person.
+
+| Test (P4-M8.md) | Result | Evidence |
+|---|---|---|
+| Prep: new player | Pass | `status`: `level 1 (0 EXP, 0 stat point(s)), rank Zero`, `Cores: none` |
+| 1.1 Spawn in Hub, area label, quest box | Pass | `Hunter Hub · Safe zone`; `Quest · A Hunter's First Steps` / `Clear the Tutorial Gate in the Hunter Hub (1/2)` |
+| 1.1 No red / repeating orange lines | Pass | No game errors |
+| INPUT DEBUG below the quest box | Pass | Quest box y 42–87, INPUT DEBUG from y 100 |
+| 1.2 Walk the Hub | Partly | Never fell (lowest Y 3.2); the west and north walls hold. Getting stuck on corners: not tested (needs a person) |
+| 1.3 Outskirts: label, no Safe zone | Pass | Label `Outskirts`; the `Entering Outskirts` toast was gone before it could be read |
+| 1.3 Cliffs hold (walking and jumping) | Pass | Stopped at z≈43 (south), z≈277 (north), x≈327 (east) |
+| 1.3 Three enemy kinds | Pass | `Spawned 4 training dummies and 11 fighter(s): Grunt 7, RiftHound 2, RiftSpitter 2` |
+| 1.4 Enemies stop at the Hub | Pass | The Grunt switched to `Return` at x≈125, before the Hub; 0 hits taken inside the Hub |
+| 1.5 No stutter | Not tested | Needs a person |
+| 2.1 Room hints readable | Not tested | Needs a person |
+| 2.1 Beat Rift Whelp → Echo Core | Pass | `got Echo Core (100%)`; `first clear of Tutorial, flag TutorialDone set` |
+| 2.1 Quest box step 2/2 | Pass | `Socket your Monster Core (Bag, then Cores, or V) (2/2)` |
+| 2.2 Socket via V | Pass | Power 120 → 140; `Quest complete: A Hunter's First Steps` / `+60 EXP, 2 Magic Stone` |
+| 2.3 Echo Core dodge | Pass | `Dodged! +15 mana (Echo Core)` (only when mana is below max, see 8.3) |
+| 3.1 Trial card | Pass | `Required Power: 110` / `Your Power: 140 (enough)` |
+| 3.2 Promotion and quests | Pass | `Promoted to F Rank!`, HUD `F Rank`; `Quest complete: Prove Yourself` → `Quest · Into the Gate` |
+| 4.1 Tutorial replay | Pass | Rewards card: `Nothing this time`; `Cores (1 / 50)`; no Quest complete |
+| 4.2 Trial replay | Pass | `not promoted to F (Trial:TrialF): AlreadyThere`; only `Magic Stone x1` (LootConfig replay loot) |
+| 4.3 Bad client requests (43 sent) | Pass | 4 lines: `NotOwned`, `BadValue`, `BadArgCount`, `RateLimited`; level, EXP, Core and Power unchanged |
+| 5 Rejoin | Not tested | DataStore access is off |
+| 6.1 D Rank Gate solo | Pass | Spitters behind the Grunts in Barracks; `Quest complete: Into the Gate` (+150 EXP, 4 Magic Stone, 2 Monster Remains). End: level 7, Power 240. Session time not measured (scripted play) |
+| 6.2 With bots | Not tested | Needs a person |
+| 6.3 Two players | Not tested | Needs a person |
+| 7 Phone | Not tested | Needs a person (Device emulator) |
+
+Other test file: DEV_COMMANDS.md test 3 (`status` prints 6 lines) passes. On the first try the
+scripted player lost to the Trial Sentinel (it could not dodge the charge). The game handled it
+correctly: `Dungeon2 ended: Failed`, respawn in the Hub.
+
+### 8.2 Bugs
+
+- None found in this run.
+
+### 8.3 Notes (not bugs)
+
+- **Checklist out of date (P4-M8.md test 6.1):**
+  - D Rank rooms are random since P5-M4. This run was
+    `Entry (0) > Barracks (4) > Guard Post (3) > Boss Arena (1)`, so there was no "Hall"; the
+    Rift Hound was in the Guard Post. Use `SetFixedLayouts` to match the checklist.
+  - Since P6-M5 the quest box no longer disappears after `Into the Gate`. It moves on to
+    `Quest · A Class of Your Own` / `Reach level 8 (clear Gates for EXP) (1/2)`.
+- **Echo Core message (test 2.3):** with full mana a dodge shows only `Dodged!`, because the
+  Core gives nothing back. That is correct. The checklist should say to spend mana first, for
+  example with Spin Slash.
+- **Difficulty:** at level 5 with no attribute points spent, the scripted player died once
+  walking past the Rift Hounds in the Outskirts. Grunts respawn every 6 s, and several stand
+  near the D Rank Gate. A person should judge whether the way to the Gate is too hard for a new
+  player.
+- **Special rule log:** `Gate GrayboxD: special rule Frenzy` appeared during the run, while the
+  run itself had opened with `enemy HP x1.00, damage x1.00`. The rule re-roll looks like it does
+  not affect runs that are already open, which is likely intended.
+- **`Rejected Player1: TooSoon`:** these lines came from the script attacking faster than the
+  combo allows. The server check works.
+- **Asset warning:** every Play prints
+  `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type`
+  3 times. The id is not in `src/`, so it likely comes from an asset in the place itself.
+
+### 8.4 Key Output (names replaced with Player1)
+
+```text
+[VOIDRA][Server] Ready: 18 module(s) in 0.041 s
+[VOIDRA][Client] Ready: 16 module(s) in 0.038 s
+[VOIDRA][Inventory] Player1 got Echo Core (100%)
+[VOIDRA][Reward] Player1: first clear of Tutorial, flag TutorialDone set
+[VOIDRA][Inventory] Player1 socketed Echo Core
+[VOIDRA][Quest] Player1 finished "A Hunter's First Steps": +60 EXP, 2 Magic Stone
+[VOIDRA][Rank] Player1 promoted from Zero to F (Trial:TrialF)
+[VOIDRA][Quest] Player1 finished "Prove Yourself": +100 EXP, 3 Magic Stone
+[VOIDRA][Reward] Player1 got nothing
+[VOIDRA][Rank] Player1 not promoted to F (Trial:TrialF): AlreadyThere
+[VOIDRA][Inventory] Rejected request from Player1: NotOwned value="not-a-core"
+[VOIDRA][Inventory] Rejected request from Player1: BadValue action=SocketCore value=number
+[VOIDRA][Inventory] Rejected request from Player1: BadArgCount action=UnsocketCore
+[VOIDRA][Inventory] Rejected request from Player1: RateLimited
+[VOIDRA][Dungeon] Dungeon6 rooms: Entry (0) > Barracks (4) > Guard Post (3) > Boss Arena (1)
+[VOIDRA][Quest] Player1 finished "Into the Gate": +150 EXP, 4 Magic Stone, 2 Monster Remains
+```
+
+### 8.5 Still for the developer
+
 - Bugs:
-- The Hub and the Outskirts (walking, collisions, getting stuck, falling out):
-- First session (tutorial → Core → trial → D Gate): clear what to do next?
+- The Hub and the Outskirts (getting stuck on corners, stutter with many enemies):
+- First session (tutorial → Core → trial → D Gate): clear what to do next? Room hints readable?
 - New enemies (Spitter, Hound): readable, fair, too strong / too weak?
 - Quests and tracker (text fits, messages on time):
 - Phone (HUD layout, buttons, reading the tracker):
-- Saves (rejoin keeps rank, Cores, quests):
+- Saves (rejoin keeps rank, Cores, quests): needs DataStore access on
+- Bots and two players in the D Rank Gate; first-session time:
 
 ## 9. Architecture added in Phase 4
 
