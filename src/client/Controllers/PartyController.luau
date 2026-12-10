@@ -64,6 +64,21 @@ local NOTICES: { [string]: string } = {
 	Declined = "{Name} declined your invite",
 }
 
+-- P7-M4: party events are HUD notices (they wait their turn and are never replaced); the
+-- refusals and "Invite sent" answer the player's own action and are quick feedback.
+local EVENT_NOTICES: { [string]: boolean } = {
+	Invited = true,
+	Joined = true,
+	YouJoined = true,
+	Left = true,
+	Removed = true,
+	Kicked = true,
+	YouLeft = true,
+	Disbanded = true,
+	NewLeader = true,
+	Declined = true,
+}
+
 type MemberInfo = { UserId: number, Name: string }
 type IncomingInfo = { FromUserId: number, FromName: string, ExpiresAt: number }
 type State = {
@@ -287,7 +302,12 @@ local function onStateSync(kind: unknown, payload: unknown)
 		local text = if type(reason) == "string" then NOTICES[reason] else nil
 		if text then
 			local name = if isText(data.Name) then data.Name :: string else "A player"
-			HudController:ShowMessage((string.gsub(text, "{Name}", name)), NOTICE_SECONDS)
+			local line = (string.gsub(text, "{Name}", name))
+			if EVENT_NOTICES[reason :: string] then
+				HudController:ShowNotice(line, NOTICE_SECONDS)
+			else
+				HudController:ShowMessage(line, NOTICE_SECONDS)
+			end
 		end
 	end
 end

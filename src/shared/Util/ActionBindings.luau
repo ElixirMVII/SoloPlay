@@ -12,7 +12,8 @@
 	    Stops with a clear error if a binding names an unknown action, or if one key is bound
 	    to two actions on the same device.
 
-	  unbound(actions, bindings) -> list of actions with no key on that device (for warnings)
+	  unbound(actions, bindings, ignore?) -> list of actions with no key on that device (for
+	    warnings); actions in the `ignore` set are left out (P7-M4: screen-button-only actions)
 
 	Pure Luau (no Roblox services), so tests/ActionBindings.spec.luau can test it with Lune.
 ]]
@@ -60,11 +61,15 @@ function ActionBindings.build(
 	return lookup
 end
 
-function ActionBindings.unbound(actions: { string }, bindings: { [string]: { any } }): { string }
+function ActionBindings.unbound(
+	actions: { string },
+	bindings: { [string]: { any } },
+	ignore: { [string]: boolean }?
+): { string }
 	local missing = {}
 	for _, name in actions do
 		local inputs = bindings[name]
-		if inputs == nil or #inputs == 0 then
+		if (inputs == nil or #inputs == 0) and not (ignore and ignore[name]) then
 			table.insert(missing, name)
 		end
 	end

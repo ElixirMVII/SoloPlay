@@ -309,4 +309,75 @@ test("checkConfig finds broken quests", function()
 	end
 end)
 
+-- P7-M4: the quest log screen.
+local function states(entries: { QuestRules.LogEntry }): string
+	local parts: { string } = {}
+	for _, entry in entries do
+		local steps: { string } = {}
+		for _, step in entry.Steps do
+			table.insert(steps, string.sub(step.State, 1, 1))
+		end
+		table.insert(parts, `{entry.State}({table.concat(steps)})`)
+	end
+	return table.concat(parts, " ")
+end
+
+local LOG_QUESTS: { QuestRules.Quest } = {
+	{ Id = "One", Title = "One", Steps = { { Id = "a", Text = "A", Kind = "CoreSocketed" } }, Reward = { Exp = 10 } },
+	{
+		Id = "Two",
+		Title = "Two",
+		Steps = {
+			{ Id = "b", Text = "B", Kind = "CoreSocketed" },
+			{ Id = "c", Text = "C", Kind = "CoreSocketed" },
+			{ Id = "d", Text = "D", Kind = "CoreSocketed" },
+		},
+		Reward = { Exp = 20 },
+	},
+	{
+		Id = "Three",
+		Title = "Three",
+		Steps = { { Id = "e", Text = "E", Kind = "CoreSocketed" } },
+		Reward = { Exp = 30 },
+	},
+}
+
+test("log: quests before the current one are done, the ones after it come later", function()
+	local entries = QuestRules.log(LOG_QUESTS, "Two", 2)
+	assert(entries, "log")
+	equal(states(entries), "Done(D) Now(DNL) Later(L)", "states")
+	equal(entries[2].Steps[2].Text, "C", "step text")
+	equal(entries[2].Reward.Exp, 20, "reward")
+end)
+
+test("log: every quest is done when the current quest is empty", function()
+	local entries = QuestRules.log(LOG_QUESTS, "", 0)
+	assert(entries, "log")
+	equal(states(entries), "Done(D) Done(DDD) Done(D)", "all done")
+end)
+
+test("log: nothing before the data loads, or for an unknown quest", function()
+	equal(QuestRules.log(LOG_QUESTS, nil, nil), nil, "not loaded")
+	equal(QuestRules.log(LOG_QUESTS, 5, 1), nil, "not a string")
+	equal(QuestRules.log(LOG_QUESTS, "Gone", 1), nil, "unknown quest")
+end)
+
+test("log: a step index out of range is read as the nearest step", function()
+	local low = QuestRules.log(LOG_QUESTS, "Two", 0)
+	local high = QuestRules.log(LOG_QUESTS, "Two", 9)
+	local missing = QuestRules.log(LOG_QUESTS, "Two", nil)
+	assert(low and high and missing, "logs")
+	equal(states(low), "Done(D) Now(NLL) Later(L)", "below 1")
+	equal(states(high), "Done(D) Now(DDN) Later(L)", "past the last step")
+	equal(states(missing), "Done(D) Now(NLL) Later(L)", "no step")
+end)
+
+test("log: the real main quests", function()
+	local entries = QuestRules.log(QUESTS, QUESTS[1].Id, 1)
+	assert(entries, "log")
+	equal(#entries, #QUESTS, "one entry per main quest")
+	equal(entries[1].State, "Now", "first quest is current")
+	equal(entries[#entries].State, "Later", "last quest later")
+end)
+
 Harness.finish("QuestRules")

@@ -39,7 +39,8 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"DungeonController", -- Gate card and dungeon run banner; uses HudController
 	"PartyController", -- party screen and teammate list; uses InputController and HudController
 	"ReviveController", -- downed panel and revive prompts (Phase 3b)
-	"QuestController", -- main quest tracker (Phase 4); uses HudController
+	"QuestController", -- main quest tracker (Phase 4), quest log (P7-M4); uses InputController and HudController
 	"ShopController", -- the Market screen: sell materials for Gold (Phase 5)
 	"ClassController", -- the Trainer screen: change class, reset points (Phase 6); uses HudController
+	"SettingsController", -- the Settings screen: camera speed, controls list (P7-M4); uses InputController
 })

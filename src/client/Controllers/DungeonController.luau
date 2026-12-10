@@ -91,6 +91,15 @@ local NOTICES: { [string]: string } = {
 	ClearedRevived = "Dungeon cleared: you are back up",
 }
 
+-- P7-M4: run events are HUD notices (they wait their turn and are never replaced); the
+-- refusals answer the player's own action and are quick feedback.
+local EVENT_NOTICES: { [string]: boolean } = {
+	DoorOpened = true,
+	RunCleared = true,
+	BossAwake = true,
+	ClearedRevived = true,
+}
+
 -- How a run ended.
 local RESULTS: { [string]: string } = {
 	Left = "You left the dungeon",
@@ -250,7 +259,7 @@ local function refreshBoss()
 	if model:GetAttribute("BossPhase") == 2 then
 		if enragedBossId ~= bossId then
 			enragedBossId = bossId
-			HudController:ShowMessage(`{name} is enraged! It moves faster now`, NOTICE_SECONDS)
+			HudController:ShowNotice(`{name} is enraged! It moves faster now`, NOTICE_SECONDS)
 		end
 		name = `{name} · Phase 2`
 	end
@@ -430,7 +439,7 @@ local function onStateSync(kind: unknown, payload: unknown)
 		run = view
 		refreshRun()
 		if not view.Active and view.Result then
-			HudController:ShowMessage(RESULTS[view.Result] or "The run ended", NOTICE_SECONDS)
+			HudController:ShowNotice(RESULTS[view.Result] or "The run ended", NOTICE_SECONDS)
 		end
 	elseif kind == "DungeonNotice" then
 		if type(payload) ~= "table" then
@@ -459,7 +468,7 @@ local function onStateSync(kind: unknown, payload: unknown)
 				then `your Power is {power} / {required}`
 				elseif type(detail) == "string" and LEFT_BEHIND[detail] then LEFT_BEHIND[detail]
 				else "you could not come along"
-			HudController:ShowMessage(`Your party entered without you: {why}`, NOTICE_SECONDS * 2)
+			HudController:ShowNotice(`Your party entered without you: {why}`, NOTICE_SECONDS * 2)
 		elseif reason == "BotChoice" then
 			local count = if type(data.Count) == "number" then math.floor(data.Count) else 0
 			local text = if count > 0 then `You will enter with {botsText(count)}` else "You will enter alone"
@@ -468,13 +477,17 @@ local function onStateSync(kind: unknown, payload: unknown)
 			local count = if type(data.Count) == "number" then math.floor(data.Count) else 0
 			if count > 0 then
 				local who = if count == 1 then "1 teammate" else `{count} teammates`
-				HudController:ShowMessage(`{who} could not come along`, NOTICE_SECONDS)
+				HudController:ShowNotice(`{who} could not come along`, NOTICE_SECONDS)
 			end
 		elseif type(reason) == "string" and MEMBER_NOTICES[reason] then
 			local name = if isText(data.Name) then data.Name :: string else "A teammate"
-			HudController:ShowMessage((string.gsub(MEMBER_NOTICES[reason], "{Name}", name)), NOTICE_SECONDS)
+			HudController:ShowNotice((string.gsub(MEMBER_NOTICES[reason], "{Name}", name)), NOTICE_SECONDS)
 		elseif type(reason) == "string" and NOTICES[reason] then
-			HudController:ShowMessage(NOTICES[reason], NOTICE_SECONDS)
+			if EVENT_NOTICES[reason] then
+				HudController:ShowNotice(NOTICES[reason], NOTICE_SECONDS)
+			else
+				HudController:ShowMessage(NOTICES[reason], NOTICE_SECONDS)
+			end
 		end
 	elseif kind == "Rewards" then
 		showRewards(payload)

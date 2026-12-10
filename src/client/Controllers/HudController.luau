@@ -49,6 +49,12 @@
 	P6-M6:
 	  - The Shield Brute's guard: "Blocked! Hit it from the side or back" when its shield stops
 	    our sword hit, "Guard broken! Strike now" when our Riposte hit breaks it.
+	P7-M4:
+	  - The message line uses Shared.Ui.MessageQueue, so messages never overlap or get lost:
+	    ShowMessage is quick feedback to the player's own action (white, replaced by newer
+	    feedback); ShowNotice is something that happened (gold, waits its turn: "Level up!",
+	    "Promoted to F Rank!", "Entering ...", "New goal: ..."). Feedback pauses a notice.
+	  - Action labels come from InputConfig.Labels.
 ]]
 
 local Players = game:GetService("Players")
@@ -61,6 +67,8 @@ local UserInputService = game:GetService("UserInputService")
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local InputConfig = require(ReplicatedStorage.Shared.Config.InputConfig)
+local UiConfig = require(ReplicatedStorage.Shared.Config.UiConfig)
+local MessageQueue = require(ReplicatedStorage.Shared.Ui.MessageQueue)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local ClassConfig = require(ReplicatedStorage.Shared.Config.ClassConfig)
@@ -76,7 +84,6 @@ local StatusBars = require(script.Parent.Parent.Hud.StatusBars)
 
 local localPlayer = Players.LocalPlayer
 
-local MESSAGE_SECONDS = 1.5
 local RANK_UP_SECONDS = 4
 local DAMAGE_NUMBER_SECONDS = 0.7
 local DAMAGE_NUMBER_COLOR = Color3.fromRGB(255, 220, 90)
@@ -108,20 +115,11 @@ local LOCK_MESSAGES: { [string]: string } = {
 }
 local PANEL_COLOR = Color3.fromRGB(10, 12, 18)
 local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
+local NOTICE_COLOR = Color3.fromRGB(255, 215, 120) -- P7-M4: notices are gold, feedback white
 
 -- Words shown to the player for each action (the code names stay in English camel case).
-local ACTION_LABELS: { [string]: string } = {
-	BasicAttack = "Attack",
-	Dodge = "Dodge",
-	Skill1 = "Skill",
-	Skill2 = "Skill 2",
-	LockTarget = "Lock target",
-	CycleTarget = "Next target",
-	ToggleStats = "Stats",
-	ToggleInventory = "Bag",
-	ToggleParty = "Party",
-	ToggleCores = "Cores",
-}
+local ACTION_LABELS: { [string]: string } = InputConfig.Labels :: any
+local messageConfig: MessageQueue.Config = UiConfig.Messages :: any
 
 -- Count per input path: { KeyboardMouse = 0, Gamepad = 0, Touch = 0 }
 type Counts = { [string]: number }
@@ -137,8 +135,10 @@ local playerGui: Instance? = nil
 local messageLabel: TextLabel
 local debugLabel: TextLabel? = nil
 
--- Increases every time a message is shown, so an old timer does not hide a newer message.
-local messageToken = 0
+-- P7-M4: what the message line shows (notices in line, the latest feedback).
+local messages = MessageQueue.new()
+-- Increases every time the line is redrawn, so an old timer does not redraw it again.
+local messageTimer = 0
 local counts: { [string]: Counts } = {}
 local lastLine = "(none yet)"
 local lastCombatLine = "(none yet)"
@@ -165,16 +165,35 @@ local function addPadding(parent: GuiObject, pixels: number)
 	padding.Parent = parent
 end
 
+-- Draws what the line shows now and sets a timer for its next change.
+local function refreshMessage()
+	local now = os.clock()
+	local text, kind = MessageQueue.current(messages, now, messageConfig)
+	messageLabel.Visible = text ~= nil
+	messageLabel.Text = text or ""
+	messageLabel.TextColor3 = if kind == "Notice" then NOTICE_COLOR else TEXT_COLOR
+	messageTimer += 1
+	local token = messageTimer
+	local changeAt = MessageQueue.nextChange(messages, messageConfig)
+	if changeAt then
+		task.delay(math.max(0, changeAt - now), function()
+			if token == messageTimer then
+				refreshMessage()
+			end
+		end)
+	end
+end
+
+-- Quick feedback to the player's own action: shown at once, replaces older feedback.
 local function showMessage(text: string, seconds: number?)
-	messageToken += 1
-	local token = messageToken
-	messageLabel.Text = text
-	messageLabel.Visible = true
-	task.delay(seconds or MESSAGE_SECONDS, function()
-		if messageToken == token then
-			messageLabel.Visible = false
-		end
-	end)
+	MessageQueue.feedback(messages, text, seconds or UiConfig.Messages.FeedbackSeconds, os.clock(), messageConfig)
+	refreshMessage()
+end
+
+-- P7-M4: something that happened: waits its turn and is never replaced.
+local function showNotice(text: string, seconds: number?)
+	MessageQueue.notice(messages, text, seconds or UiConfig.Messages.NoticeSeconds, os.clock(), messageConfig)
+	refreshMessage()
 end
 
 local function refreshDebug()
@@ -353,7 +372,7 @@ local function refreshProgress()
 			- LevelRules.totalExp(previousLevel, shownExp, levelConfig)
 		if level > previousLevel then
 			bars.showGain(string.format("Level up!  Lv %d", level))
-			showMessage(string.format("Level up! You are now level %d", level))
+			showNotice(string.format("Level up! You are now level %d", level))
 		elseif gained > 0 then
 			bars.showGain(string.format("+%d EXP", gained))
 		end
@@ -537,6 +556,9 @@ function HudController:Init()
 	for _, actionName in InputConfig.Actions do
 		counts[actionName] = { KeyboardMouse = 0, Gamepad = 0, Touch = 0 }
 	end
+	for _, problem in MessageQueue.checkConfig(messageConfig) do
+		warn(`[VOIDRA][Hud] UiConfig.Messages: {problem}`)
+	end
 
 	screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "HUD"
@@ -627,7 +649,7 @@ function HudController:Start()
 		end
 		local rank = (payload :: { [string]: unknown }).Rank
 		if type(rank) == "string" and RankRules.indexOf(hunterRanks, rank) then
-			showMessage(`Promoted to {RankRules.displayName(hunterRanks, rank)}!`, RANK_UP_SECONDS)
+			showNotice(`Promoted to {RankRules.displayName(hunterRanks, rank)}!`, RANK_UP_SECONDS)
 		end
 	end)
 
@@ -655,11 +677,21 @@ function HudController:Start()
 	screenGui.Parent = gui
 end
 
--- Shows a short line at the top of the screen for `seconds` (default MESSAGE_SECONDS).
--- Replaces the line shown before. Safe to call from any controller listed below this one.
+-- Quick feedback to the player's own action ("Not enough Power"), on the line at the top of
+-- the screen for `seconds` (default UiConfig.Messages.FeedbackSeconds). Shown at once and
+-- replaced by newer feedback. Safe to call from any controller listed below this one.
 function HudController:ShowMessage(text: string, seconds: number?)
 	if messageLabel then
 		showMessage(text, seconds)
+	end
+end
+
+-- P7-M4: something that happened ("Entering the Outskirts", "New goal: ..."), for `seconds`
+-- (default UiConfig.Messages.NoticeSeconds). Waits its turn behind other notices and is never
+-- replaced, so the player sees every one. Safe to call from any controller listed below this one.
+function HudController:ShowNotice(text: string, seconds: number?)
+	if messageLabel then
+		showNotice(text, seconds)
 	end
 end
 

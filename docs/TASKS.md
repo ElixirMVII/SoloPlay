@@ -142,14 +142,34 @@ of P7-M3. The others need the developer. Bugs found in the Phase 1–6 tests com
 |---|---|---|---|
 | P7-M1 | Persistence failure tests | 🧪 | Test with [tests/P7-M1.md](tests/P7-M1.md) (any time; best after [tests/P2-M1.md](tests/P2-M1.md)) |
 | P7-M2 | Anti-exploit audit | 🧪 | Test with [tests/P7-M2.md](tests/P7-M2.md) after [tests/P5-M6.md](tests/P5-M6.md) |
-| P7-M3 | Mobile performance | ⏳ | Code part after P7-M4; then the developer on a phone |
-| P7-M4 | UI polish | ⏳ | Next |
+| P7-M3 | Mobile performance | ⏳ | Next: the code part; then the developer on a phone |
+| P7-M4 | UI polish | 🧪 | Test with [tests/P7-M4.md](tests/P7-M4.md) |
 | P7-M5 | Art, animation and sound | ⏳ | Developer (assets under the Group) |
 | P7-M6 | Names and story | ⏳ | With the developer |
 | P7-M7 | Daily quests, if wanted | ⏳ | Developer decides after a playtest |
 | P7-M8 | Friends playtest | ⏳ | Developer |
 | P7-M9 | Roblox requirements | ⏳ | Developer answers the forms |
 | P7-M10 | Release candidate | ⏳ | Both |
+
+## P7-M4 checklist
+
+- [x] `Shared.Ui.MessageQueue` (pure, Lune tests): notices wait in line and are never replaced,
+      feedback shows at once and pauses the notice; numbers in the new `Shared.Config.UiConfig`
+- [x] `HudController`: the message line uses the queue; new `ShowNotice` next to `ShowMessage`;
+      level up and promotion are notices; `WorldController`, `QuestController`,
+      `ClassController`, `PartyController` and `DungeonController` send events as notices and
+      refusals as feedback
+- [x] Quest log: `QuestRules.log` (pure, Lune tests) and the window in `QuestController`
+      (action `ToggleQuests`, key J, the "Quests" button)
+- [x] Settings screen: new `SettingsController` (action `ToggleSettings`, key K, the "Settings"
+      button): mouse camera speed (0.25 to 2, not saved) and the controls list
+      (`Shared.Ui.ControlsList`, pure, Lune tests)
+- [x] `Hud.MenuWindow`: a second column of menu buttons and a simple scrolling window;
+      `InputConfig.Labels` (moved from the HUD) and `InputConfig.GamepadScreenOnly`;
+      `ActionBindings.unbound` takes an ignore set
+- [x] 24 new tests (508 in total); ClientBootstrap and SETUP.md list SettingsController
+- [x] GDD v0.12.2 (§1.3, §13, §17.10, §23), test checklist in Thai ([tests/P7-M4.md](tests/P7-M4.md))
+- [ ] Developer: Studio test with tests/P7-M4.md (Test 1 on a phone emulator matters most)
 
 ## P7-M2 checklist
 

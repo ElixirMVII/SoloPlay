@@ -17,7 +17,8 @@
 	             of its first step that is not done (0 when all are done)
 	A quest already marked done is never completed again, so its reward cannot be given twice.
 
-	The client uses find() and the text helpers to show the tracker.
+	The client uses find() and the text helpers to show the tracker, and log() (P7-M4) for the
+	quest log screen.
 ]]
 
 local QuestRules = {}
@@ -58,6 +59,11 @@ export type Result = {
 	Current: string?,
 	Step: number,
 }
+
+-- P7-M4: one quest or step on the quest log screen.
+export type LogState = "Done" | "Now" | "Later"
+export type LogStep = { Text: string, State: LogState }
+export type LogEntry = { Id: string, Title: string, State: LogState, Steps: { LogStep }, Reward: Reward }
 
 local KINDS = { Flag = true, CoreSocketed = true, RankAtLeast = true, ClearedGate = true, LevelAtLeast = true }
 
@@ -251,6 +257,53 @@ function QuestRules.checkConfig(
 		end
 	end
 	return problems
+end
+
+-- P7-M4: the quest log, from the two player attributes the client has ("Quest": the current
+-- quest's Id, "" when every quest is done; "QuestStep": its step). Main quests are done in
+-- order, so the ones before the current quest are done and the ones after it are still to
+-- come. nil when the data has not loaded (or names a quest this list does not have).
+function QuestRules.log(quests: { Quest }, questId: unknown, stepIndex: unknown): { LogEntry }?
+	if type(questId) ~= "string" then
+		return nil
+	end
+	local currentIndex: number? = nil
+	if questId ~= "" then
+		for index, quest in quests do
+			if quest.Id == questId then
+				currentIndex = index
+				break
+			end
+		end
+		if not currentIndex then
+			return nil
+		end
+	end
+	local entries: { LogEntry } = {}
+	for index, quest in quests do
+		local state: LogState = if currentIndex == nil or index < currentIndex
+			then "Done"
+			elseif index == currentIndex then "Now"
+			else "Later"
+		-- A step index out of range is read as the nearest real step.
+		local step = if type(stepIndex) == "number"
+			then math.clamp(math.floor(stepIndex), 1, math.max(1, #quest.Steps))
+			else 1
+		local steps: { LogStep } = {}
+		for stepNumber, questStep in quest.Steps do
+			local stepState: LogState = if state ~= "Now"
+				then state
+				elseif stepNumber < step then "Done"
+				elseif stepNumber == step then "Now"
+				else "Later"
+			table.insert(steps, { Text = questStep.Text, State = stepState })
+		end
+		table.insert(
+			entries,
+			{ Id = quest.Id, Title = quest.Title, State = state, Steps = steps, Reward = quest.Reward }
+		)
+	end
+	return entries
 end
 
 return table.freeze(QuestRules)

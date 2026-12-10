@@ -19,8 +19,14 @@
 	    quest. Several at once are shown one after another.
 
 	Replaces WorldController's goal line (P4-M3 to P4-M5).
+
+	P7-M4: the quest log, a window opened by the "ToggleQuests" action (J on a keyboard, the
+	"Quests" button on the screen for every device). It lists the main quests: the ones done,
+	the current one with every step and its reward, and the ones still to come
+	(QuestRules.log). It shows the same two attributes as the tracker.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -28,7 +34,10 @@ local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local QuestConfig = require(ReplicatedStorage.Shared.Config.QuestConfig)
 local QuestRules = require(ReplicatedStorage.Shared.Quest.QuestRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
+local InputController = require(script.Parent.InputController)
 local HudController = require(script.Parent.HudController)
+local MenuWindow = require(script.Parent.Parent.Hud.MenuWindow)
+local Windows = require(script.Parent.Parent.Hud.Windows)
 
 local PANEL_COLOR = Color3.fromRGB(10, 12, 18)
 local TITLE_COLOR = Color3.fromRGB(255, 215, 120)
@@ -38,6 +47,13 @@ local DONE_COLOR = Color3.fromRGB(120, 230, 150)
 local PANEL_POSITION = UDim2.fromOffset(12, 42)
 local TITLE_HEIGHT = 20
 local STEP_HEIGHT = 18
+-- P7-M4: the quest log.
+local LATER_COLOR = Color3.fromRGB(150, 155, 170)
+local REWARD_COLOR = Color3.fromRGB(240, 200, 70)
+local LOG_SIZE = Vector2.new(360, 300)
+-- Same rule as the HUD: smaller on screens whose shorter side is at most this.
+local SMALL_SCREEN_MAX_AXIS = 500
+local SMALL_SCREEN_SCALE = 0.8
 
 type Completion = { Title: string, Reward: string }
 
@@ -57,6 +73,7 @@ local loaded = false
 local refreshQueued = false
 local completions: { Completion } = {}
 local showingCompletion = false
+local logWindow: MenuWindow.Window? = nil
 
 local QuestController = {}
 
@@ -84,6 +101,88 @@ local function render()
 	panel.Visible = true
 end
 
+-- P7-M4: fills the quest log from the current quest and step.
+local function renderLog()
+	local window = logWindow
+	if not window then
+		return
+	end
+	window.clear()
+	local questId, stepIndex = currentQuest()
+	local entries = QuestRules.log(quests, questId, stepIndex)
+	local list = window.list
+	if not entries then
+		MenuWindow.label(list, 1, "Your quests are still loading.", LATER_COLOR, 16, false)
+		return
+	end
+	local order = 0
+	local function add(text: string, color: Color3, size: number, bold: boolean)
+		order += 1
+		MenuWindow.label(list, order, text, color, size, bold)
+	end
+	if questId == "" then
+		add("Every main quest is done. More are coming.", DONE_COLOR, 16, true)
+	end
+	for _, entry in entries do
+		if entry.State == "Done" then
+			add(`Done · {entry.Title}`, DONE_COLOR, 15, false)
+		elseif entry.State == "Later" then
+			add(`Later · {entry.Title}`, LATER_COLOR, 15, false)
+		else
+			add(entry.Title, TITLE_COLOR, 18, true)
+			for number, step in entry.Steps do
+				if step.State == "Done" then
+					add(`  {number}. {step.Text} (done)`, DONE_COLOR, 15, false)
+				elseif step.State == "Now" then
+					add(`  {number}. {step.Text}`, STEP_COLOR, 15, true)
+				else
+					add(`  {number}. {step.Text}`, LATER_COLOR, 15, false)
+				end
+			end
+			local reward = QuestRules.describeReward(entry.Reward, materialNames, ItemConfig.MaterialOrder)
+			if reward ~= "" then
+				add(`  Reward: {reward}`, REWARD_COLOR, 15, false)
+			end
+		end
+	end
+end
+
+local function setLogOpen(open: boolean, source: InputController.Source?)
+	local window = logWindow
+	if not window then
+		return
+	end
+	if open then
+		renderLog()
+		Windows.opened("Quests")
+	end
+	window.setOpen(open)
+	if open and source == "Gamepad" then
+		-- A controller selects the close button; the list scrolls with the stick.
+		GuiService.SelectedObject = window.closeButton
+	elseif not open and window.contains(GuiService.SelectedObject) then
+		GuiService.SelectedObject = nil
+	end
+end
+
+local function sourceOf(input: InputObject): InputController.Source
+	local kind = input.UserInputType
+	if kind == Enum.UserInputType.Touch then
+		return "Touch"
+	elseif string.sub(kind.Name, 1, 7) == "Gamepad" then
+		return "Gamepad"
+	end
+	return "KeyboardMouse"
+end
+
+local function refreshScale(camera: Camera)
+	local viewport = camera.ViewportSize
+	local shortSide = math.min(viewport.X, viewport.Y)
+	if logWindow then
+		logWindow.setScale(if shortSide <= SMALL_SCREEN_MAX_AXIS then SMALL_SCREEN_SCALE else 1)
+	end
+end
+
 local function refresh()
 	refreshQueued = false
 	local questId, stepIndex = currentQuest()
@@ -92,7 +191,7 @@ local function refresh()
 		local quest = QuestRules.find(quests, questId)
 		local step = if quest then quest.Steps[stepIndex] else nil
 		if step then
-			HudController:ShowMessage(`New goal: {step.Text}`, QuestConfig.NewStepMessageSeconds)
+			HudController:ShowNotice(`New goal: {step.Text}`, QuestConfig.NewStepMessageSeconds)
 		end
 	end
 	if questId ~= nil then
@@ -100,6 +199,14 @@ local function refresh()
 	end
 	shownQuest, shownStep = questId, stepIndex
 	render()
+	-- P7-M4: the "Quests" button appears once the quest data has loaded.
+	local window = logWindow
+	if window then
+		window.setMenuVisible(questId ~= nil)
+		if window.isOpen() then
+			renderLog()
+		end
+	end
 end
 
 -- Both attributes usually change together; refresh once after them.
@@ -200,6 +307,15 @@ end
 -- Runs once at startup, before any Start(). Set up state here. Must not yield.
 function QuestController:Init()
 	panel = createPanel()
+	InputController:BindAction("ToggleQuests", function(source: InputController.Source)
+		local window = logWindow
+		if window then
+			setLogOpen(not window.isOpen(), source)
+		end
+	end)
+	Windows.register("Quests", function()
+		setLogOpen(false, nil)
+	end)
 end
 
 -- Runs once after every controller has finished Init(). Connect events and start loops here.
@@ -209,12 +325,44 @@ function QuestController:Start()
 	screenGui.ResetOnSpawn = false -- keep it after the character respawns
 	panel.Parent = screenGui
 
+	-- P7-M4: the quest log and its button, above the HUD like the other windows.
+	local logGui = Instance.new("ScreenGui")
+	logGui.Name = "QuestLog"
+	logGui.ResetOnSpawn = false
+	logGui.DisplayOrder = 5
+	logWindow = MenuWindow.create(logGui, {
+		Name = "QuestLog",
+		Title = "Quests",
+		MenuLabel = "Quests",
+		MenuRow = 0,
+		Size = LOG_SIZE,
+	}, {
+		onMenuButton = function(input: InputObject)
+			-- Like the other screen buttons: they go through the input layer (GDD §13).
+			InputController:Trigger("ToggleQuests", sourceOf(input), "QuestsButton")
+		end,
+		onClose = function()
+			setLogOpen(false, nil)
+		end,
+	})
+
 	localPlayer:GetAttributeChangedSignal("Quest"):Connect(queueRefresh)
 	localPlayer:GetAttributeChangedSignal("QuestStep"):Connect(queueRefresh)
 	Remotes.get("PlayerStateSync").OnClientEvent:Connect(onStateSync)
 	refresh()
 
-	screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	screenGui.Parent = playerGui
+	logGui.Parent = playerGui
+
+	if not workspace.CurrentCamera then
+		workspace:GetPropertyChangedSignal("CurrentCamera"):Wait()
+	end
+	local camera = workspace.CurrentCamera :: Camera
+	refreshScale(camera)
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		refreshScale(camera)
+	end)
 end
 
 return QuestController

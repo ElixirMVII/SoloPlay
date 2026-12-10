@@ -62,8 +62,8 @@ local InputController = {}
 -- Fires for every triggered action, handled or not: (actionName, source, result, inputName).
 InputController.ActionTriggered = actionTriggered
 
-local function warnUnbound(deviceName: string, bindings: { [string]: { any } })
-	for _, actionName in ActionBindings.unbound(InputConfig.Actions, bindings) do
+local function warnUnbound(deviceName: string, bindings: { [string]: { any } }, ignore: { [string]: boolean }?)
+	for _, actionName in ActionBindings.unbound(InputConfig.Actions, bindings, ignore) do
 		warn(`[VOIDRA][Input] {actionName} has no {deviceName} binding in InputConfig`)
 	end
 end
@@ -104,7 +104,7 @@ function InputController:Init()
 	keyboardMouseLookup = ActionBindings.build(InputConfig.Actions, InputConfig.KeyboardMouse, "KeyboardMouse")
 	gamepadLookup = ActionBindings.build(InputConfig.Actions, InputConfig.Gamepad, "Gamepad")
 	warnUnbound("KeyboardMouse", InputConfig.KeyboardMouse)
-	warnUnbound("Gamepad", InputConfig.Gamepad)
+	warnUnbound("Gamepad", InputConfig.Gamepad, InputConfig.GamepadScreenOnly)
 end
 
 -- Runs once after every controller has finished Init(). Connect events and start loops here.

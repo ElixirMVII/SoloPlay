@@ -48,7 +48,7 @@ local function refresh()
 		shownName = name
 		if name ~= "" then
 			local text = if safe then `Entering {name} · Safe zone` else `Entering {name}`
-			HudController:ShowMessage(text, WorldConfig.EnterMessageSeconds)
+			HudController:ShowNotice(text, WorldConfig.EnterMessageSeconds)
 		end
 	end
 end

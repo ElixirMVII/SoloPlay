@@ -50,4 +50,9 @@ test("unbound is empty when every action has a key", function()
 	equal(#missing, 0, "missing count")
 end)
 
+test("unbound leaves out the actions in the ignore set (P7-M4)", function()
+	local missing = ActionBindings.unbound(ACTIONS, { Dodge = { "Q" } }, { BasicAttack = true })
+	equal(table.concat(missing, ","), "Skill1", "missing")
+end)
+
 Harness.finish("ActionBindings")

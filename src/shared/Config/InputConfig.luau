@@ -28,11 +28,32 @@ InputConfig.Actions = table.freeze({
 	"ToggleParty",
 	-- Opens and closes the Monster Core screen (P4-M4).
 	"ToggleCores",
+	-- Opens and closes the quest log (P7-M4).
+	"ToggleQuests",
+	-- Opens and closes the Settings screen (P7-M4).
+	"ToggleSettings",
+})
+
+-- The word shown to the player for each action (HUD messages, the Settings controls list).
+InputConfig.Labels = table.freeze({
+	BasicAttack = "Attack",
+	Dodge = "Dodge",
+	Skill1 = "Skill",
+	Skill2 = "Skill 2",
+	LockTarget = "Lock target",
+	CycleTarget = "Next target",
+	ToggleStats = "Stats",
+	ToggleInventory = "Bag",
+	ToggleParty = "Party",
+	ToggleCores = "Cores",
+	ToggleQuests = "Quests",
+	ToggleSettings = "Settings",
 })
 
 -- Keyboard and mouse. Keys Roblox already uses are avoided:
 --   W A S D / arrows (move), Space (jump), Shift (Shift Lock), I / O and mouse wheel (zoom),
 --   right mouse (turn camera), Tab (player list), / (chat), Esc (menu), 1-9 and ` (backpack).
+-- F and G are the Gate prompts' keys (DungeonConfig.Gate).
 -- Mouse buttons are Enum.UserInputType values; keys are Enum.KeyCode values.
 local keyboardMouse: { [string]: { EnumItem } } = {
 	BasicAttack = { Enum.UserInputType.MouseButton1 },
@@ -45,6 +66,8 @@ local keyboardMouse: { [string]: { EnumItem } } = {
 	ToggleInventory = { Enum.KeyCode.B },
 	ToggleParty = { Enum.KeyCode.P },
 	ToggleCores = { Enum.KeyCode.V },
+	ToggleQuests = { Enum.KeyCode.J }, -- P7-M4
+	ToggleSettings = { Enum.KeyCode.K }, -- P7-M4
 }
 InputConfig.KeyboardMouse = table.freeze(keyboardMouse)
 
@@ -68,6 +91,14 @@ local gamepad: { [string]: { EnumItem } } = {
 	ToggleCores = { Enum.KeyCode.ButtonL3 },
 }
 InputConfig.Gamepad = table.freeze(gamepad)
+
+-- P7-M4: actions with no controller button (every button is taken). A controller reaches
+-- their screen buttons with Roblox's UI selection (the Select / View button); InputController
+-- does not warn about them.
+InputConfig.GamepadScreenOnly = table.freeze({
+	ToggleQuests = true,
+	ToggleSettings = true,
+})
 
 export type TouchButton = {
 	Label: string,
@@ -102,6 +133,9 @@ local screenButtonActions: { [string]: boolean } = {
 	ToggleParty = true,
 	-- The "Cores" button at the top of the bag (P4-M4).
 	ToggleCores = true,
+	-- The "Quests" and "Settings" buttons (P7-M4).
+	ToggleQuests = true,
+	ToggleSettings = true,
 }
 
 InputConfig.Touch = table.freeze({

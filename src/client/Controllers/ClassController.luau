@@ -167,7 +167,7 @@ local function onStateSync(kind: unknown, payload: unknown)
 		local class = if type(payload) == "table" then (payload :: { [string]: unknown }).Class else nil
 		if isShortText(class) then
 			local name = ClassRules.displayName(classes, class :: string)
-			HudController:ShowMessage(`{name} unlocked! Choose it at the Trainer in the Hub.`, UNLOCK_MESSAGE_SECONDS)
+			HudController:ShowNotice(`{name} unlocked! Choose it at the Trainer in the Hub.`, UNLOCK_MESSAGE_SECONDS)
 		end
 	end
 end

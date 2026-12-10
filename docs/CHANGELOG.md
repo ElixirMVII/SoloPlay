@@ -5,6 +5,19 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Changed: P7-M4 UI polish
+- Messages at the top of the screen no longer cut each other off. Things that happened (level
+  up, promotion, entering an area, a new quest goal, party and dungeon events) are shown in
+  gold and wait their turn; quick answers to what you just did ("Skill is not ready") show at
+  once and the gold message comes back after them.
+- New quest log: press J or the "Quests" button to see the quests you have done, every step of
+  the current quest with its reward, and the quests still to come.
+- New Settings screen: press K or the "Settings" button to change the mouse camera speed and to
+  see every control for keyboard and controller. The speed is not saved yet: it starts at 1x
+  on every visit.
+- No server change and no change to saved data. 24 new unit tests (508 in total). New Thai
+  test checklist `docs/tests/P7-M4.md`.
+
 ### Changed: P7-M2 Anti-exploit checks
 - Flying is caught: a character that stays high above the ground without falling is pulled back
   to where it last stood.

@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.12.1
+**Document version:** 0.12.2
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -139,6 +139,9 @@ original worldbuilding, enemies, quests, and visual identity.
   (`docs/tests/P7-M1.md`). P7-M2 is written: flying and walking through
   walls are pulled back, attacks and revives check the position first,
   and every remote that changes a profile is fuzzed (`docs/tests/P7-M2.md`).
+  P7-M4 is written: messages wait their turn on one line, a quest log
+  and a Settings screen (`docs/tests/P7-M4.md`). Next: the code part of
+  P7-M3.
 
 ------------------------------------------------------------------------
 
@@ -1206,6 +1209,11 @@ MVP interface:
   short, solo / bot choice [P3]
 - Monster Core socket screen [P4-M4: the bag's "Cores" button or `V`];
   crafting and selling screens [P5]
+- [P7-M4] One message line at the top: notices (something happened)
+  wait their turn and are never replaced; feedback (an answer to the
+  player's own action) shows at once and pauses the notice
+- [P7-M4] Quest log (`J` or the "Quests" button) and Settings screen
+  (`K` or the "Settings" button: mouse camera speed, the controls list)
 
 **PC and mobile have equal priority.** From Phase 1:
 
@@ -2084,6 +2092,10 @@ exploit and replication bugs found in the tests are fixed first.
 | Attacks and revives (P7-M2) | `MovementService:CheckNow` before every attack and skill (not the dodge) and every revive check; a character pulled back is refused (`PulledBack`) or counts as too far | Closes the gap between two regular checks: teleport, hit (or revive), teleport back |
 | Remote fuzzing (P7-M2) | A Lune test sends 3,000+ bad and random values through each remote's checks and rules (every remote that changes a profile); the Studio half is a client snippet that fires junk at all six request remotes (`docs/tests/P7-M2.md`) | The handlers need Roblox; their checks and rules are pure and fully covered |
 | Kicks and bans | **Still none**: every movement check logs and pulls back only | False positives must be measured in real play first (P7-M8) |
+| Message line (P7-M4) | **One line** at the top (`Shared.Ui.MessageQueue`). Notices (level up, promotion, entering an area, a new quest goal, party and run events) wait in line and are never replaced; while others wait each shows at most 2.5 s; at most 5 wait (the oldest waiting one is dropped); a repeat of a waiting notice is dropped. Feedback (refusals, cooldowns, lock messages) shows at once, replaces older feedback and pauses the notice, which comes back with the time it had left (at least 1 s) | A second line would sit on the dungeon run banner; pausing keeps both kinds readable without losing a notice |
+| Quest log (P7-M4) | A window built on the client from the two quest attributes and `QuestConfig` (`QuestRules.log`): done quests, the current quest with every step and its reward, and the quests still to come (titles only). No server change | Main quests are done in order, so the attributes already say everything |
+| Settings (P7-M4) | Mouse camera speed (`UserInputService.MouseDeltaSensitivity`, 0.25 to 2 in steps of 0.25, starts at 1 each visit) and a controls list read from `InputConfig`. **Not saved**: saving needs a profile version 7 and a remote, for one number. Phones and controllers use Roblox's own Camera Sensitivity setting | Roblox's menu already covers touch and controller camera speed; saving can come later if players ask |
+| New menu buttons (P7-M4) | "Quests" and "Settings" are a second column left of "Stats" and "Bag"; keys `J` and `K`. No controller button (all are taken): a controller reaches them with Roblox's UI selection (Select / View) | Above "Party" the buttons would leave the screen on small phones; below "Stats" they would sit on the touch buttons |
 
 | # | Milestone | Who | Done when |
 |---|---|---|---|
@@ -2255,6 +2267,18 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.12.2
+- P7-M4: **UI polish** (§13, §17.10). The HUD message line goes through
+  `Shared.Ui.MessageQueue`: notices wait their turn and are never
+  replaced, feedback shows at once and pauses the notice
+  (`HudController:ShowNotice` next to `ShowMessage`). A quest log
+  (`QuestRules.log`, `J` or the "Quests" button) and a Settings screen
+  (`SettingsController`: mouse camera speed, the controls list from
+  `InputConfig`). New shared modules `UiConfig`, `MessageQueue` and
+  `ControlsList`, a second column of menu buttons (`Hud.MenuWindow`). No
+  server change and no change to saved data. Decided (recommended
+  option): one message line, settings not saved. §1.3, §13, §17.10.
 
 ### v0.12.1
 - P7-M2: **anti-exploit audit** (§17.10). `MovementService` now catches
