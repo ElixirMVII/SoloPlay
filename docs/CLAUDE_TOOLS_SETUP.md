@@ -12,11 +12,14 @@
 | 2 | **Roblox Studio MCP** (มีในตัว Studio) | Claude กด Play, รันคำสั่งทดสอบ, อ่าน Output ใน Studio เองได้ | สูงสุด | 10 นาที |
 | 3 | **เปิดเว็บเอกสาร Roblox ให้ cloud session** | Claude ตรวจ API จากเอกสารทางการได้เอง | สูง | 3 นาที |
 | 4 | **luau-lsp ใน VS Code** | เห็นจุดที่โค้ดผิด type เป็นเส้นแดง แล้วส่งให้ Claude แก้ | กลาง | 10 นาที |
-| 5 | **Blender MCP** | Claude ช่วยทำโมเดล 3D แบบง่าย (low-poly) | ต่ำ: ทำตอนเริ่มทำงานภาพจริง | 20 นาที |
+| 5 | **Blender MCP** | Claude ช่วยทำโมเดล 3D แบบง่าย (low-poly) | กลาง: ทำได้เลยถ้าอยากเริ่มทำโมเดล | 20 นาที |
 | 6 | Figma | ออกแบบหน้าจอ UI | เชื่อมไว้แล้ว ไม่ต้องทำอะไร | – |
 | 7 | Roblox Open Cloud API key | อัปโหลดหรือ publish อัตโนมัติ | **ยังไม่ต้องทำ** | – |
+| 8 | **กติกาใช้ AI หลายตัว** | ไม่ให้ AI แก้ไฟล์ชนกัน และไม่ให้ข้อมูลหลุด | **อ่านก่อนข้อ 9–10** | 5 นาที |
+| 9 | **Codex** (ฟรี) | AI ตัวที่สองช่วยตรวจโค้ด (review) และตอบคำถาม | กลาง | 15 นาที |
+| 10 | **Antigravity** (ฟรี) | AI ตัวที่สามช่วยตรวจโค้ดและตอบคำถาม | กลาง | 15 นาที |
 
-**ลำดับที่แนะนำ:** ข้อ 3 (ง่ายสุด) → ข้อ 1 → ข้อ 2 → ข้อ 4 ส่วนข้อ 5 รอไว้ก่อน
+**ลำดับที่แนะนำ:** ข้อ 3 (ง่ายสุด) → ข้อ 1 → ข้อ 2 → ข้อ 4 แล้วค่อยทำข้อ 8 → 9 → 10 และข้อ 5 ตามต้องการ
 
 Skill หรือปลั๊กอินที่ต้องซื้อเพิ่ม: **ไม่มี** กฎการทำงานทั้งหมดอยู่ใน [CLAUDE.md](../CLAUDE.md) แล้ว
 Claude Code บนเครื่องคุณจะอ่านไฟล์นี้เองทุกครั้ง
@@ -34,7 +37,8 @@ Claude Code บนเครื่องคุณจะอ่านไฟล์�
 5. **ใช้ place ทดสอบ (VOIDRA Dev) เท่านั้น** ห้ามเปิด place ที่เปิดให้คนเล่นจริงตอนเชื่อม AI
 6. **อ่านก่อนกดอนุมัติทุกครั้ง** Claude Code จะถามก่อนรันคำสั่ง ถ้าไม่เข้าใจให้กด No แล้วถาม
    ห้ามเปิดโหมดข้ามการขออนุญาต (`--dangerously-skip-permissions` หรือ "bypass permissions")
-7. **ปิดการเชื่อมต่อเมื่อเลิกใช้** (Studio MCP และ Blender MCP)
+7. **ปิดการเชื่อมต่อเมื่อเลิกใช้** (Studio MCP, Blender MCP และสวิตช์ Quick connect ของ Codex และ Antigravity)
+8. **ให้ AI แก้ไฟล์ทีละตัว** และให้ commit หรือ push แค่ Claude (ส่วนที่ 8)
 
 ---
 
@@ -107,7 +111,7 @@ Claude Code บนเครื่องคุณ **จำแชทใน cloud �
 
 ### 1.7 ทำงานสองที่พร้อมกัน (cloud กับเครื่องคุณ)
 
-- **อย่าให้สองที่แก้โค้ดพร้อมกัน** ทำทีละที่
+- **อย่าให้สองที่แก้โค้ดพร้อมกัน** ทำทีละที่ (รวมถึง Codex และ Antigravity ดูส่วนที่ 8)
 - ก่อนเริ่มงานที่ไหน ให้ **Pull** ก่อนเสมอ เลิกงานแล้วให้ commit และ push (Claude ทำให้ได้ ต้องอนุมัติก่อน)
 - ทั้งสองที่ใช้ branch `claude/new-session-vbv0uq` เหมือนกัน
 
@@ -159,6 +163,7 @@ Claude Code บนเครื่องคุณ **จำแชทใน cloud �
 
 1. ในหน้าเดียวกัน กดขยายหัวข้อ **Quick connect**
 2. **ปิดสวิตช์ของ AI ตัวอื่นที่ไม่ได้ใช้** (เช่น Antigravity, ChatGPT (codex), Visual Studio Code) ให้เหลือแค่ Claude Code
+   (ถ้าวันไหนจะให้ Codex หรือ Antigravity เทสแทน ดูข้อ 9.4 และ 10.4)
 3. แถว **Claude Code CLI ›** ไม่มีสวิตช์ ให้กดเข้าไป Studio จะแสดงคำสั่ง `claude mcp add ...` ให้คัดลอก
    (ตอนเขียนเป็นแบบนี้ แต่ให้ใช้ตามที่หน้าจอ Studio ของคุณแสดง):
 
@@ -204,7 +209,7 @@ claude mcp list
 
 - AI **แก้ place ได้จริง** และตามเอกสารของ Roblox เข้าถึงได้ **ทุก place ที่บัญชีคุณเปิดใน Studio ได้**
   ไม่ใช่แค่ place ที่เปิดอยู่ จึงต้องใช้แค่ VOIDRA Dev, publish เก็บไว้ก่อนเริ่ม (ข้อ 2.1)
-  และเปิด Quick connect แค่ Claude Code ตัวเดียว
+  และให้ AI ใช้ Studio **ทีละตัว** (ตัวที่ไม่ได้เทสให้ปิดสวิตช์ Quick connect ไว้)
 - ปิด **auto mode** ใน Claude Code (Shift+Tab) ให้ถามก่อนใช้เครื่องมือของ Studio ทุกครั้ง
 - ระหว่างที่เปิด MCP อยู่ **อย่าเปิด place ของคนอื่น** หรือ place ที่เปิดให้คนเล่นจริง
 - เลิกใช้แล้วให้ **ปิดสวิตช์ Enable Studio as MCP server**
@@ -272,7 +277,7 @@ devforum.roblox.com
 
 ---
 
-## ส่วนที่ 5: Blender MCP (ยังไม่ต้องทำ รอตอนทำโมเดลจริง)
+## ส่วนที่ 5: Blender MCP (ทำได้เมื่อพร้อมเริ่มทำโมเดล)
 
 **ได้อะไร:** Claude สั่ง Blender สร้างโมเดลได้ **บอกตรงๆ ว่า** ผมทำโมเดลง่ายๆ แบบ low-poly ได้ดี
 เช่นตึก graybox, ลังไม้, อาวุธทรงง่าย แต่ตัวละครหรืองานอาร์ตละเอียดยังทำได้ไม่ดีเท่าคนทำ
@@ -291,7 +296,8 @@ devforum.roblox.com
    ```
 
    แล้วปิด PowerShell แล้วเปิดใหม่
-3. เพิ่ม Blender MCP ให้ Claude Code พร้อมเปิดโหมดปลอดภัยและปิดการส่งข้อมูลการใช้งาน:
+3. เพิ่ม Blender MCP ให้ Claude Code พร้อมเปิดโหมดปลอดภัยและปิดการส่งข้อมูลการใช้งาน
+   **รันในโฟลเดอร์โปรเจกต์** แบบเดียวกับข้อ 2.3 (GitHub Desktop → Open in Command Prompt → `powershell`):
 
    ```powershell
    claude mcp add --env BLENDER_MCP_SAFE_MODE=1 --env DISABLE_TELEMETRY=true blender -- uvx mcp-for-blender
@@ -312,6 +318,16 @@ devforum.roblox.com
 2. กด **Connect to Claude** (ถ้ามีปุ่ม **Start MCP Server** ให้กดก่อน)
 3. ใน Claude Code พิมพ์ `/mcp` ต้องเห็น `blender` และสถานะเชื่อมต่อแล้ว
 
+**ถ้า `/mcp` ขึ้น `spawn uvx ENOENT` หรือเชื่อมไม่ได้:** Windows บางเครื่องต้องรันผ่าน `cmd /c`
+ให้รันในโฟลเดอร์โปรเจกต์:
+
+```powershell
+claude mcp remove blender
+claude mcp add --env BLENDER_MCP_SAFE_MODE=1 --env DISABLE_TELEMETRY=true blender -- cmd /c uvx mcp-for-blender
+```
+
+แล้วปิด Claude Code (`/exit`) แล้วเปิดใหม่
+
 ### 5.3 ความปลอดภัยของ Blender MCP
 
 - **Save งานก่อนทุกครั้ง** และใช้ไฟล์สำเนา เพราะ AI รันโค้ดที่แก้หรือลบของในไฟล์ได้
@@ -320,6 +336,7 @@ devforum.roblox.com
 - อย่าเปิดไฟล์ `.blend` จากคนที่ไม่รู้จักระหว่างที่เปิด add-on
 - ถ้า Windows ขึ้น error 4551 (Smart App Control บล็อก) ให้ส่งข้อความ error มาให้ Claude ดู อย่าปิด Smart App Control เอง
 - เลิกใช้แล้วให้ปิด Blender หรือกดหยุด server ในแท็บ MCP for Blender
+- เชื่อม Blender กับ **Claude Code ตัวเดียว** ไม่ต้องเชื่อมกับ Codex หรือ Antigravity
 
 ### 5.4 เอาโมเดลเข้า Roblox
 
@@ -349,12 +366,143 @@ Export จาก Blender เป็น `.fbx` → ใน Studio ใช้ **3D Im
 
 ---
 
+## ส่วนที่ 8: กติกาใช้ AI หลายตัวในโปรเจกต์เดียว
+
+AI ทุกตัวทำงานในโฟลเดอร์ `C:\Dev\SoloPlay` เดียวกัน ถ้าแก้ไฟล์พร้อมกัน งานจะชนกันหรือหาย จึงแบ่งหน้าที่แบบนี้:
+
+| AI | หน้าที่ | แก้ไฟล์ได้ไหม |
+|---|---|---|
+| Claude Code (เครื่องคุณ) | ตัวหลัก: เขียน milestone, เทสใน Studio, commit และ push | ได้ |
+| Claude (cloud session) | เขียน milestone ตอนที่ Claude Code ในเครื่องไม่ได้ทำงาน | ได้ (ทีละที่) |
+| Codex (ฟรี) | ตรวจโค้ด (review), อธิบายโค้ด, ความเห็นที่สอง | **อ่านอย่างเดียว** เว้นแต่คุณสั่ง |
+| Antigravity (ฟรี) | ตรวจโค้ด, ตอบคำถาม, ความเห็นที่สาม | **อ่านอย่างเดียว** เว้นแต่คุณสั่ง |
+| Blender MCP | ให้ Claude Code ทำโมเดล 3D low-poly | ไม่แตะโค้ด |
+
+### 8.1 กติกา
+
+1. **แก้ไฟล์ได้ทีละตัว** ก่อนให้ตัวไหนแก้ ให้ดูใน GitHub Desktop ว่าแท็บ **Changes เป็น 0** (ไม่มีงานค้างของตัวอื่น)
+2. **Codex และ Antigravity ไม่ commit และไม่ push** ถ้าสั่งให้มันแก้ไฟล์ ให้ Claude Code ตรวจ
+   และรัน `tools/check.sh` ก่อน แล้วให้ Claude Code เป็นคน commit
+3. **ใช้ Studio ทีละตัว** ตัวที่ไม่ได้เทสให้ปิดสวิตช์ Quick connect ของมัน งานตรวจโค้ดไม่ต้องใช้ Studio
+4. Codex และ Antigravity ไม่อ่าน `CLAUDE.md` เอง จึงมีไฟล์ [AGENTS.md](../AGENTS.md) ที่บอกให้ทำตามกฎเดียวกัน
+   (ทั้งสองตัวอ่านไฟล์นี้เองเมื่อเปิดโฟลเดอร์โปรเจกต์)
+5. แพ็กเกจฟรีมีโควตาจำกัด และ OpenAI กับ Google เปลี่ยนเงื่อนไขได้ตลอด ใช้กับงานตรวจและคำถาม
+   **ไม่ต้องจ่ายเงินเพิ่ม** ถ้าขึ้นว่าต้องอัปเกรด ให้หยุดใช้ตัวนั้นไปก่อน
+
+### 8.2 ความปลอดภัยของข้อมูล
+
+- ใช้ **บัญชีส่วนตัว** (ChatGPT, Google) ห้ามใช้บัญชีบริษัทหรือ Google Workspace ของบริษัท และเปิด 2-Step Verification
+- **ล็อกอินด้วยบัญชีเท่านั้น ไม่ใช้ API key** ถ้ามีตัวเลือก API key ให้ข้าม
+- **ไม่ต้องให้สิทธิ์ GitHub** กับ Codex หรือ Antigravity ถ้ามันขอเชื่อม GitHub ให้กดข้าม
+  (Claude Code และ GitHub Desktop ทำเรื่อง push ให้อยู่แล้ว)
+- **เปิดแค่โฟลเดอร์ `C:\Dev\SoloPlay`** ห้ามเปิดทั้งไดรฟ์ `C:\` หรือโฟลเดอร์ผู้ใช้ทั้งหมด
+- repo นี้เป็น public อยู่แล้ว การให้ AI อ่านโค้ดจึงไม่ทำให้ข้อมูลหลุดเพิ่ม แต่ **ห้ามวาง** รหัสผ่าน, cookie,
+  API key, อีเมล, ชื่อ Roblox หรือ UserId ในแชทของ AI ทุกตัว
+- ChatGPT: **Settings → Data Controls** → ปิด **Improve the model for everyone** ถ้าไม่อยากให้นำแชทไปฝึกโมเดล
+- Antigravity: ดูในหน้า Settings ว่ามีตัวเลือกส่งข้อมูลการใช้งาน (telemetry) หรือให้นำข้อมูลไปปรับปรุงโมเดลไหม ถ้ามีให้ปิด
+- **ห้ามเปิดโหมดที่ข้ามการขออนุมัติ:** Codex ห้ามเลือก **Full access**, Antigravity ห้ามเลือก **Turbo**
+
+### 8.3 ตัวอย่างคำสั่งสำหรับ Codex หรือ Antigravity
+
+```text
+อ่าน AGENTS.md และ CLAUDE.md ก่อน แล้ว review commit ล่าสุด (git show HEAD)
+หา bug, จุดที่ไม่ตรวจ payload ของ remote และจุดที่ผิดกฎใน CLAUDE.md
+ห้ามแก้ไฟล์ ตอบเป็นภาษาไทย บอกชื่อไฟล์และบรรทัด
+```
+
+แล้วคัดลอกผลไปให้ Claude Code พิจารณาแก้ (AI แต่ละตัวอาจชี้ผิดได้ ให้ Claude Code ตรวจซ้ำก่อนแก้)
+
+---
+
+## ส่วนที่ 9: Codex (ฟรี)
+
+**ได้อะไร:** AI ของ OpenAI ช่วยตรวจโค้ดและอธิบายโค้ด ตามหน้าราคาทางการ Codex มีให้ใน ChatGPT Free และ Go
+แต่ **Codex Cloud** (ทำงานบน cloud และเชื่อม GitHub) ไม่มีในแพ็กเกจฟรี ซึ่งเราไม่ต้องใช้อยู่แล้ว
+โควตาของแพ็กเกจฟรีไม่ได้ประกาศเป็นตัวเลข
+
+### 9.1 ติดตั้ง
+
+1. เปิดหน้าทางการ <https://developers.openai.com/codex/app/windows> แล้วกดดาวน์โหลดจาก **Microsoft Store**
+   (ตรวจว่าผู้พัฒนาเป็น **OpenAI**) ห้ามโหลดจากเว็บอื่น
+2. เปิดแอป → **Sign in with ChatGPT** → ล็อกอินบัญชีส่วนตัว
+3. เลือกโฟลเดอร์โปรเจกต์ `C:\Dev\SoloPlay` เท่านั้น
+
+ถ้าอยากใช้ใน VS Code แทน: แท็บ Extensions → ค้นหา **Codex** → ตรวจว่าผู้พัฒนาเป็น **OpenAI** → Install
+→ Sign in with ChatGPT → **File → Open Folder** → `C:\Dev\SoloPlay`
+
+### 9.2 ตั้งค่าความปลอดภัย
+
+1. ใต้ช่องพิมพ์ของ Codex เลือก **Ask for approval** (Codex ต้องถามก่อนทำสิ่งที่อยู่นอกขอบเขตที่อนุญาต)
+2. **ห้ามเลือก Full access** เอกสารของ OpenAI เตือนว่าโหมดนี้ไม่ได้จำกัดอยู่แค่โฟลเดอร์โปรเจกต์
+3. (แนะนำ) ให้ Codex อ่านอย่างเดียวเป็นค่าเริ่มต้น: เปิด Notepad แล้วเปิดไฟล์
+   `%USERPROFILE%\.codex\config.toml` (ถ้าไม่มีให้สร้างใหม่) ใส่สองบรรทัดนี้แล้ว Save:
+
+   ```toml
+   sandbox_mode = "read-only"
+   approval_policy = "on-request"
+   ```
+
+   Codex จะอ่านไฟล์ได้ แต่ต้องขออนุมัติก่อนแก้ไฟล์หรือรันคำสั่ง (อ่านก่อนกดทุกครั้ง)
+
+### 9.3 ตรวจว่า Codex อ่านกฎแล้ว
+
+พิมพ์ใน Codex: `สรุปกฎใน AGENTS.md เป็นภาษาไทย 5 ข้อ ห้ามแก้ไฟล์`
+- [ ] Codex ตอบได้ว่าเป็นตัวช่วยตรวจโค้ด, อ่านอย่างเดียว, ไม่ commit และไม่ push
+
+### 9.4 ให้ Codex ใช้ Studio (ไม่จำเป็น)
+
+ใช้เฉพาะวันที่อยากให้ Codex เทสแทน Claude Code และ Claude Code ไม่ได้เทสอยู่:
+Studio → Assistant → **⋯ → Manage MCP Servers** → **Quick connect** → เปิดสวิตช์ **ChatGPT (codex)**
+แล้วปิดและเปิด Codex ใหม่ เลิกใช้แล้ว **ปิดสวิตช์** ทุกครั้ง กฎข้อ 2.6 ใช้กับ Codex ด้วย
+
+ลิงก์ทางการ: <https://developers.openai.com/codex/pricing>,
+<https://developers.openai.com/codex/agent-approvals-security>
+
+---
+
+## ส่วนที่ 10: Antigravity (ฟรี)
+
+**ได้อะไร:** โปรแกรมเขียนโค้ดของ Google ที่มี AI (Gemini) ในตัว ใช้ช่วยตรวจโค้ดและตอบคำถาม
+แพ็กเกจส่วนตัวใช้ฟรีแต่มีโควตา
+
+### 10.1 ติดตั้ง
+
+1. เปิดเว็บทางการ <https://antigravity.google> แล้วกด **Download** (ห้ามโหลดจากเว็บอื่น) ติดตั้งตามค่าเริ่มต้น
+2. เปิดโปรแกรม → ล็อกอิน **บัญชี Google ส่วนตัว** (ถ้าถามว่าจะ import ค่าจาก VS Code ให้ข้ามได้)
+3. **File → Open Folder** → `C:\Dev\SoloPlay` เท่านั้น
+
+### 10.2 ตั้งค่าความปลอดภัย
+
+1. **Settings → General → Global Permissions → Permission Preset** เลือก **Request Review**
+   (ค่าเริ่มต้นและปลอดภัยที่สุด: คำสั่งรันใน sandbox ที่เห็นแค่โฟลเดอร์โปรเจกต์ ถ้าจะทำนอกนั้นต้องถามก่อน)
+2. **ห้ามเลือก Turbo** เพราะปิด sandbox เข้าถึงไฟล์ทั้งเครื่อง และใช้เว็บกับ MCP ได้โดยไม่ถาม
+3. ปล่อยให้การเปิดเว็บและ MCP เป็น **Ask** (ค่าเริ่มต้น) อย่าเปลี่ยนเป็น Allow
+4. มีคนรายงานในฟอรัมของ Google ว่ารายการ allow list ของคำสั่งบางครั้งทำงานไม่ตรงที่ตั้งไว้
+   จึงไม่ต้องตั้ง allow list ให้อ่านแล้วกดอนุมัติเองทีละครั้ง
+5. ถ้ามันชวนให้ติดตั้ง extension ของ Chrome เพื่อให้ AI คุมเบราว์เซอร์ ให้ข้ามไป งานนี้ไม่ต้องใช้
+
+### 10.3 ตรวจว่า Antigravity อ่านกฎแล้ว
+
+Antigravity อ่าน `AGENTS.md` ในโฟลเดอร์ที่เปิดเอง พิมพ์ในช่องแชทของ agent:
+`สรุปกฎใน AGENTS.md เป็นภาษาไทย 5 ข้อ ห้ามแก้ไฟล์`
+- [ ] ตอบได้ว่าเป็นตัวช่วยตรวจโค้ด, อ่านอย่างเดียว, ไม่ commit และไม่ push
+
+### 10.4 ให้ Antigravity ใช้ Studio (ไม่จำเป็น)
+
+เหมือนข้อ 9.4 แต่เปิดสวิตช์ **Antigravity** ใน Quick connect แล้วเปิด Antigravity ใหม่
+เลิกใช้แล้ว **ปิดสวิตช์** ทุกครั้ง
+
+ลิงก์ทางการ: <https://antigravity.google/docs/permissions>, <https://antigravity.google/docs/rules>
+
+---
+
 ## สิ่งที่ไม่ต้องทำ และห้ามทำ
 
 - ไม่ต้องซื้อปลั๊กอิน, skill หรือบริการเสริมใดๆ
 - ห้ามติดตั้งปลั๊กอิน "Roblox AI" จาก Toolbox หรือเว็บที่ไม่รู้ที่มา ใช้ MCP ที่มากับ Studio เท่านั้น
 - ห้ามให้ AI เชื่อมกับ place ที่เปิดให้คนเล่นจริง หรือบัญชีที่มีเกมจริง
-- ห้ามส่ง cookie, รหัสผ่าน หรือรหัส 2FA ให้ใคร รวมถึง Claude
+- ห้ามส่ง cookie, รหัสผ่าน หรือรหัส 2FA ให้ใคร รวมถึง Claude, Codex และ Antigravity
+- ห้ามเปิดโหมดข้ามการขออนุมัติของ AI ทุกตัว (Claude Code: bypass permissions, Codex: Full access, Antigravity: Turbo)
 
 ---
 
@@ -368,7 +516,11 @@ Export จาก Blender เป็น `.fbx` → ใน Studio ใช้ **3D Im
 ส่วนที่ 2 Studio MCP: claude mcp list ขึ้น Connected: ใช่ / ไม่ใช่
           ลองให้ Claude รัน status แล้ว: ได้ / ไม่ได้ (ข้อความ: ______)
 ส่วนที่ 4 luau-lsp: ติดตั้งแล้ว / ยังไม่ทำ  จำนวน Problems: ______
-ส่วนที่ 5 Blender MCP: ยังไม่ทำ (ตามแผน)
+ส่วนที่ 5 Blender MCP: ทำแล้ว / ยังไม่ทำ  /mcp ขึ้น blender เชื่อมแล้ว: ใช่ / ไม่ใช่
+ส่วนที่ 9 Codex: ติดตั้งแล้ว (แอป / VS Code) / ยังไม่ทำ  เลือก Ask for approval แล้ว: ใช่ / ไม่ใช่
+          สรุปกฎใน AGENTS.md ได้: ใช่ / ไม่ใช่
+ส่วนที่ 10 Antigravity: ติดตั้งแล้ว / ยังไม่ทำ  Permission Preset = Request Review: ใช่ / ไม่ใช่
+          สรุปกฎใน AGENTS.md ได้: ใช่ / ไม่ใช่
 ```
 
 ## แหล่งอ้างอิง
@@ -380,3 +532,9 @@ Export จาก Blender เป็น `.fbx` → ใน Studio ใช้ **3D Im
 - ประกาศ Studio MCP ในตัว: <https://devforum.roblox.com/t/assistant-updates-studio-built-in-mcp-server-and-playtest-automation/4474643>
 - luau-lsp: <https://github.com/JohnnyMorganz/luau-lsp>
 - Blender MCP: <https://github.com/ahujasid/mcp-for-blender>
+- Codex บน Windows: <https://developers.openai.com/codex/app/windows>
+- ราคาและแพ็กเกจของ Codex: <https://developers.openai.com/codex/pricing>
+- Codex การอนุมัติและความปลอดภัย: <https://developers.openai.com/codex/agent-approvals-security>
+- Codex ไฟล์ตั้งค่า: <https://developers.openai.com/codex/config-basic>
+- Antigravity สิทธิ์ของ agent: <https://antigravity.google/docs/permissions>
+- Antigravity ไฟล์กฎ (AGENTS.md): <https://antigravity.google/docs/rules>

@@ -130,6 +130,16 @@ rotate the secret and rewrite history, not just to delete the file.
 API keys (e.g. Roblox Open Cloud) are never pasted in chat or stored in the
 repository. Cloud sessions use the environment's network secrets.
 
+## Other AI agents
+
+- Codex and Antigravity read `AGENTS.md`, which points them to this file.
+- Claude Code is the main agent: it writes milestones, runs Studio tests,
+  commits and pushes. The others review and answer questions, read only.
+- Only one agent edits files at a time. Before editing, check that
+  `git status` is clean; if another agent left changes, ask the developer.
+- Review notes from other agents are suggestions: check them before acting.
+- Setup guide: `docs/CLAUDE_TOOLS_SETUP.md` sections 8–10.
+
 ## Git
 
 - Push only to the branch the session was told to use.

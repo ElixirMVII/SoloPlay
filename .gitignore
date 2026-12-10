@@ -15,6 +15,12 @@ sourcemap.json
 *.key
 secrets/
 
+# Local AI tool settings (may hold paths, keys or personal details)
+.claude/settings.local.json
+.codex/
+.gemini/
+.agents/mcp_config.json
+
 # OS and editor files
 .DS_Store
 Thumbs.db
