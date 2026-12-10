@@ -21,7 +21,7 @@ while the Phase 1–6 tests wait.
 | P7-M2 Anti-exploit audit | Flying and walking through walls caught; attacks and revives check the position first; every remote fuzzed | tests/P7-M2.md | ⏳ |
 | P7-M3 Mobile performance | Code part: limits on effects and parts, fewer per-frame loops. Then a low-end phone holds a steady frame rate | tests/P7-M3.md | Code ✅, phone ⏳ |
 | P7-M4 UI polish | A message queue, a quest log, a settings screen | tests/P7-M4.md | ⏳ |
-| P7-M5 Art, animation and sound | Graybox replaced (developer) | — | ⏳ |
+| P7-M5 Art, animation and sound | Code part: climbing is not flying, sound support (Claude). Then the graybox replaced (developer) | tests/P7-M5.md | Code ✅, art ⏳ |
 | P7-M6 Names and story | Placeholders replaced (with the developer) | — | ⏳ |
 | P7-M7 Daily quests, if wanted | Developer decides after a playtest | — | ⏳ |
 | P7-M8 Friends playtest | Balance and fun notes; whether the test arena ships | — | ⏳ |
@@ -78,7 +78,9 @@ current world.
 **For P7-M5 (art), important:** the checks assume the current world. Before shipping art,
 test these if they are added, because they would be pulled back today:
 
-- ladders or `TrussPart` climbing (more than 12 studs above the ground without falling);
+- ladders or `TrussPart` climbing (more than 12 studs above the ground without falling):
+  **handled since the P7-M5 code part** (a TrussPart, or a part tagged `Climbable`, within
+  3 studs of the root holds the character up; tests/P7-M5.md);
 - moving platforms or elevators;
 - seats or vehicles;
 - jump pads or anything that throws players upward.
@@ -123,7 +125,7 @@ Decisions are in GDD §17.10 (P7-M1 to P7-M4 rows). This review changed no code.
 |---|---|---|---|
 | 1 | Persistence untested in Studio | P2-M1 and P7-M1 not yet run | Before release (blocking) |
 | 2 | No kicks or bans | False positives must be measured first | After the friends playtest (P7-M8): count pull backs per player hour |
-| 3 | Movement rules know only the graybox world | Ladders, moving platforms, seats and jump pads would be pulled back | With P7-M5, before the art ships |
+| 3 | Movement rules know only the graybox world | Moving platforms, seats that move and jump pads would be pulled back (ladders are handled since the P7-M5 code part) | With P7-M5, before the art ships |
 | 4 | The test arena ships with C enemies | New players can walk in | P7-M8 decision |
 | 5 | Settings are not saved | Saving needs profile version 7 and a remote | If players ask after release |
 | 6 | Mouse camera speed unverified | `MouseDeltaSensitivity` may not change Roblox's default camera | tests/P7-M4.md Test 5 |

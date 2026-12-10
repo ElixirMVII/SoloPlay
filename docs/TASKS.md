@@ -144,12 +144,26 @@ of P7-M3. The others need the developer. Bugs found in the Phase 1–6 tests com
 | P7-M2 | Anti-exploit audit | 🧪 | Test with [tests/P7-M2.md](tests/P7-M2.md) after [tests/P5-M6.md](tests/P5-M6.md) |
 | P7-M3 | Mobile performance | 🧪 | Code part done; the developer tests on a phone with [tests/P7-M3.md](tests/P7-M3.md) |
 | P7-M4 | UI polish | 🧪 | Test with [tests/P7-M4.md](tests/P7-M4.md) |
-| P7-M5 | Art, animation and sound | ⏳ | Developer (assets under the Group) |
+| P7-M5 | Art, animation and sound | 🧪 | Code part done (climbing, sound support): test with [tests/P7-M5.md](tests/P7-M5.md). Then the developer: art, animations ([ANIMATIONS.md](ANIMATIONS.md)) and sounds ([SOUNDS.md](SOUNDS.md)) under the Group |
 | P7-M6 | Names and story | ⏳ | With the developer |
 | P7-M7 | Daily quests, if wanted | ⏳ | Developer decides after a playtest |
 | P7-M8 | Friends playtest | ⏳ | Developer |
 | P7-M9 | Roblox requirements | ⏳ | Developer answers the forms |
 | P7-M10 | Release candidate | 🔨 | Drafts ready: [PHASE7_REVIEW.md](PHASE7_REVIEW.md) and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md); finished after the tests and P7-M5 to P7-M9 |
+
+## P7-M5 checklist (code part)
+
+- [x] Climbing is not flying: a TrussPart or a part tagged `Climbable` within
+      `MovementConfig.ClimbReach` (3 studs) holds a character up (`MovementRules.airStep`
+      "Climbing", `isAirborne`; `MovementService` uses the server's `GetPartBoundsInRadius`)
+- [x] Test arena: a 30-stud TrussPart `ClimbTower` (`tools/gen_test_arena.py`)
+- [x] Sound support: `SoundController` (client, after AnimationController), `SoundConfig`
+      (all ids 0), `Shared.Ui.SoundRules` (pure, Lune tests); called by `CombatController`
+      (six actions) and `HudController` (Hit, Riposte, Guarded, Evaded, Hurt, Notice)
+- [x] Guide in Thai: [SOUNDS.md](SOUNDS.md); ClientBootstrap and SETUP.md list SoundController
+- [x] 10 new tests (526 in total)
+- [x] GDD v0.12.5 (§1.3, §17.10, §21, §23), test checklist in Thai ([tests/P7-M5.md](tests/P7-M5.md))
+- [ ] Developer: tests/P7-M5.md, then the art, animations and sounds
 
 ## P7-M10 checklist (prep)
 

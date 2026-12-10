@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.12.4
+**Document version:** 0.12.5
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -147,7 +147,11 @@ original worldbuilding, enemies, quests, and visual identity.
   written; P7-M3's phone test and P7-M5 to P7-M10 wait for the developer.
   Claude's part of P7-M10 is drafted: the Phase 7 review
   (`docs/PHASE7_REVIEW.md`, no new bugs found) and the launch checklist
-  (`docs/RELEASE_CHECKLIST.md`).
+  (`docs/RELEASE_CHECKLIST.md`). The code part of P7-M5 is written while
+  the developer has no time to test: climbing a TrussPart (or a part
+  tagged `Climbable`) is no longer pulled back as flying, and sounds are
+  supported (`SoundController`, silent until the developer adds sound ids
+  with `docs/SOUNDS.md`; `docs/tests/P7-M5.md`).
 
 ------------------------------------------------------------------------
 
@@ -2106,6 +2110,9 @@ exploit and replication bugs found in the tests are fixed first.
 | Release candidate prep (P7-M10) | Claude drafts `docs/PHASE7_REVIEW.md` (a second reading of every Phase 7 path) and `docs/RELEASE_CHECKLIST.md` (tests, the developer's milestones, place setup, security, launch day, rollback) now; the developer finishes them after the tests and P7-M5 to P7-M9. New art with ladders, moving platforms, seats or jump pads needs a movement rule first | The launch steps are the developer's; writing them down early shows what still blocks the release |
 | Measuring on a phone (P7-M3) | Settings → "Frame rate" On shows frames per second and the slowest frame (over 1 s) in the top right corner. Off at every join; while off nothing runs every frame | The developer needs a number to report from a real phone; Roblox's own stats are not on every device |
 | New menu buttons (P7-M4) | "Quests" and "Settings" are a second column left of "Stats" and "Bag"; keys `J` and `K`. No controller button (all are taken): a controller reaches them with Roblox's UI selection (Select / View) | Above "Party" the buttons would leave the screen on small phones; below "Stats" they would sit on the touch buttons |
+| P7-M5 code part | Claude writes the code the art needs before the developer starts: climbing (below) and sound support (below). The art, animations and sounds themselves stay the developer's | Recommended option under the standing instruction while the tests wait; nothing new for players until the developer adds assets |
+| Climbing (P7-M5) | A character in the air with a **TrussPart, or a part tagged `Climbable`**, within **3 studs** of its root (the server's own `GetPartBoundsInRadius`) is held up like on the ground: not flying, and a pull back returns to that spot. A ladder built from plain parts needs the tag. The test arena gets a 30-stud TrussPart (`ClimbTower`). Moving platforms, seats that move and jump pads still need their own rule | Roblox characters climb trusses on their own; the client's Humanoid state is never trusted. A cheat could only hover right next to a ladder |
+| Sounds (P7-M5) | `SoundController` plays short sounds **on the player's own device** (nobody else hears them): the six combat actions with their animation, and Hit, Riposte, Guarded, Evaded, Hurt and Notice (when a gold notice comes on the line, once). Ids in `SoundConfig` (0 = silent); the same sound starts at most every 0.08 s; a sound that cannot load is named in the Output. Sounds from the Creator Store made by Roblox, or uploaded under the Group (`docs/SOUNDS.md`) | Same pattern as animations: the game works before any asset exists. Sounds everyone hears (enemy warnings, teammates' swings) need the server and are only suggested |
 
 | # | Milestone | Who | Done when |
 |---|---|---|---|
@@ -2113,7 +2120,7 @@ exploit and replication bugs found in the tests are fixed first.
 | P7-M2 | Anti-exploit audit | Code | Flying and walking through walls caught (`MovementService`); combat ranges use the on-demand movement check; every remote fuzzed with bad payloads in Lune |
 | P7-M3 | Mobile performance | Code, then the developer on a phone | Code part: limits on effects and parts, fewer per-frame loops. Then a low-end phone holds a steady frame rate in the Hub, the Outskirts and a full party run |
 | P7-M4 | UI polish | Code | A message queue (messages never overlap), a quest log, a settings screen (camera sensitivity, controls) |
-| P7-M5 | Art, animation and sound | Developer | Graybox replaced; assets uploaded under the Group by the developer (§21) |
+| P7-M5 | Art, animation and sound | Code part by Claude, then the developer | Code part: climbing is not flying, sound support (`docs/tests/P7-M5.md`). Then the graybox replaced; assets uploaded under the Group by the developer (§21) |
 | P7-M6 | Names and story | Developer | Placeholder names replaced; story and tutorial texts written with the developer |
 | P7-M7 | Daily quests, if wanted | Developer decides | The P5-M8 decision revisited with playtest results |
 | P7-M8 | Friends playtest | Developer | A test round with friends; balance and fun notes acted on; whether the test arena ships |
@@ -2250,6 +2257,7 @@ Principles:
 | Data loss or item duplication | Session-locked profiles in Phase 2; schema versioning; test failures in a dev experience |
 | Dungeon sessions leaking state or memory | `ContextId` everywhere; strict cleanup on session end; test empty-session cleanup |
 | Animations failing to load | Upload under the Group that owns the experience (decided v0.4.9); `docs/ANIMATIONS.md` |
+| Sounds failing to load | Sounds made by Roblox, or uploaded under the Group; `SoundController` names a sound that cannot load in the Output (P7-M5); `docs/SOUNDS.md` |
 | Beginner workflow friction (Rojo, Git) | Step-by-step setup guide in M0; GitHub Desktop; small milestones |
 | Claude cannot run Studio | Detailed test checklists; unit tests for pure logic with Lune where possible |
 | Malicious Toolbox models/plugins | Do not use script-containing free models without review; `LoadStringEnabled` off |
@@ -2277,6 +2285,16 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.12.5
+- P7-M5 (code part): **climbing** (§17.10): a TrussPart or a part tagged
+  `Climbable` within 3 studs holds a character up, so ladders are not
+  pulled back as flying (`MovementRules.airStep` "Climbing",
+  `MovementConfig.ClimbReach`); a TrussPart in the test arena.
+  **Sound support** (§17.10): `SoundController`, `SoundConfig` (all ids
+  0, so the game is still silent), `Shared.Ui.SoundRules`, called by
+  `CombatController` and `HudController`; guide `docs/SOUNDS.md`. No
+  change to saved data. §1.3, §17.10, §21.
 
 ### v0.12.4
 - P7-M10 (prep): **Phase 7 review draft** (`docs/PHASE7_REVIEW.md`):

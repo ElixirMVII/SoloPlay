@@ -31,6 +31,7 @@ Loader.run("Client", playerScripts:WaitForChild("Controllers"), {
 	"CameraController",
 	"TargetLockController",
 	"AnimationController",
+	"SoundController", -- short sounds on this device (P7-M5); used by CombatController and HudController
 	"CombatController",
 	"HudController",
 	"WorldController", -- area label and "Entering ..." messages (Phase 4); uses HudController

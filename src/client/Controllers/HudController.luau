@@ -58,6 +58,10 @@
 	P7-M3 (phones):
 	  - At most UiConfig.Effects.MaxDamageNumbers damage numbers at once (the oldest goes first).
 	  - The Riposte window is read when its attribute changes, not every frame.
+	P7-M5:
+	  - Sounds (SoundController; silent until SoundConfig has ids): Hit or Riposte when the
+	    server confirms our attack hit something (not for each Ember burn tick), Guarded,
+	    Evaded, Hurt when our health drops, Notice when a gold notice comes on the line.
 ]]
 
 local Players = game:GetService("Players")
@@ -84,6 +88,7 @@ local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local CombatController = require(script.Parent.CombatController)
 local InputController = require(script.Parent.InputController)
 local TargetLockController = require(script.Parent.TargetLockController)
+local SoundController = require(script.Parent.SoundController)
 local StatusBars = require(script.Parent.Parent.Hud.StatusBars)
 
 local localPlayer = Players.LocalPlayer
@@ -143,6 +148,8 @@ local debugLabel: TextLabel? = nil
 local messages = MessageQueue.new()
 -- Increases every time the line is redrawn, so an old timer does not redraw it again.
 local messageTimer = 0
+-- P7-M5: the notice whose sound has played (a paused notice coming back plays no sound).
+local soundedNotice: MessageQueue.Entry? = nil
 local counts: { [string]: Counts } = {}
 local lastLine = "(none yet)"
 local lastCombatLine = "(none yet)"
@@ -178,6 +185,10 @@ end
 local function refreshMessage()
 	local now = os.clock()
 	local text, kind = MessageQueue.current(messages, now, messageConfig)
+	if kind == "Notice" and messages.Notice ~= soundedNotice then
+		soundedNotice = messages.Notice
+		SoundController:Play("Notice")
+	end
 	messageLabel.Visible = text ~= nil
 	messageLabel.Text = text or ""
 	messageLabel.TextColor3 = if kind == "Notice" then NOTICE_COLOR else TEXT_COLOR
@@ -309,6 +320,10 @@ local function onAttackResult(action: string, step: number, hits: { CombatContro
 	if riposte then
 		showMessage("Riposte!")
 	end
+	-- P7-M5: one sound per attack. The Ember burn ticks often, so it has none.
+	if #hits > 0 and action ~= "CoreBurn" then
+		SoundController:Play(if riposte then "Riposte" else "Hit")
+	end
 	refreshDebug()
 end
 
@@ -332,6 +347,7 @@ local function onEvaded()
 	local class = localPlayer:GetAttribute("Class")
 	local hasRiposte = ClassRules.passive(ClassConfig.Classes :: any, class) == "Riposte"
 	showMessage(if hasRiposte then "Dodged! Riposte ready: strike now" else "Dodged!")
+	SoundController:Play("Evaded")
 	lastCombatLine = "dodged an enemy hit"
 	refreshDebug()
 end
@@ -352,6 +368,7 @@ local function onGuarded(result: string)
 		lastCombatLine = "guard broken"
 	else
 		showMessage("Blocked! Hit it from the side or back")
+		SoundController:Play("Guarded")
 		lastCombatLine = "blocked by a shield"
 	end
 	refreshDebug()
@@ -415,7 +432,18 @@ local function watchHealth(character: Model)
 		bars.setHealth(humanoid.Health, humanoid.MaxHealth)
 	end
 	show()
-	table.insert(healthConnections, humanoid.HealthChanged:Connect(show))
+	-- P7-M5: a sound when our health drops (not when it grows back).
+	local lastHealth = humanoid.Health
+	table.insert(
+		healthConnections,
+		humanoid.HealthChanged:Connect(function(health: number)
+			if health < lastHealth then
+				SoundController:Play("Hurt")
+			end
+			lastHealth = health
+			show()
+		end)
+	)
 	-- Max HP changes with VIT (P2-M3), sometimes without a change in HP.
 	table.insert(healthConnections, humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(show))
 end

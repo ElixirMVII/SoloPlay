@@ -32,6 +32,10 @@
 	  wallCrossing walking through walls: the line from the last clear position (ClearX,
 	               ClearY, ClearZ) to the current one may not go WallDepth studs into or through
 	               a solid part. A real character's centre stays about a stud away from walls.
+
+	P7-M5: a character beside something it can climb (a TrussPart, or a part tagged Climbable;
+	MovementService finds them with the server's own spatial query, never from the client's
+	Humanoid state) is "Climbing": held up like on the ground, so ladders are not flying.
 ]]
 
 export type Config = {
@@ -49,6 +53,8 @@ export type Config = {
 	AirSeconds: number,
 	AirDrop: number,
 	WallDepth: number,
+	-- P7-M5
+	ClimbReach: number,
 }
 
 export type State = {
@@ -76,7 +82,8 @@ export type Verdict = "Ok" | "Skipped" | "TooFar"
 
 -- P7-M2. "Ground": near the ground. "Air": higher, still falling or in a grace time.
 -- "Flying": high and not falling: pull back to (GroundX, GroundY, GroundZ).
-export type AirVerdict = "Ground" | "Air" | "Flying"
+-- P7-M5. "Climbing": beside something climbable, held up like on the ground.
+export type AirVerdict = "Ground" | "Climbing" | "Air" | "Flying"
 
 -- P7-M2. "Clear": nothing solid on the line. "Graze": the line only touches a solid part
 -- (less than WallDepth). "Entering": the line ends inside a solid part, not deep yet (wait).
@@ -201,6 +208,8 @@ end
 
 -- P7-M2: flying. Call at every regular check with the distance from the character's root
 -- down to the solid ground under it (nil: none within AirRayStuds). Changes the state.
+-- P7-M5: `climbing` is true when the server found something climbable within ClimbReach.
+-- Only ask for it when the character would otherwise be in the air (see isAirborne).
 function MovementRules.airStep(
 	state: State,
 	groundDistance: number?,
@@ -208,12 +217,20 @@ function MovementRules.airStep(
 	y: number,
 	z: number,
 	now: number,
-	config: Config
+	config: Config,
+	climbing: boolean?
 ): AirVerdict
-	if groundDistance ~= nil and groundDistance <= config.AirHeight then
+	if not MovementRules.isAirborne(groundDistance, config) then
 		state.GroundX, state.GroundY, state.GroundZ = x, y, z
 		state.AirTime = nil
 		return "Ground"
+	end
+	if climbing == true then
+		-- Held up by a ladder: a pull back from here returns to this spot, and a fall from
+		-- the top is timed afresh.
+		state.GroundX, state.GroundY, state.GroundZ = x, y, z
+		state.AirTime = nil
+		return "Climbing"
 	end
 	-- A grace time (a teleport, a pull back, a new character) restarts the timing.
 	if now < state.SkipUntil or state.AirTime == nil then
@@ -228,6 +245,13 @@ function MovementRules.airStep(
 		state.AirTime, state.AirY = now, y
 	end
 	return "Air"
+end
+
+-- P7-M5: whether a character with the ground `groundDistance` below its root (nil: none within
+-- AirRayStuds) is high enough to be timed in the air. MovementService looks for climbable
+-- parts only then.
+function MovementRules.isAirborne(groundDistance: number?, config: Config): boolean
+	return groundDistance == nil or groundDistance > config.AirHeight
 end
 
 -- P7-M2: walking through walls. `length`: the line from the last clear position to the
@@ -275,6 +299,7 @@ function MovementRules.checkConfig(config: Config): { string }
 	positive("AirSeconds", config.AirSeconds)
 	positive("AirDrop", config.AirDrop)
 	positive("WallDepth", config.WallDepth)
+	positive("ClimbReach", config.ClimbReach)
 	if
 		type(config.AirRayStuds) ~= "number"
 		or type(config.AirHeight) ~= "number"

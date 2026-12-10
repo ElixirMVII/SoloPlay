@@ -5,6 +5,15 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P7-M5 Climbing and sound support (code part)
+- Climbing a TrussPart, or a part tagged `Climbable`, is no longer pulled back as flying. The
+  test arena has a 30-stud TrussPart to try it.
+- Sound support: `SoundController` plays short sounds on the player's own device for attacks,
+  the dodge, skills, hits, Riposte, a blocked hit, a dodged hit, taking damage and gold notices.
+  All ids in `SoundConfig` are still 0, so the game stays silent until the developer adds
+  sounds (`docs/SOUNDS.md`, in Thai).
+- Test checklist `docs/tests/P7-M5.md`. No change to saved data.
+
 ### Added: P7-M10 Release preparation (drafts)
 - `docs/PHASE7_REVIEW.md`: a second reading of all Phase 7 code (saving, cheat checks, UI,
   performance). No new bugs found. Important for new art: ladders, moving platforms, seats and

@@ -267,6 +267,53 @@ test("airStep: a grace time does not judge and restarts the timing", function()
 	equal(after.Flying, 1, "caught after the grace")
 end)
 
+-- ===== P7-M5: climbing =====
+
+test("isAirborne: only above AirHeight or with no ground at all", function()
+	equal(MovementRules.isAirborne(ROOT_HEIGHT, config), false, "standing")
+	equal(MovementRules.isAirborne(config.AirHeight, config), false, "at AirHeight")
+	equal(MovementRules.isAirborne(config.AirHeight + 0.5, config), true, "above it")
+	equal(MovementRules.isAirborne(nil, config), true, "no ground within the ray")
+end)
+
+test("airStep: climbing a tall ladder, and resting on it, is not flying", function()
+	-- Up a 40-stud ladder at 8 studs a second, then a long rest near the top.
+	local state = MovementRules.newState(0, ROOT_HEIGHT, 0, 0, WALK, config, 0)
+	local t, y = 0, ROOT_HEIGHT
+	local seen: { [string]: number } = {}
+	while t < 15 do
+		t += STEP
+		y = math.min(40, y + 8 * STEP)
+		local ground = y -- the floor is at y = 0, right under the ladder
+		local climbing = MovementRules.isAirborne(ground, config)
+		local verdict = MovementRules.airStep(state, ground, 0, y, 0, t, config, climbing)
+		seen[verdict] = (seen[verdict] or 0) + 1
+	end
+	equal(seen.Flying, nil, "never flying")
+	equal((seen.Climbing or 0) > 0, true, "climbing up high")
+	equal(state.GroundY, 40, "a pull back would return to the ladder")
+end)
+
+test("airStep: hovering after letting go of a ladder is flying again", function()
+	local state = MovementRules.newState(0, 30, 0, 0, WALK, config, 0)
+	equal(MovementRules.airStep(state, 30, 0, 30, 0, 0.25, config, true), "Climbing")
+	local verdict = "Climbing"
+	local t = 0.25
+	while verdict ~= "Flying" and t < 10 do
+		t += STEP
+		verdict = MovementRules.airStep(state, 30, 4, 30, 0, t, config, false)
+	end
+	equal(verdict, "Flying")
+	equal(t <= 0.25 + config.AirSeconds + 2 * STEP, true, "the timing starts when the ladder is let go")
+	equal(state.GroundX, 0, "pulled back to the ladder")
+	equal(state.GroundY, 30, "at the height it held on")
+end)
+
+test("airStep: climbing makes no difference on the ground", function()
+	local state = MovementRules.newState(0, ROOT_HEIGHT, 0, 0, WALK, config, 0)
+	equal(MovementRules.airStep(state, ROOT_HEIGHT, 0, ROOT_HEIGHT, 0, 0.25, config, true), "Ground")
+end)
+
 -- ===== P7-M2: walking through walls =====
 
 test("wallCrossing: nothing on the line is clear", function()
@@ -313,6 +360,15 @@ test("the P7-M2 numbers are sensible", function()
 	local bad = table.clone(config) :: any
 	bad.AirRayStuds = bad.AirHeight
 	equal(#MovementRules.checkConfig(bad), 1, "the ray must reach past AirHeight")
+end)
+
+test("the P7-M5 number is sensible", function()
+	-- A TrussPart is 2 studs thick; a climbing root is close to its surface.
+	equal(config.ClimbReach >= 2, true, "reaches a ladder the character is on")
+	equal(config.ClimbReach < config.AirHeight, true, "a ladder far below does not count")
+	local bad = table.clone(config) :: any
+	bad.ClimbReach = 0
+	equal(#MovementRules.checkConfig(bad), 1, "ClimbReach must be above 0")
 end)
 
 Harness.finish("MovementRules")

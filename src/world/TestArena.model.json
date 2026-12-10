@@ -768,6 +768,53 @@
             "TopSurface": "Smooth",
             "BottomSurface": "Smooth"
           }
+        },
+        {
+          "name": "ClimbTower",
+          "className": "TrussPart",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              2,
+              30,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -55,
+                  15,
+                  -15
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.4,
+              0.4,
+              0.44
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
         }
       ]
     },

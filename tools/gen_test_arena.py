@@ -8,6 +8,8 @@ origin so the template's SpawnLocation is inside it. Since P4-M1 the south wall 
 doorway to the Hunter Hub (tools/gen_overworld.py); players spawn in the Hub.
 P6-M6: a Shield Brute (south-west corner) and a Rift Caster (south-east corner) stand in
 the arena for testing the C Rank enemies before the C Rank dungeon (P6-M7).
+P7-M5: a 30-stud TrussPart (ClimbTower, west side) for testing that climbing is not
+flagged as flying (MovementService).
 """
 import json
 import sys
@@ -80,6 +82,8 @@ obstacles = [
     # A wedge rises toward +Z; the platform continues from its high end.
     part("Ramp", [12, 6, 16], [-45, 3, 10], PLATFORM, class_name="WedgePart"),
     part("RampPlatform", [12, 6, 12], [-45, 3, 24], PLATFORM),
+    # P7-M5: climbing test. A TrussPart is always 2 x 2 across.
+    part("ClimbTower", [2, 30, 2], [-55, 15, -15], WALL_DARK, class_name="TrussPart"),
 ]
 
 spawns = [

@@ -39,8 +39,17 @@
 	    part (something players collide with; not characters, enemies or bots) is pulled back to
 	    the clear position.
 	  Both log like the speed check, never judge during a grace time, and kick nobody.
+
+	P7-M5: climbing. A character in the air with a TrussPart, or a part tagged Climbable
+	(CollectionService), within MovementConfig.ClimbReach of its root is held up like on the
+	ground, so ladders are not flying. The server finds these parts with its own spatial query
+	(it never asks the client's Humanoid whether it is climbing). A ladder built from plain
+	parts needs the Climbable tag (Studio: Properties → Tags), and CanQuery left on.
+	Art with moving platforms, seats that move or jump pads needs its own rule first
+	(docs/PHASE7_REVIEW.md).
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -55,6 +64,8 @@ local PREFIX = "[VOIDRA][Movement]"
 local MIN_WALL_LINE = 0.05
 -- P7-M2: at most this many parts players walk through (zones, signs) are looked past per ray.
 local MAX_SKIPPED_PARTS = 8
+-- P7-M5: parts with this CollectionService tag can be climbed (TrussParts always can).
+local CLIMBABLE_TAG = "Climbable"
 
 local config: MovementRules.Config = MovementConfig
 local states: { [Player]: MovementRules.State } = {}
@@ -190,6 +201,19 @@ local function groundBelow(character: Model, root: BasePart): number?
 	return if result then result.Distance else nil
 end
 
+-- P7-M5: whether a TrussPart or a part tagged Climbable is within ClimbReach of the root.
+local function nearClimbable(character: Model, root: BasePart): boolean
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	for _, part in workspace:GetPartBoundsInRadius(root.Position, config.ClimbReach, params) do
+		if part:IsA("TrussPart") or CollectionService:HasTag(part, CLIMBABLE_TAG) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Checks one player's character now. Returns whether its position may be used: false when
 -- it was pulled back, is held after a teleport but too far away, or the player has no living
 -- character.
@@ -220,10 +244,11 @@ local function checkPlayer(player: Player, now: number): boolean
 		)
 		return false
 	end
-	-- P7-M2: flying.
+	-- P7-M2: flying. P7-M5: climbable parts are looked for only when the character is high up.
 	local airTime = state.AirTime
-	local air =
-		MovementRules.airStep(state, groundBelow(character, root), position.X, position.Y, position.Z, now, config)
+	local ground = groundBelow(character, root)
+	local climbing = MovementRules.isAirborne(ground, config) and nearClimbable(character, root)
+	local air = MovementRules.airStep(state, ground, position.X, position.Y, position.Z, now, config, climbing)
 	if air == "Flying" then
 		pullBack(
 			player,

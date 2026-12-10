@@ -16,6 +16,7 @@
 	DashSlack; a server teleport starts a new allowance.
 
 	P7-M2: flying and walking through walls (see MovementRules.airStep and wallCrossing).
+	P7-M5: climbing (ClimbReach).
 
 	All numbers are starting values for playtesting. Plain data, so Lune tests can load it.
 ]]
@@ -53,6 +54,10 @@ local MovementConfig = table.freeze({
 	-- through a solid part is pulled back. A real character's centre stays about a stud from
 	-- any wall, so only a cheat gets that far.
 	WallDepth = 0.5,
+	-- P7-M5, climbing. A character whose root is within ClimbReach studs of a TrussPart or a
+	-- part tagged Climbable is held up (a ladder is not flying). A climbing character's root
+	-- stays close to the ladder, so this leaves room to spare.
+	ClimbReach = 3,
 })
 
 return MovementConfig

@@ -185,6 +185,7 @@ StarterPlayer
    │  ├─ ReviveController
    │  ├─ SettingsController  (หน้าต่าง Settings — P7-M4)
    │  ├─ ShopController
+   │  ├─ SoundController  (เสียงสั้น ๆ บนเครื่องผู้เล่น — P7-M5)
    │  ├─ StatsController
    │  ├─ TargetLockController
    │  ├─ TouchControlsController
@@ -261,41 +262,43 @@ StarterPlayer
 [VOIDRA][Server] Start 18/18 DevService
 [VOIDRA][Dev] Studio test commands ready: game.ServerStorage.DevCommands:Invoke("help")
 [VOIDRA][Server] Ready: 18 module(s) in 0.000 s
-[VOIDRA][Client] Init 1/17 InputController
-[VOIDRA][Client] Init 2/17 TouchControlsController
-[VOIDRA][Client] Init 3/17 CameraController
-[VOIDRA][Client] Init 4/17 TargetLockController
-[VOIDRA][Client] Init 5/17 AnimationController
-[VOIDRA][Client] Init 6/17 CombatController
-[VOIDRA][Client] Init 7/17 HudController
-[VOIDRA][Client] Init 8/17 WorldController
-[VOIDRA][Client] Init 9/17 StatsController
-[VOIDRA][Client] Init 10/17 InventoryController
-[VOIDRA][Client] Init 11/17 DungeonController
-[VOIDRA][Client] Init 12/17 PartyController
-[VOIDRA][Client] Init 13/17 ReviveController
-[VOIDRA][Client] Init 14/17 QuestController
-[VOIDRA][Client] Init 15/17 ShopController
-[VOIDRA][Client] Init 16/17 ClassController
-[VOIDRA][Client] Init 17/17 SettingsController
-[VOIDRA][Client] Start 1/17 InputController
-[VOIDRA][Client] Start 2/17 TouchControlsController
-[VOIDRA][Client] Start 3/17 CameraController
-[VOIDRA][Client] Start 4/17 TargetLockController
-[VOIDRA][Client] Start 5/17 AnimationController
-[VOIDRA][Client] Start 6/17 CombatController
-[VOIDRA][Client] Start 7/17 HudController
-[VOIDRA][Client] Start 8/17 WorldController
-[VOIDRA][Client] Start 9/17 StatsController
-[VOIDRA][Client] Start 10/17 InventoryController
-[VOIDRA][Client] Start 11/17 DungeonController
-[VOIDRA][Client] Start 12/17 PartyController
-[VOIDRA][Client] Start 13/17 ReviveController
-[VOIDRA][Client] Start 14/17 QuestController
-[VOIDRA][Client] Start 15/17 ShopController
-[VOIDRA][Client] Start 16/17 ClassController
-[VOIDRA][Client] Start 17/17 SettingsController
-[VOIDRA][Client] Ready: 17 module(s) in 0.000 s
+[VOIDRA][Client] Init 1/18 InputController
+[VOIDRA][Client] Init 2/18 TouchControlsController
+[VOIDRA][Client] Init 3/18 CameraController
+[VOIDRA][Client] Init 4/18 TargetLockController
+[VOIDRA][Client] Init 5/18 AnimationController
+[VOIDRA][Client] Init 6/18 SoundController
+[VOIDRA][Client] Init 7/18 CombatController
+[VOIDRA][Client] Init 8/18 HudController
+[VOIDRA][Client] Init 9/18 WorldController
+[VOIDRA][Client] Init 10/18 StatsController
+[VOIDRA][Client] Init 11/18 InventoryController
+[VOIDRA][Client] Init 12/18 DungeonController
+[VOIDRA][Client] Init 13/18 PartyController
+[VOIDRA][Client] Init 14/18 ReviveController
+[VOIDRA][Client] Init 15/18 QuestController
+[VOIDRA][Client] Init 16/18 ShopController
+[VOIDRA][Client] Init 17/18 ClassController
+[VOIDRA][Client] Init 18/18 SettingsController
+[VOIDRA][Client] Start 1/18 InputController
+[VOIDRA][Client] Start 2/18 TouchControlsController
+[VOIDRA][Client] Start 3/18 CameraController
+[VOIDRA][Client] Start 4/18 TargetLockController
+[VOIDRA][Client] Start 5/18 AnimationController
+[VOIDRA][Client] Start 6/18 SoundController
+[VOIDRA][Client] Start 7/18 CombatController
+[VOIDRA][Client] Start 8/18 HudController
+[VOIDRA][Client] Start 9/18 WorldController
+[VOIDRA][Client] Start 10/18 StatsController
+[VOIDRA][Client] Start 11/18 InventoryController
+[VOIDRA][Client] Start 12/18 DungeonController
+[VOIDRA][Client] Start 13/18 PartyController
+[VOIDRA][Client] Start 14/18 ReviveController
+[VOIDRA][Client] Start 15/18 QuestController
+[VOIDRA][Client] Start 16/18 ShopController
+[VOIDRA][Client] Start 17/18 ClassController
+[VOIDRA][Client] Start 18/18 SettingsController
+[VOIDRA][Client] Ready: 18 module(s) in 0.000 s
 ```
 
    ถ้าไม่ได้ publish place หรือยังไม่เปิดสิทธิ์ DataStore จะมีบรรทัดสีส้มสองบรรทัด

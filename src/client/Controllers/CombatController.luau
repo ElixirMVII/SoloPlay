@@ -19,6 +19,7 @@
 	Mana and cooldowns are read from the server's player attributes (Mana, DodgeReadyAt,
 	Skill1ReadyAt). Short visuals (swing box, spin ring) play at once on this device only.
 	Animations (AnimationController) also start at once; other players see them too.
+	P7-M5: so do the action sounds (SoundController); only this player hears them.
 
 	P4-M1: in a safe zone (the server's SafeZone player attribute, the Hunter Hub) attacks and
 	the skill are not sent at all; dodging still works. The server checks the position itself.
@@ -60,6 +61,7 @@ local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local AnimationController = require(script.Parent.AnimationController)
 local InputController = require(script.Parent.InputController)
+local SoundController = require(script.Parent.SoundController)
 local TargetLockController = require(script.Parent.TargetLockController)
 local TouchControlsController = require(script.Parent.TouchControlsController)
 
@@ -235,6 +237,7 @@ local function sendAttack(): boolean
 	end
 	combo = result :: ComboRules.State
 	AnimationController:Play("Attack" .. tostring(combo.Step))
+	SoundController:Play("Attack" .. tostring(combo.Step))
 	local targetId, aimPosition = getAimTarget(root)
 	if CombatConfig.ShowSwingPreview then
 		showSwingPreview(root, aimPosition)
@@ -321,6 +324,7 @@ local function onDodge()
 
 	predictCooldown("Dodge", CombatController:GetCooldownSeconds("Dodge"))
 	AnimationController:Play("Dodge")
+	SoundController:Play("Dodge")
 	dash(root, direction.Unit, CombatConfig.Dodge.DashDistance, CombatConfig.Dodge.DashSeconds)
 	-- Same as the server: a dodge ends the current combo.
 	combo = ComboRules.newState()
@@ -373,6 +377,7 @@ local function onSkill1()
 	end
 	predictCooldown("Skill1", CombatController:GetCooldownSeconds("Skill1"))
 	AnimationController:Play("SpinSlash")
+	SoundController:Play("SpinSlash")
 	showSpin(root)
 	remote:FireServer("Skill1")
 end
@@ -439,6 +444,7 @@ local function onSkill2()
 
 	predictCooldown("Skill2", CombatController:GetCooldownSeconds("Skill2"))
 	AnimationController:Play("Lunge")
+	SoundController:Play("Lunge")
 	showLunge(root, flat)
 	-- Face the Lunge, then dash; a wall stops the character on its own.
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
