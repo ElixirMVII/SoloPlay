@@ -117,6 +117,7 @@ Claude Code บนเครื่องคุณ **จำแชทใน cloud �
 |---|---|
 | `'claude' is not recognized` และตอนติดตั้งมีข้อความ `...\.local\bin is not in your PATH` | ตัวติดตั้งไม่ได้เพิ่ม PATH ให้: Start → พิมพ์ `environment` → **Edit environment variables for your account** → เลือก **Path** (กล่องบน) → **Edit** → **New** → วาง `C:\Users\<ชื่อผู้ใช้ Windows>\.local\bin` → OK → OK แล้วปิด terminal ทั้งโปรแกรม (Windows Terminal หรือ VS Code) แล้วเปิดใหม่ |
 | `'claude' is not recognized` (ไม่มีข้อความเรื่อง PATH) | ปิด PowerShell แล้วเปิดใหม่ ถ้ายังไม่หายให้รีสตาร์ตเครื่อง |
+| `/mcp` ไม่มี Roblox_Studio ทั้งที่รัน `claude mcp add` แล้ว | ดูบรรทัด `[project: ...]` ตอนเพิ่ม ถ้าไม่ใช่โฟลเดอร์โปรเจกต์ ให้รัน `claude mcp remove Roblox_Studio` ในโฟลเดอร์นั้น แล้วเพิ่มใหม่ในโฟลเดอร์โปรเจกต์ (ข้อ 2.3) |
 | Claude Code บอกว่าหา Git Bash ไม่เจอ | ตรวจว่าติดตั้ง Git for Windows แล้ว (ข้อ 1.1) ถ้ายังไม่หาย ส่งข้อความ error มาให้ Claude ดู |
 | ล็อกอินแล้วบอกว่าใช้ไม่ได้ | ตรวจว่าบัญชีเป็นแบบเสียเงิน แพ็กเกจฟรีใช้ Claude Code ไม่ได้ |
 
@@ -157,11 +158,21 @@ Claude Code บนเครื่องคุณ **จำแชทใน cloud �
 ### 2.3 เชื่อม Claude Code
 
 1. ในหน้าเดียวกัน กดขยายหัวข้อ **Quick connect**
-2. เปิดสวิตช์ **Claude Code**
-3. ถ้า Claude Code เปิดอยู่ ให้ปิด (`/exit`) แล้วพิมพ์ `claude` เปิดใหม่ในโฟลเดอร์โปรเจกต์
+2. **ปิดสวิตช์ของ AI ตัวอื่นที่ไม่ได้ใช้** (เช่น Antigravity, ChatGPT (codex), Visual Studio Code) ให้เหลือแค่ Claude Code
+3. แถว **Claude Code CLI ›** ไม่มีสวิตช์ ให้กดเข้าไป Studio จะแสดงคำสั่ง `claude mcp add ...` ให้คัดลอก
+   (ตอนเขียนเป็นแบบนี้ แต่ให้ใช้ตามที่หน้าจอ Studio ของคุณแสดง):
+
+   ```powershell
+   claude mcp add --transport stdio Roblox_Studio -- "cmd.exe" "/c" "cd /d %LOCALAPPDATA%\Roblox && .\mcp.bat"
+   ```
+
+4. **รันในโฟลเดอร์โปรเจกต์เท่านั้น** (คำสั่งนี้เพิ่มให้เฉพาะโฟลเดอร์ที่รัน) และไม่ต้องใช้ Administrator:
+   GitHub Desktop → **Repository → Open in Command Prompt** → พิมพ์ `powershell` → วางคำสั่ง
+   - [ ] บรรทัด `File modified: ... [project: ...]` ต้องเป็นโฟลเดอร์โปรเจกต์ ไม่ใช่ `C:/WINDOWS/system32`
+5. ถ้า Claude Code เปิดอยู่ ให้ปิด (`/exit`) แล้วพิมพ์ `claude` เปิดใหม่ในโฟลเดอร์โปรเจกต์
 
 **ถ้าไม่มีปุ่ม Quick connect:** ให้ทำตามหน้าทางการ <https://create.roblox.com/docs/studio/mcp>
-ซึ่งจะมีคำสั่ง `claude mcp add ...` สำหรับ Windows ให้ ห้ามใช้คำสั่งจากเว็บอื่น
+ห้ามใช้คำสั่งจากเว็บอื่น
 
 ### 2.4 ตรวจว่าเชื่อมแล้ว
 
@@ -191,7 +202,10 @@ claude mcp list
 
 ### 2.6 ความปลอดภัยของ Studio MCP
 
-- AI **แก้ place ที่เปิดอยู่ได้จริง** จึงต้องใช้แค่ VOIDRA Dev และ publish เก็บไว้ก่อนเริ่ม (ข้อ 2.1)
+- AI **แก้ place ได้จริง** และตามเอกสารของ Roblox เข้าถึงได้ **ทุก place ที่บัญชีคุณเปิดใน Studio ได้**
+  ไม่ใช่แค่ place ที่เปิดอยู่ จึงต้องใช้แค่ VOIDRA Dev, publish เก็บไว้ก่อนเริ่ม (ข้อ 2.1)
+  และเปิด Quick connect แค่ Claude Code ตัวเดียว
+- ปิด **auto mode** ใน Claude Code (Shift+Tab) ให้ถามก่อนใช้เครื่องมือของ Studio ทุกครั้ง
 - ระหว่างที่เปิด MCP อยู่ **อย่าเปิด place ของคนอื่น** หรือ place ที่เปิดให้คนเล่นจริง
 - เลิกใช้แล้วให้ **ปิดสวิตช์ Enable Studio as MCP server**
 - ถ้าเปิด DataStore (Enable Studio Access to API Services) ไว้ การเทสจะบันทึกข้อมูลลง DataStore ของ VOIDRA Dev
