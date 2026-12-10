@@ -125,7 +125,7 @@ the Phase 1–5 tests come first.
 | P6-M2 | Levels 11–20 | 🧪 | Test with [tests/P6-M2.md](tests/P6-M2.md) (any time) |
 | P6-M3 | Duelist: Riposte | 🧪 | Test with [tests/P6-M3.md](tests/P6-M3.md) after P6-M1 |
 | P6-M4 | Skill 2 and Lunge | 🧪 | Test with [tests/P6-M4.md](tests/P6-M4.md) after P6-M1 |
-| P6-M5 | Class trial and main quest 4 | ⏳ | |
+| P6-M5 | Class trial and main quest 4 | 🧪 | Test with [tests/P6-M5.md](tests/P6-M5.md) after P6-M1 |
 | P6-M6 | Two C enemies | ⏳ | |
 | P6-M7 | C Rank dungeon | ⏳ | C Gate minimum Power 350 |
 | P6-M8 | C boss | ⏳ | |
@@ -139,6 +139,31 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M5 checklist
+
+- [x] `DungeonConfig.Dungeons.TrialClass` ("Class Trial", F Rank Gate): `MinLevel` 8,
+      `MinHunterRank` "F", `UnlocksClass` "Duelist"; rooms that teach Riposte (two Grunts, two
+      Rift Hounds, the Trial Sentinel); `LootConfig` gives nothing per run
+- [x] `DungeonRules`: `checkEntry` / `splitParty` take Gate needs (`LowRank`, `LowLevel`),
+      `gateNeeds`, `checkNeeds`, `checkClassUnlocks`, with tests
+- [x] `DungeonService` reads level and Hunter rank from the profile, for the leader and every
+      party member; refusal notices with Level / Required or Rank
+- [x] `RewardService`: the first clear calls `ClassService:UnlockClass` and sets
+      `ClassRules.trialFlag` ("ClassTrial:Duelist") in one step that does not yield; Studio tool
+      `ResetClassTrial`; `ClassService` moved before `RewardService` in Bootstrap
+- [x] Main quest 4 `A Class of Your Own`: `LevelAtLeast` 8 (new step kind in `QuestRules`,
+      re-checked on the `Level` attribute, deferred), then the trial flag; tests
+- [x] The Gate marker in the Hub (`tools/gen_overworld.py`, behind the Trainer); the Gate card
+      shows "Needs level 8 and F Rank", the sign shows the level; LowLevel / LowRank messages;
+      "Duelist class unlocked!" on the rewards card
+- [x] SETUP Output list (ClassService is 14/18), DEV_COMMANDS row, notes in older checklists
+      (5 Gates, quest 4), GDD v0.11.5, test checklist in Thai ([tests/P6-M5.md](tests/P6-M5.md))
+- [ ] Developer: Studio test with tests/P6-M5.md
+
+Known limits:
+- Bots in the Class Trial keep the Hunter kit, as everywhere (GDD §17.9).
+- The trial reuses the Trial Sentinel; a boss of its own can come with the art pass (Phase 7).
 
 ## P6-M4 checklist
 
@@ -197,7 +222,7 @@ Known limits:
       v5, repairs (a class that is not unlocked becomes Hunter), tests
 - [x] `ClassConfig` (Hunter, Duelist) and pure `Progression/ClassRules` (repair, change check,
       unlock, Trainer rows, config check), with tests
-- [x] `ClassService` (after `CraftingService`): Class attribute, `UnlockClass` from server code
+- [x] `ClassService` (after `CraftingService`; before `RewardService` since P6-M5): Class attribute, `UnlockClass` from server code
       only (saves soon), `ClassRequest("SetClass", classId)` and `ClassRequest("ResetAttributes")`
       at the Trainer: rate limit, value checks, `MovementService:CheckNow`, range, Hub safe zone,
       one step that does not yield; Studio tools `GetClass`, `ResetClasses`
@@ -210,7 +235,7 @@ Known limits:
 - [ ] Developer: Studio test with tests/P6-M1.md
 
 Known limits:
-- The Duelist can only be unlocked with a Studio test command until P6-M5 (Class Trial).
+- The Duelist can only be unlocked with a Studio test command until P6-M5 (Class Trial; done).
 - The Duelist plays like the Hunter until P6-M3 (Riposte) and P6-M4 (Lunge).
 
 ## P5-M9 checklist

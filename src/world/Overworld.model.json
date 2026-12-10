@@ -3247,6 +3247,62 @@
             "DungeonId": "TrialF",
             "FacingDegrees": 0
           }
+        },
+        {
+          "name": "GateTrialClass",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [
+              8,
+              1,
+              8
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -52,
+                  0.7,
+                  180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.59,
+              0.35,
+              1.0
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Transparency": 0.6
+          },
+          "attributes": {
+            "DungeonId": "TrialClass",
+            "FacingDegrees": 0
+          }
         }
       ]
     },

@@ -117,6 +117,11 @@
 
 	P5-M7 (load tests): DungeonService:DevOpenRun(player, dungeonId, bots) opens a run for one
 	player with 0-2 bots without the Gate checks (docs/tests/P5-M7.md). Refused outside Studio.
+
+	P6-M5 (Class Trial): a dungeon with MinLevel or MinHunterRank (DungeonConfig) also checks
+	the player's level and Hunter rank, read from their profile (DungeonRules.gateNeeds and
+	checkEntry: "LowRank", "LowLevel"; party members the same way). The refusal notice says
+	what is missing: LowLevel has Level and Required, LowRank has Rank (a Hunter rank id).
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -129,6 +134,7 @@ local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local BotConfig = require(ReplicatedStorage.Shared.Config.BotConfig)
+local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
@@ -141,12 +147,14 @@ local EnemyService = require(script.Parent.EnemyService)
 local MovementService = require(script.Parent.MovementService)
 local PartyService = require(script.Parent.PartyService)
 local PowerService = require(script.Parent.PowerService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
 
 type GateEntry = {
 	DungeonId: string,
 	Dungeon: DungeonConfig.Dungeon,
 	RankName: string, -- shown to players, for example "D Rank"
 	MinPower: number,
+	Needs: DungeonRules.Needs?, -- P6-M5: level and Hunter rank, besides Power
 	Built: DungeonBuilder.Gate,
 	Rule: string?, -- P5-M5: the special rule this Gate has now (a SpecialRules key)
 }
@@ -206,6 +214,11 @@ local layoutRandom = Random.new()
 local fixedLayouts = false
 -- Every Gate built (P5-M5: their rules are rolled together).
 local gateEntries: { GateEntry } = {}
+-- P6-M5: Hunter rank id → position (1 = first), for Gate needs.
+local rankIndexOf: { [string]: number } = {}
+for index, hunterRank in RankConfig.Hunter do
+	rankIndexOf[hunterRank.Id] = index
+end
 -- Studio test switch (P5-M5): dungeon id -> the rule its Gates keep (SetGateRule).
 local forcedRules: { [string]: string } = {}
 
@@ -750,6 +763,7 @@ local function entryFacts(gate: GateEntry, player: Player, maxDistance: number, 
 	-- P5-M9: a character teleported to the Gate since the last movement check is pulled back
 	-- first, so it does not count as near.
 	local trusted = MovementService:CheckNow(player)
+	local profile = PlayerDataService:GetProfile(player)
 	return {
 		Loaded = player:GetAttribute("DataLoaded") == true,
 		InRun = sessionOf[player] ~= nil,
@@ -759,6 +773,8 @@ local function entryFacts(gate: GateEntry, player: Player, maxDistance: number, 
 		CoolingDown = now < (enterAllowedAt[player] or -math.huge),
 		Power = PowerService:GetPower(player),
 		FreeSlot = true,
+		Level = if profile then profile.Level else nil, -- P6-M5
+		RankIndex = if profile then rankIndexOf[profile.HunterRank] else nil, -- P6-M5
 	}
 end
 
@@ -773,7 +789,7 @@ local function gatherParty(gate: GateEntry, leader: Player, members: { Player },
 			table.insert(checks, { Id = member.UserId, Facts = entryFacts(gate, member, reach, now) })
 		end
 	end
-	local taken, left = DungeonRules.splitParty(checks, gate.MinPower)
+	local taken, left = DungeonRules.splitParty(checks, gate.MinPower, gate.Needs)
 	local group: { Player } = {}
 	for _, id in taken do
 		table.insert(group, byId[id])
@@ -807,12 +823,22 @@ local function onGateTriggered(gate: GateEntry, player: Player)
 	local facts = entryFacts(gate, player, maxPromptDistance(), now)
 	facts.FreeSlot = slot ~= nil
 	facts.NotPartyLeader = party ~= nil and party.Leader ~= player
-	local allowed, reason = DungeonRules.checkEntry(facts, gate.MinPower)
+	local allowed, reason = DungeonRules.checkEntry(facts, gate.MinPower, gate.Needs)
 	if not allowed or not slot then
 		local why = reason or "Full"
 		local power = facts.Power
-		logRefusal(player, why, if why == "LowPower" then ` power={power} need={gate.MinPower}` else nil)
-		notice(player, why, { Power = power or 0, Required = gate.MinPower })
+		local dungeon = gate.Dungeon
+		if why == "LowLevel" then
+			-- P6-M5
+			logRefusal(player, why, ` level={facts.Level} need={dungeon.MinLevel}`)
+			notice(player, why, { Level = facts.Level or 0, Required = dungeon.MinLevel or 0 })
+		elseif why == "LowRank" then
+			logRefusal(player, why, ` need={dungeon.MinHunterRank}`)
+			notice(player, why, { Rank = dungeon.MinHunterRank })
+		else
+			logRefusal(player, why, if why == "LowPower" then ` power={power} need={gate.MinPower}` else nil)
+			notice(player, why, { Power = power or 0, Required = gate.MinPower })
+		end
 		return
 	end
 
@@ -867,6 +893,7 @@ local function setUpGatesIn(markers: Instance): number
 				Dungeon = dungeon,
 				RankName = rank.DisplayName,
 				MinPower = rank.MinPower,
+				Needs = DungeonRules.gateNeeds(dungeon, rankIndexOf), -- P6-M5
 				Built = built,
 			}
 			table.insert(gateEntries, gate)
@@ -976,6 +1003,14 @@ function DungeonService:Start()
 		DungeonConfig.SpecialRollSeconds
 	)
 	for _, problem in specialProblems do
+		warn(`[VOIDRA][Dungeon] DungeonConfig: {problem}`)
+	end
+	-- P6-M5: the same for level and Hunter rank needs.
+	local hunterIds: { string } = {}
+	for _, hunterRank in RankConfig.Hunter do
+		table.insert(hunterIds, hunterRank.Id)
+	end
+	for _, problem in DungeonRules.checkNeeds(DungeonConfig.Dungeons :: any, hunterIds, ProgressionConfig.MaxLevel) do
 		warn(`[VOIDRA][Dungeon] DungeonConfig: {problem}`)
 	end
 	setUpGates()

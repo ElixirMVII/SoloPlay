@@ -28,6 +28,7 @@ export type Step = {
 	Kind: string,
 	Flag: string?,
 	Rank: string?,
+	Level: number?, -- P6-M5
 }
 
 export type Reward = {
@@ -48,6 +49,7 @@ export type Facts = {
 	CoreSocketed: boolean,
 	RankIndex: number, -- position of the player's Hunter rank in RankConfig.Hunter (1 = first)
 	RankIndexOf: { [string]: number }, -- Hunter rank id → position
+	Level: number, -- P6-M5: the player's level
 }
 
 export type Result = {
@@ -57,7 +59,7 @@ export type Result = {
 	Step: number,
 }
 
-local KINDS = { Flag = true, CoreSocketed = true, RankAtLeast = true, ClearedGate = true }
+local KINDS = { Flag = true, CoreSocketed = true, RankAtLeast = true, ClearedGate = true, LevelAtLeast = true }
 
 function QuestRules.stepFlag(stepId: string): string
 	return "QuestStep:" .. stepId
@@ -84,6 +86,9 @@ function QuestRules.isMet(step: Step, facts: Facts): boolean
 		return needed ~= nil and facts.RankIndex >= needed
 	elseif kind == "ClearedGate" then
 		return step.Rank ~= nil and facts.Flags[QuestRules.clearedFlag(step.Rank)] == true
+	elseif kind == "LevelAtLeast" then
+		-- P6-M5. Written so that a missing level is not met.
+		return step.Level ~= nil and (facts.Level or 0) >= step.Level
 	end
 	return false
 end
@@ -169,13 +174,14 @@ end
 
 -- Problems with a quest list (warned at startup; a unit test checks the real config).
 -- `hunterRanks`: Hunter rank ids; `gateRanks`: Gate rank → anything; `materials`: material
--- type → anything.
+-- type → anything; `maxLevel` (P6-M5): the level cap, for "LevelAtLeast" steps.
 function QuestRules.checkConfig(
 	quests: { Quest },
 	hunterRanks: { string },
 	gateRanks: { [string]: any },
 	materials: { [string]: any },
-	maxText: number
+	maxText: number,
+	maxLevel: number?
 ): { string }
 	local problems: { string } = {}
 	local questIds: { [string]: boolean } = {}
@@ -218,6 +224,12 @@ function QuestRules.checkConfig(
 					table.insert(problems, `{stepName} has an unknown Hunter rank {tostring(step.Rank)}`)
 				elseif step.Kind == "ClearedGate" and (type(step.Rank) ~= "string" or gateRanks[step.Rank] == nil) then
 					table.insert(problems, `{stepName} has an unknown Gate rank {tostring(step.Rank)}`)
+				elseif step.Kind == "LevelAtLeast" then
+					local level: unknown = step.Level
+					local cap = maxLevel or math.huge
+					if type(level) ~= "number" or level ~= level or level % 1 ~= 0 or level < 1 or level > cap then
+						table.insert(problems, `{stepName} needs a Level from 1 to {tostring(cap)}`)
+					end
 				end
 			end
 		end

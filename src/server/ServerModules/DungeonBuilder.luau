@@ -211,7 +211,15 @@ function DungeonBuilder.buildGate(
 	panel:SetAttribute("GateName", dungeon.DisplayName)
 	panel:SetAttribute("GateRank", rankName)
 	panel:SetAttribute("GateMinPower", minPower)
-	addSign(panel, `{rankName} Gate · Power {minPower}+`, GATE_COLOR)
+	-- P6-M5: a Gate may also need a level and a Hunter rank (the server checks both).
+	if dungeon.MinLevel then
+		panel:SetAttribute("GateMinLevel", dungeon.MinLevel)
+	end
+	if dungeon.MinHunterRank then
+		panel:SetAttribute("GateMinRank", dungeon.MinHunterRank)
+	end
+	local levelText = if dungeon.MinLevel then ` · Level {dungeon.MinLevel}+` else ""
+	addSign(panel, `{rankName} Gate · Power {minPower}+{levelText}`, GATE_COLOR)
 	local prompt = makePrompt(panel, "Enter", `{rankName} Gate`, DungeonConfig.Gate.EnterHoldSeconds)
 	prompt.Name = "EnterPrompt"
 	-- The client shows each player's own choice on this prompt (DungeonController).

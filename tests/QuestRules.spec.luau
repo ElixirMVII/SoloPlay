@@ -6,6 +6,9 @@ local QuestRules = require("../src/shared/Quest/QuestRules")
 local QuestConfig = require("../src/shared/Config/QuestConfig")
 local RankConfig = require("../src/shared/Config/RankConfig")
 local ItemConfig = require("../src/shared/Config/ItemConfig")
+local ProgressionConfig = require("../src/shared/Config/ProgressionConfig")
+local ClassConfig = require("../src/shared/Config/ClassConfig")
+local ClassRules = require("../src/shared/Progression/ClassRules")
 
 local test, equal = Harness.test, Harness.equal
 
@@ -19,12 +22,13 @@ for index, rank in RankConfig.Hunter do
 end
 
 -- Facts for a player; override only what a test needs.
-local function facts(flags: { [string]: boolean }?, socketed: boolean?, rank: string?): QuestRules.Facts
+local function facts(flags: { [string]: boolean }?, socketed: boolean?, rank: string?, level: number?): QuestRules.Facts
 	return {
 		Flags = flags or {},
 		CoreSocketed = socketed == true,
 		RankIndex = RANK_INDEX[rank or "Zero"],
 		RankIndexOf = RANK_INDEX,
+		Level = level or 1,
 	}
 end
 
@@ -34,15 +38,22 @@ end
 
 print("QuestRules")
 
-test("the real quest config has no problems, and three quests in the planned order", function()
-	local problems =
-		QuestRules.checkConfig(QUESTS, RANK_IDS, RankConfig.Gates, ItemConfig.Materials, QuestConfig.MaxTextLength)
+test("the real quest config has no problems, and four quests in the planned order", function()
+	local problems = QuestRules.checkConfig(
+		QUESTS,
+		RANK_IDS,
+		RankConfig.Gates,
+		ItemConfig.Materials,
+		QuestConfig.MaxTextLength,
+		ProgressionConfig.MaxLevel
+	)
 	equal(#problems, 0, table.concat(problems, "; "))
-	equal(#QUESTS, 3, "three main quests")
+	equal(#QUESTS, 4, "four main quests (P6-M5)")
 	equal(QUESTS[1].Steps[1].Flag, "TutorialDone", "the tutorial flag RewardService sets")
 	equal(QUESTS[1].Steps[2].Kind, "CoreSocketed", "then socket the Core")
 	equal(QUESTS[2].Steps[1].Rank, "F", "then the F Rank trial")
 	equal(QUESTS[3].Steps[1].Rank, "D", "then a D Rank Gate")
+	equal(QUESTS[4].Id, "ClassTrial", "then the Class Trial")
 end)
 
 test("a new player is on the first step of the first quest", function()
@@ -108,8 +119,8 @@ test("a D Gate cleared earlier counts as soon as its quest comes up", function()
 	equal(#result.Completed, 3, "all three at once, in order")
 	equal(result.Completed[1], "FirstSteps", "first")
 	equal(result.Completed[3], "IntoTheGate", "last")
-	equal(result.Current, nil, "nothing left")
-	equal(result.Step, 0, "no step")
+	equal(result.Current, "ClassTrial", "then the Class Trial (P6-M5)")
+	equal(result.Step, 1, "its level step")
 end)
 
 test("other Gate ranks do not count for the D Gate step", function()
@@ -127,6 +138,91 @@ test("advance never changes the facts it is given", function()
 		count += 1
 	end
 	equal(count, 1, "flags untouched")
+end)
+
+print("Main quest 4 (P6-M5)")
+
+local FIRST_THREE = {
+	["QuestDone:FirstSteps"] = true,
+	["QuestDone:ProveYourself"] = true,
+	["QuestDone:IntoTheGate"] = true,
+}
+
+test("quest 4 asks for level 8 first, then the Class Trial", function()
+	local quest = QUESTS[4]
+	equal(quest.Steps[1].Kind, "LevelAtLeast", "a level step")
+	equal(quest.Steps[1].Level, 8, "level 8 (GDD §17.9)")
+	equal(quest.Steps[2].Kind, "Flag", "then a flag")
+	equal(quest.Steps[2].Flag, ClassRules.trialFlag("Duelist"), "the flag RewardService sets on the first clear")
+	equal(ClassConfig.Classes.Duelist ~= nil, true, "the Duelist is a class")
+	equal(quest.Reward.Exp > QUESTS[3].Reward.Exp, true, "a bigger reward than quest 3")
+end)
+
+test("below level 8 the tracker waits on the level step", function()
+	local result = QuestRules.advance(QUESTS, facts(table.clone(FIRST_THREE), true, "F", 7))
+	equal(result.Current, "ClassTrial", "quest")
+	equal(result.Step, 1, "level step")
+	equal(#result.NewFlags, 0, "nothing new")
+end)
+
+test("at level 8 the level step is done and the Class Trial is next", function()
+	local result = QuestRules.advance(QUESTS, facts(table.clone(FIRST_THREE), true, "F", 8))
+	equal(result.Step, 2, "trial step")
+	equal(has(result.NewFlags, "QuestStep:ReachLevel8"), true, "level step flag")
+	equal(#result.Completed, 0, "not done yet")
+	equal(QuestRules.advance(QUESTS, facts(table.clone(FIRST_THREE), true, "F", 20)).Step, 2, "level 20 too")
+end)
+
+test("the Class Trial flag finishes quest 4 once", function()
+	local flags = table.clone(FIRST_THREE)
+	flags[ClassRules.trialFlag("Duelist")] = true
+	local result = QuestRules.advance(QUESTS, facts(flags, true, "F", 9))
+	equal(#result.Completed, 1, "one quest")
+	equal(result.Completed[1], "ClassTrial", "quest 4")
+	equal(result.Current, nil, "nothing left")
+	for _, flag in result.NewFlags do
+		flags[flag] = true
+	end
+	equal(#QuestRules.advance(QUESTS, facts(flags, true, "F", 9)).Completed, 0, "never twice")
+end)
+
+test("the trial flag alone does not skip the level step", function()
+	local flags = table.clone(FIRST_THREE)
+	flags[ClassRules.trialFlag("Duelist")] = true
+	local result = QuestRules.advance(QUESTS, facts(flags, true, "F", 5))
+	equal(result.Step, 1, "still the level step")
+	equal(#result.Completed, 0, "not done")
+end)
+
+test("a level step with no level known is not met", function()
+	local step: QuestRules.Step = { Id = "L", Text = "l", Kind = "LevelAtLeast", Level = 2 }
+	local noLevel = facts()
+	noLevel.Level = nil :: any
+	equal(QuestRules.isMet(step, noLevel), false, "nil level")
+	equal(QuestRules.isMet(step, facts(nil, nil, nil, 2)), true, "level 2")
+	local noTarget: QuestRules.Step = { Id = "M", Text = "m", Kind = "LevelAtLeast" }
+	equal(QuestRules.isMet(noTarget, facts(nil, nil, nil, 20)), false, "a step with no Level")
+end)
+
+test("checkConfig finds broken level steps", function()
+	local bad: { any } = {
+		{
+			Id = "Q",
+			Title = "Levels",
+			Steps = {
+				{ Id = "L1", Text = "a", Kind = "LevelAtLeast" },
+				{ Id = "L2", Text = "b", Kind = "LevelAtLeast", Level = 0 },
+				{ Id = "L3", Text = "c", Kind = "LevelAtLeast", Level = 21 },
+				{ Id = "L4", Text = "d", Kind = "LevelAtLeast", Level = 2.5 },
+				{ Id = "L5", Text = "e", Kind = "LevelAtLeast", Level = 20 },
+			},
+			Reward = { Exp = 1 },
+		},
+	}
+	local problems = QuestRules.checkConfig(bad, RANK_IDS, RankConfig.Gates, ItemConfig.Materials, 64, 20)
+	equal(#problems, 4, table.concat(problems, "; "))
+	-- Without a cap, only the level itself is checked.
+	equal(#QuestRules.checkConfig(bad, RANK_IDS, RankConfig.Gates, ItemConfig.Materials, 64), 3, "no cap")
 end)
 
 test("find and describeReward", function()

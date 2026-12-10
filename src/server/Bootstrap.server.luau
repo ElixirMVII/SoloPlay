@@ -34,9 +34,9 @@ Loader.run("Server", ServerScriptService:WaitForChild("Services"), {
 	"DungeonService", -- Gates and dungeon runs (Phase 3a); uses EnemyService and PowerService
 	"BotService", -- bot companions in solo runs (Phase 3c); uses DungeonService and EnemyService
 	"ReviveService", -- downed and revive in party runs (Phase 3b); uses DungeonService and EnemyService
-	"RewardService", -- dungeon rewards (Phase 3a); uses DungeonService and InventoryService
+	"ClassService", -- classes and the Trainer (Phase 6); uses ProgressionService and WorldService
+	"RewardService", -- dungeon rewards (Phase 3a); uses DungeonService, InventoryService, ClassService
 	"QuestService", -- main quests (Phase 4); after RewardService, so a clear's rewards come first
 	"CraftingService", -- the Market: sell materials for Gold (Phase 5); uses InventoryService
-	"ClassService", -- classes and the Trainer (Phase 6); uses ProgressionService and WorldService
 	"DevService", -- Studio-only test commands (ServerStorage.DevCommands); last, it may use any service
 })

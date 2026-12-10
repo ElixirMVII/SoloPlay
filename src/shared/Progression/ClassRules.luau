@@ -115,6 +115,12 @@ function ClassRules.checkChange(
 	return "Ok"
 end
 
+-- P6-M5: the profile flag set with the unlock on a class trial's first clear (RewardService).
+-- It is saved in profiles, so never change the text. Main quest 4 waits for it (QuestConfig).
+function ClassRules.trialFlag(classId: string): string
+	return "ClassTrial:" .. classId
+end
+
 -- Unlocks `classId`. Returns what happened and, when it was "Unlocked", a new unlocked table
 -- (the old one is not changed).
 function ClassRules.unlock(

@@ -92,6 +92,14 @@ local runs: { [string]: RunLoot } = {
 		},
 		BagFull = { Type = "MagicStone", Amount = 1 },
 	},
+	-- P6-M5: the Class Trial. Its first clear unlocks the Duelist (DungeonConfig UnlocksClass);
+	-- it is in the Hub and can be replayed, so it gives nothing per run (no farming).
+	TrialClass = {
+		Materials = {},
+		ItemChance = 0,
+		Items = {},
+		BagFull = { Type = "MagicStone", Amount = 0 },
+	},
 }
 
 for _, loot in runs do

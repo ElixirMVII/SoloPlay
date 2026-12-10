@@ -6,13 +6,17 @@
 
 	Main quests (GDD §29, P4-M7; the list is in Shared.Config.QuestConfig).
 
-	  - Every step is checked here, from the player's saved data: a profile flag (the tutorial),
-	    the socketed Core, the Hunter rank, or a cleared Gate of a rank. The client sends
-	    nothing: no remote reaches this service, so progress and rewards cannot be asked for.
+	  - Every step is checked here, from the player's saved data: a profile flag (the tutorial;
+	    P6-M5 the Class Trial), the socketed Core, the Hunter rank, a cleared Gate of a rank, or
+	    (P6-M5) the level. The client sends nothing: no remote reaches this service, so
+	    progress and rewards cannot be asked for.
 	  - The check (Shared.Quest.QuestRules.advance) runs when the profile loads and whenever
 	    something a step depends on changes: a run is cleared (DungeonService.RunCleared; the
 	    run's Gate rank is remembered as the flag "ClearedGate:<rank>"), the rank changes
-	    (RankService.RankChanged), or the server sets the "Core" or "TutorialDone" attribute.
+	    (RankService.RankChanged), or the server sets the "Core" or "TutorialDone" attribute,
+	    or (P6-M5) the "Level" attribute. A level change is checked a moment later
+	    (task.defer), because a quest's own EXP reward can change the level while a check
+	    is still applying its result.
 	  - Exactly once: a finished quest's "QuestDone:<Id>" flag and its reward (EXP and
 	    materials) change the profile in the same step, with nothing in between that yields.
 	    advance() never completes a quest whose flag is set, so the reward cannot repeat.
@@ -36,6 +40,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
+local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local QuestConfig = require(ReplicatedStorage.Shared.Config.QuestConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local QuestRules = require(ReplicatedStorage.Shared.Quest.QuestRules)
@@ -72,6 +77,7 @@ local function factsOf(profile: Profile): QuestRules.Facts
 		CoreSocketed = profile.SocketedCore ~= nil,
 		RankIndex = rankIndexOf[profile.HunterRank] or 1,
 		RankIndexOf = rankIndexOf,
+		Level = profile.Level, -- P6-M5
 	}
 end
 
@@ -155,6 +161,10 @@ local function watchPlayer(player: Player)
 	player:GetAttributeChangedSignal("TutorialDone"):Connect(function()
 		safeEvaluate(player)
 	end)
+	-- P6-M5: deferred, so a level-up from a quest reward is checked after that check is done.
+	player:GetAttributeChangedSignal("Level"):Connect(function()
+		task.defer(safeEvaluate, player)
+	end)
 end
 
 -- Server-only test tool: the current quest's Id ("" when all are done) and step, or nil
@@ -201,7 +211,14 @@ function QuestService:Start()
 		table.insert(hunterIds, rank.Id)
 	end
 	for _, problem in
-		QuestRules.checkConfig(quests, hunterIds, RankConfig.Gates, ItemConfig.Materials, QuestConfig.MaxTextLength)
+		QuestRules.checkConfig(
+			quests,
+			hunterIds,
+			RankConfig.Gates,
+			ItemConfig.Materials,
+			QuestConfig.MaxTextLength,
+			ProgressionConfig.MaxLevel
+		)
 	do
 		warn(`[VOIDRA][Quest] QuestConfig: {problem}`)
 	end

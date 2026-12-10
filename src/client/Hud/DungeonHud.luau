@@ -12,7 +12,8 @@
 	  hud.setRun(title, info, "Dodge out of red areas")               -- P4-M3: a room hint line
 	  hud.setGate({ Title = "D Rank Gate", Name = "Graybox Gate", Required = 100, Power = 120,
 	                Bots = "Bots: 2 bots",                            -- Bots: P3c-M1, optional
-	                Rule = "Frenzy: Enemies move 20% faster" })       -- Rule: P5-M5, optional
+	                Rule = "Frenzy: Enemies move 20% faster",         -- Rule: P5-M5, optional
+	                Needs = "Needs level 8 and F Rank", NeedsMet = true })  -- P6-M5, optional
 	  hud.setGate(nil)                                                -- hides the Gate card
 	  hud.setBoss("Hollow Warden", 520, 700)                          -- P3a-M3; nil name hides it
 	  hud.setRewards({ "Magic Stone x3", "Hunter Blade" })            -- P3a-M4; nil hides it
@@ -28,6 +29,8 @@ export type GateCard = {
 	Power: number?, -- nil while the player's data is loading
 	Bots: string?, -- the bot choice line (P3c-M1); nil hides it
 	Rule: string?, -- the Gate's special rule line (P5-M5); nil hides it
+	Needs: string?, -- P6-M5: what else the Gate needs (level, Hunter rank); nil hides it
+	NeedsMet: boolean?, -- P6-M5: green when true, red otherwise
 }
 
 export type Hud = {
@@ -132,7 +135,8 @@ function DungeonHud.create(parent: Instance): Hud
 	local gateRule = line(gate, 3, 15, RULE_COLOR, true) -- P5-M5
 	local gateRequired = line(gate, 4, 16, TEXT_COLOR, false)
 	local gatePower = line(gate, 5, 16, TEXT_COLOR, true)
-	local gateBots = line(gate, 6, 15, MUTED_COLOR, false)
+	local gateNeeds = line(gate, 6, 16, TEXT_COLOR, true) -- P6-M5
+	local gateBots = line(gate, 7, 15, MUTED_COLOR, false)
 
 	-- Under the run banner, while the boss fights (P3a-M3).
 	local boss = panel("BossBar")
@@ -200,6 +204,9 @@ function DungeonHud.create(parent: Instance): Hud
 			gateBots.Visible = card.Bots ~= nil
 			gateRule.Text = card.Rule or ""
 			gateRule.Visible = card.Rule ~= nil
+			gateNeeds.Text = card.Needs or ""
+			gateNeeds.Visible = card.Needs ~= nil
+			gateNeeds.TextColor3 = if card.NeedsMet then OK_COLOR else SHORT_COLOR
 			gate.Visible = true
 		end,
 

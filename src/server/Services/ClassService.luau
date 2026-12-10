@@ -27,7 +27,10 @@
 	    reset, at least one spent point). Each change happens in one step that does not yield.
 	    The player gets ("ClassChanged", { Class, Rows }) or ("AttributesReset", { Refunded });
 	    a refusal an honest player can meet sends ("ClassRefused", { Reason }).
-	  - Classes change no combat yet: P6-M3 (Riposte) and P6-M4 (Lunge) read GetClass.
+	  - Combat reads the class from the "Class" attribute: P6-M3 (Riposte), P6-M4 (Lunge).
+	  - P6-M5: RewardService calls UnlockClass on the Class Trial's first clear, in the same
+	    step as it sets the trial flag. This service is listed above RewardService in
+	    Bootstrap for that.
 
 	Server API: GetClass(player), IsUnlocked(player, classId), UnlockClass(player, classId,
 	reason) (P6-M5: the class trial's first clear; also a test tool), ClassChanged signal.

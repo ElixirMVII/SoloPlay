@@ -125,4 +125,10 @@ test("rows follow the order and mark locked and current classes", function()
 	equal(#ORDER, 2)
 end)
 
+test("trialFlag is the saved Class Trial flag (P6-M5)", function()
+	-- Saved in profiles: this text must never change.
+	equal(ClassRules.trialFlag("Duelist"), "ClassTrial:Duelist", "Duelist")
+	equal(ClassRules.trialFlag("Hunter") ~= ClassRules.trialFlag("Duelist"), true, "one flag per class")
+end)
+
 Harness.finish("ClassRules")

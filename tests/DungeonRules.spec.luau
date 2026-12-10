@@ -9,6 +9,7 @@ local RankConfig = require("../src/shared/Config/RankConfig")
 local BotConfig = require("../src/shared/Config/BotConfig")
 local CoreConfig = require("../src/shared/Config/CoreConfig")
 local ProgressionConfig = require("../src/shared/Config/ProgressionConfig")
+local ClassConfig = require("../src/shared/Config/ClassConfig")
 
 local test, equal = Harness.test, Harness.equal
 
@@ -799,6 +800,171 @@ test("bot settings are sensible", function()
 	equal(revive.ManaRegenPerSecond > 0, true, "bot mana comes back")
 	equal(revive.ReachDistance < rules.Distance, true, "a bot holds a revive inside the players' distance")
 	equal(revive.MaxDistanceFromOwner < follow.TeleportDistance, true, "revives inside follow range")
+end)
+
+print("Gate needs (P6-M5)")
+
+local function rankIds(): { string }
+	local ids: { string } = {}
+	for _, rank in RankConfig.Hunter do
+		table.insert(ids, rank.Id)
+	end
+	return ids
+end
+
+local function rankIndexOf(): { [string]: number }
+	local map: { [string]: number } = {}
+	for index, rank in RankConfig.Hunter do
+		map[rank.Id] = index
+	end
+	return map
+end
+
+test("a Gate with needs refuses a low rank first, then a low level, then low Power", function()
+	local needs: DungeonRules.Needs = { Level = 8, RankIndex = 2 }
+	local facts = goodFacts()
+	facts.Level = 8
+	facts.RankIndex = 2
+	equal(DungeonRules.checkEntry(facts, 100, needs), true, "exactly enough")
+	facts.Level = 20
+	facts.RankIndex = 5
+	equal(DungeonRules.checkEntry(facts, 100, needs), true, "more than enough")
+
+	local low = goodFacts()
+	low.Level = 7
+	low.RankIndex = 1
+	low.Power = 50
+	local _, reason = DungeonRules.checkEntry(low, 100, needs)
+	equal(reason, "LowRank", "rank first")
+	low.RankIndex = 2
+	_, reason = DungeonRules.checkEntry(low, 100, needs)
+	equal(reason, "LowLevel", "then level")
+	low.Level = 8
+	_, reason = DungeonRules.checkEntry(low, 100, needs)
+	equal(reason, "LowPower", "then Power")
+	low.CoolingDown = true
+	_, reason = DungeonRules.checkEntry(low, 100, needs)
+	equal(reason, "Cooldown", "earlier checks still come first")
+end)
+
+test("a Gate with needs refuses missing or NaN level and rank", function()
+	local needs: DungeonRules.Needs = { Level = 8, RankIndex = 2 }
+	local facts = goodFacts()
+	local _, reason = DungeonRules.checkEntry(facts, 100, needs)
+	equal(reason, "LowRank", "no rank known")
+	facts.RankIndex = 0 / 0
+	_, reason = DungeonRules.checkEntry(facts, 100, needs)
+	equal(reason, "LowRank", "NaN rank")
+	facts.RankIndex = 2
+	_, reason = DungeonRules.checkEntry(facts, 100, needs)
+	equal(reason, "LowLevel", "no level known")
+	facts.Level = 0 / 0
+	_, reason = DungeonRules.checkEntry(facts, 100, needs)
+	equal(reason, "LowLevel", "NaN level")
+end)
+
+test("a Gate without needs ignores level and rank", function()
+	local facts = goodFacts()
+	equal(DungeonRules.checkEntry(facts, 100, nil), true, "nil needs")
+	equal(DungeonRules.checkEntry(facts, 100, {}), true, "empty needs")
+	equal(DungeonRules.checkEntry(facts, 100, { Level = 3 }) == false, true, "a level need alone")
+end)
+
+test("party members are checked against the Gate's needs too", function()
+	local needs: DungeonRules.Needs = { Level = 8, RankIndex = 2 }
+	local ready = goodFacts()
+	ready.Level = 9
+	ready.RankIndex = 2
+	local young = table.clone(ready)
+	young.Level = 5
+	local zero = table.clone(ready)
+	zero.RankIndex = 1
+	local taken, left = DungeonRules.splitParty({
+		{ Id = 1, Facts = ready },
+		{ Id = 2, Facts = young },
+		{ Id = 3, Facts = zero },
+	}, 100, needs)
+	equal(#taken, 1, "taken")
+	equal(taken[1], 1)
+	equal(left[1].Reason, "LowLevel")
+	equal(left[2].Reason, "LowRank")
+end)
+
+test("gateNeeds turns a dungeon's MinLevel and MinHunterRank into needs", function()
+	local map = rankIndexOf()
+	equal(DungeonRules.gateNeeds({}, map), nil, "nothing more")
+	local needs = DungeonRules.gateNeeds({ MinLevel = 8, MinHunterRank = "F" }, map) :: DungeonRules.Needs
+	equal(needs.Level, 8, "level")
+	equal(needs.RankIndex, 2, "F is the second rank")
+	local levelOnly = DungeonRules.gateNeeds({ MinLevel = 4 }, map) :: DungeonRules.Needs
+	equal(levelOnly.RankIndex, nil, "no rank need")
+	local ghost = DungeonRules.gateNeeds({ MinHunterRank = "Ghost" }, map) :: DungeonRules.Needs
+	equal(ghost.RankIndex, #RankConfig.Hunter + 1, "an unknown rank lets nobody in")
+end)
+
+test("checkNeeds finds broken MinLevel and MinHunterRank", function()
+	local ids = rankIds()
+	local max = ProgressionConfig.MaxLevel
+	equal(#DungeonRules.checkNeeds(DungeonConfig.Dungeons :: any, ids, max), 0, "real config")
+	local bad = {
+		Fine = { MinLevel = 8, MinHunterRank = "F" },
+		Plain = {},
+		Zero = { MinLevel = 1 },
+		Huge = { MinLevel = max + 1 },
+		Half = { MinLevel = 2.5 },
+		Text = { MinLevel = "8" },
+		Ghost = { MinHunterRank = "G" },
+		First = { MinHunterRank = "Zero" },
+	}
+	local problems = DungeonRules.checkNeeds(bad :: any, ids, max)
+	equal(#problems, 6, table.concat(problems, "; "))
+end)
+
+test("checkClassUnlocks finds unknown and base classes", function()
+	local classes = ClassConfig.Classes
+	local base = ClassConfig.Base
+	equal(#DungeonRules.checkClassUnlocks(DungeonConfig.Dungeons :: any, classes, base), 0, "real config")
+	local bad = {
+		Fine = { UnlocksClass = "Duelist" },
+		Plain = {},
+		Ghost = { UnlocksClass = "Ghost" },
+		Base = { UnlocksClass = base },
+		Number = { UnlocksClass = 3 },
+	}
+	local problems = DungeonRules.checkClassUnlocks(bad :: any, classes, base)
+	equal(#problems, 3, table.concat(problems, "; "))
+end)
+
+test("the Class Trial needs level 8 and F Rank and unlocks the Duelist (GDD §17.9)", function()
+	local trial = DungeonConfig.Dungeons.TrialClass
+	equal(trial ~= nil, true, "the Class Trial exists")
+	equal(trial.MinLevel, 8, "level 8")
+	equal(trial.MinHunterRank, "F", "F Rank")
+	equal(trial.UnlocksClass, "Duelist", "unlocks the Duelist")
+	equal(trial.PromotesTo, nil, "no promotion")
+	equal(trial.Special, nil, "no special rule in a teaching Gate")
+	equal(trial.MiddleRooms, nil, "a fixed layout")
+	equal(ClassConfig.Classes.Duelist ~= nil, true, "the Duelist is a class")
+	-- A level-8 hunter has enough Power for its Gate rank, whatever their gear.
+	local minPower = RankConfig.Gates[trial.Rank].MinPower
+	local power = ProgressionConfig.Power
+	equal(power.Base + (trial.MinLevel :: number - 1) * power.PerLevel >= minPower, true, "level 8 is enough Power")
+	-- Every room teaches: each one has a hint, and one of them names the dodge.
+	local dodge = false
+	for _, room in trial.Rooms do
+		equal(type(room.Hint), "string", `{room.Name} has a hint`)
+		if string.find(string.lower(room.Hint or ""), "dodge", 1, true) then
+			dodge = true
+		end
+	end
+	equal(dodge, true, "the hints teach Riposte (dodge, then strike)")
+	-- Other dungeons need nothing more and unlock nothing.
+	for id, dungeon in DungeonConfig.Dungeons do
+		if id ~= "TrialClass" then
+			equal(dungeon.MinLevel == nil and dungeon.MinHunterRank == nil, true, `{id} has no needs`)
+			equal(dungeon.UnlocksClass, nil, `{id} unlocks no class`)
+		end
+	end
 end)
 
 Harness.finish("DungeonRules")

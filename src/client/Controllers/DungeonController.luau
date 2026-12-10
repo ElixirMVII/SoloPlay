@@ -34,17 +34,23 @@
 	    companions come along. The server keeps the choice and copies it to the player's
 	    BotChoice attribute; this shows it on the prompt (a local text change only) and on
 	    the Gate card. In a party (PartyId attribute) the card says bots are for solo runs.
+	  - Gate needs (P6-M5): a Gate whose panel has GateMinLevel or GateMinRank (the Class
+	    Trial) shows a "Needs level 8 and F Rank" line on its card, green when the player's
+	    Level and HunterRank attributes are enough. The refusals LowLevel and LowRank say
+	    what is missing. The rewards card says when a class was unlocked (Class).
 ]]
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ClassConfig = require(ReplicatedStorage.Shared.Config.ClassConfig)
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
+local ClassRules = require(ReplicatedStorage.Shared.Progression.ClassRules)
 local RankRules = require(ReplicatedStorage.Shared.Progression.RankRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local HudController = require(script.Parent.HudController)
@@ -101,6 +107,8 @@ local LEFT_BEHIND: { [string]: string } = {
 	Dead = "you were defeated",
 	TooFar = "you were too far from the Gate",
 	Cooldown = "you entered a moment ago",
+	LowLevel = "your level is too low for this Gate", -- P6-M5
+	LowRank = "your Hunter rank is too low for this Gate", -- P6-M5
 }
 
 -- Party events in a run (P3b-M2, P3b-M3). {Name} is the teammate's display name.
@@ -292,6 +300,27 @@ local function refreshGate()
 	local inParty = localPlayer:GetAttribute("PartyId") ~= nil
 	-- P5-M5: the Gate's special rule right now (it can change while the card is shown).
 	local rule = ruleOf(panel:GetAttribute("GateRule"))
+	-- P6-M5: what else the Gate needs. Display only: the server checks again on entry.
+	local minLevel = panel:GetAttribute("GateMinLevel")
+	local minRank = panel:GetAttribute("GateMinRank")
+	local needParts: { string } = {}
+	local needsMet = true
+	if type(minLevel) == "number" then
+		table.insert(needParts, `level {minLevel}`)
+		local level = localPlayer:GetAttribute("Level")
+		if not (type(level) == "number" and level >= minLevel) then
+			needsMet = false
+		end
+	end
+	if isText(minRank) then
+		local ranks: any = RankConfig.Hunter
+		table.insert(needParts, RankRules.displayName(ranks, minRank :: string))
+		local mine = RankRules.indexOf(ranks, localPlayer:GetAttribute("HunterRank"))
+		local needed = RankRules.indexOf(ranks, minRank)
+		if not (mine and needed and mine >= needed) then
+			needsMet = false
+		end
+	end
 	hud.setGate({
 		Title = if isText(rank) then `{rank} Gate` else "Gate",
 		Name = if isText(name) then name :: string else "",
@@ -299,6 +328,8 @@ local function refreshGate()
 		Power = if type(power) == "number" then power else nil,
 		Bots = if inParty then "Bots: solo runs only" else `Bots: {botsText(botChoice())}`,
 		Rule = if rule then ruleLine(rule) else nil,
+		Needs = if #needParts > 0 then `Needs {table.concat(needParts, " and ")}` else nil,
+		NeedsMet = needsMet,
 	})
 end
 
@@ -351,6 +382,11 @@ local function rewardLines(payload: { [string]: unknown }): { string }
 	if rule then
 		table.insert(lines, `{rule.DisplayName} bonus: materials +{math.floor(rule.MaterialBonus * 100 + 0.5)}%`)
 	end
+	-- P6-M5: the Class Trial's first clear.
+	local class = payload.Class
+	if isText(class) then
+		table.insert(lines, `{ClassRules.displayName(ClassConfig.Classes :: any, class :: string)} class unlocked!`)
+	end
 	if #lines == 0 then
 		table.insert(lines, "Nothing this time")
 	end
@@ -393,6 +429,15 @@ local function onStateSync(kind: unknown, payload: unknown)
 		local required = if type(data.Required) == "number" then data.Required else 0
 		if reason == "LowPower" then
 			HudController:ShowMessage(`Not enough Power: {power} / {required}`, NOTICE_SECONDS)
+		elseif reason == "LowLevel" then
+			-- P6-M5
+			local level = if type(data.Level) == "number" then data.Level else 0
+			HudController:ShowMessage(`This Gate needs level {required} (you are level {level})`, NOTICE_SECONDS)
+		elseif reason == "LowRank" then
+			local rank = if isText(data.Rank)
+				then RankRules.displayName(RankConfig.Hunter :: any, data.Rank :: string)
+				else "a higher Hunter rank"
+			HudController:ShowMessage(`This Gate needs {rank} or higher`, NOTICE_SECONDS)
 		elseif reason == "ReviveLowMana" then
 			HudController:ShowMessage(`Not enough mana to revive: {power} / {required}`, NOTICE_SECONDS)
 		elseif reason == "LeftBehind" then
@@ -489,6 +534,9 @@ function DungeonController:Start()
 	end)
 	localPlayer:GetAttributeChangedSignal("Power"):Connect(refreshGate)
 	localPlayer:GetAttributeChangedSignal("PartyId"):Connect(refreshGate)
+	-- P6-M5: Gate needs.
+	localPlayer:GetAttributeChangedSignal("Level"):Connect(refreshGate)
+	localPlayer:GetAttributeChangedSignal("HunterRank"):Connect(refreshGate)
 	localPlayer:GetAttributeChangedSignal("BotChoice"):Connect(function()
 		refreshBotsPrompts()
 		refreshGate()

@@ -234,10 +234,10 @@ StarterPlayer
 [VOIDRA][Server] Init 11/18 DungeonService
 [VOIDRA][Server] Init 12/18 BotService
 [VOIDRA][Server] Init 13/18 ReviveService
-[VOIDRA][Server] Init 14/18 RewardService
-[VOIDRA][Server] Init 15/18 QuestService
-[VOIDRA][Server] Init 16/18 CraftingService
-[VOIDRA][Server] Init 17/18 ClassService
+[VOIDRA][Server] Init 14/18 ClassService
+[VOIDRA][Server] Init 15/18 RewardService
+[VOIDRA][Server] Init 16/18 QuestService
+[VOIDRA][Server] Init 17/18 CraftingService
 [VOIDRA][Server] Init 18/18 DevService
 [VOIDRA][Server] Start 1/18 PlayerDataService
 [VOIDRA][Server] Start 2/18 WorldService
@@ -252,10 +252,10 @@ StarterPlayer
 [VOIDRA][Server] Start 11/18 DungeonService
 [VOIDRA][Server] Start 12/18 BotService
 [VOIDRA][Server] Start 13/18 ReviveService
-[VOIDRA][Server] Start 14/18 RewardService
-[VOIDRA][Server] Start 15/18 QuestService
-[VOIDRA][Server] Start 16/18 CraftingService
-[VOIDRA][Server] Start 17/18 ClassService
+[VOIDRA][Server] Start 14/18 ClassService
+[VOIDRA][Server] Start 15/18 RewardService
+[VOIDRA][Server] Start 16/18 QuestService
+[VOIDRA][Server] Start 17/18 CraftingService
 [VOIDRA][Server] Start 18/18 DevService
 [VOIDRA][Dev] Studio test commands ready: game.ServerStorage.DevCommands:Invoke("help")
 [VOIDRA][Server] Ready: 18 module(s) in 0.000 s

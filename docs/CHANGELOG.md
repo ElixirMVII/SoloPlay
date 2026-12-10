@@ -5,6 +5,17 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M5 Class Trial and main quest 4
+- New **Class Trial** Gate in the Hunter Hub, behind the Trainer. It needs **level 8 and F
+  Rank**; the Gate card shows "Needs level 8 and F Rank" (green or red) and the server refuses
+  others with "This Gate needs ..." (party members too).
+- Its rooms teach Riposte: two Grunts, two Rift Hounds and the Trial Sentinel. The **first
+  clear unlocks the Duelist**, once per player; replays give nothing.
+- **Main quest 4** "A Class of Your Own": reach level 8, then clear the Class Trial
+  (+300 EXP, 5 Magic Stone, 3 Monster Remains). Quests can now wait for a level.
+- `ClassService` now starts before `RewardService` (Output: `Init 14/18 ClassService`).
+- Studio tool `RewardService:ResetClassTrial`. 16 new unit tests (417 in total).
+
 ### Added: P6-M4 Skill 2 and Lunge (Duelist)
 - New **Skill 2** button: `R`, the right trigger, and a phone button left of Attack. It shows
   only for a class that has a Skill 2; the Hunter has none.

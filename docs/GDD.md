@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.4
+**Document version:** 0.11.5
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -114,10 +114,11 @@ original worldbuilding, enemies, quests, and visual identity.
   Phase 1–5 tests wait.
 - **Phase 6 is in progress.** P6-M1 (class framework and the Trainer:
   `ClassService`, profile version 6, everyone starts as Hunter) is
-  written; the Duelist can be unlocked only with a Studio test command
-  until P6-M5. P6-M2 (level cap 20), P6-M3 (the Duelist's Riposte) and
+  written. P6-M2 (level cap 20), P6-M3 (the Duelist's Riposte) and
   P6-M4 (Skill 2: the Duelist's Lunge) are written: the Duelist's kit
-  is complete.
+  is complete. P6-M5 (the Class Trial Gate in the Hub and main quest 4)
+  is written: players unlock the Duelist in play now, once, by the
+  trial's first clear. Next: the C Rank content (P6-M6 to P6-M9).
 
 ------------------------------------------------------------------------
 
@@ -288,6 +289,8 @@ Dungeon flow:
    player without a party chooses true solo or up to 2 bots.
 2. Server validates party membership, distance to the gate, capacity,
    and the Gate's minimum Power for every party member (bots excluded).
+   A Gate may also need a level and a Hunter rank (P6-M5: the Class
+   Trial needs level 8 and F Rank), checked the same way.
 3. Server creates a dungeon session with a unique `SessionId` and clones
    a dungeon template from `ServerStorage` into
    `Workspace.Runtime.DungeonSessions`, far away from the overworld.
@@ -1143,13 +1146,13 @@ ReplicatedStorage
 │  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
-│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups; [P5-M5] Special, SpecialRules (Frenzy), roll time, enemy speed cap
+│  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups; [P5-M5] Special, SpecialRules (Frenzy), roll time, enemy speed cap; [P6-M5] the Class Trial, MinLevel, MinHunterRank, UnlocksClass
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first); [P4-M5] F Gate rank (Power 110)
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
 │  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5-M3] quality range (90–110%, base 100)
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
-│  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards
+│  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards; [P6-M5] quest 4 (the Class Trial), LevelAtLeast steps
 │  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range; [P5-M3] re-roll cost
 │  │  └─ ClassConfig                     [P6-M1] classes (name, description, unlock hint), Base class, Trainer order and range; [P6-M3] Passive, Riposte window and bonus; [P6-M4] Skill2
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
@@ -1163,11 +1166,11 @@ ReplicatedStorage
 │  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line; [P5-M3] quality: check, roll, scaled numbers (pure)
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
-│  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure)
-│  ├─ Progression/ClassRules             [P6-M1] class repair, change check, unlock, Trainer rows, config check (pure); [P6-M3] passive; [P6-M4] skill2
+│  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure); [P6-M5] LevelAtLeast
+│  ├─ Progression/ClassRules             [P6-M1] class repair, change check, unlock, Trainer rows, config check (pure); [P6-M3] passive; [P6-M4] skill2; [P6-M5] trialFlag
 │  ├─ Economy/SellRules                  [P5-M1] selling materials for Gold in one result, price checks (pure)
 │  ├─ Economy/CraftRules                 [P5-M2] paying for a Core (Core limit, materials, Gold) in one result, recipe checks; [P5-M3] paying for a re-roll (pure)
-│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check; [P5-M5] special rule roll, walk speed, rule text, rule check
+│  ├─ Dungeon/DungeonRules               [P3a] Gate entry checks, run states, layout maths, timer text; [P3b] party entry (splitParty); [P3c] bot choice; [P4-M5] PromotesTo check; [P5-M4] layout roll (rollRooms), layout check; [P5-M5] special rule roll, walk speed, rule text, rule check; [P6-M5] Gate needs (level, Hunter rank: gateNeeds, checkNeeds), UnlocksClass check
 │  ├─ Party/PartyRules                   [P3b] invite, accept and remove checks; leader hand-over
 │  ├─ Dungeon/ReviveRules                [P3b] who can be downed, revive start/finish checks, mana cost, everyone down
 │  ├─ World/WorldRules                   [P4-M1] overworld areas: which area a position is in, safe or not (pure)
@@ -1190,7 +1193,7 @@ ReplicatedStorage
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
 ├─ ServerConfig/
-│  ├─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core
+│  ├─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core; [P6-M5] the Class Trial (nothing per run)
 │  └─ MovementConfig                     [P5-M6] movement check slack, allowance, grace times (server-only)
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave); [P6-M3] Riposte (RiposteUntil attribute); [P6-M4] Skill2: the Lunge (Skill2ReadyAt)
@@ -1199,18 +1202,18 @@ ServerScriptService
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
 │  ├─ PowerService                       [P2] server-side Power calculation; [P4-M4] socketed Core
-│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup; [P5-M4] rolls each run's layout; [P5-M5] Gates' special rules, run rule; [P5-M7] DevOpenRun (Studio)
-│  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute; [P4-M5] trial promotion (PromotesTo); [P5-M5] special rule material bonus
+│  ├─ DungeonService                     [P3a] sessions, Gate Power check, objectives, cleanup; [P5-M4] rolls each run's layout; [P5-M5] Gates' special rules, run rule; [P5-M7] DevOpenRun (Studio); [P6-M5] Gate level and Hunter rank needs (from the profile)
+│  ├─ RewardService                      [P3a] exactly-once grants; [P4-M3] first-clear Core with a profile flag, TutorialDone attribute; [P4-M5] trial promotion (PromotesTo); [P5-M5] special rule material bonus; [P6-M5] the Class Trial's first clear unlocks its class (ClassService, trial flag, one step); listed after ClassService
 │  ├─ PartyService                       [P3b]
 │  ├─ ReviveService                      [P3b] downed / revive (mana cost) / bleed-out; [P3c] solo player with bots, revive by a bot
 │  ├─ BotService                         [P3c] bot companions: spawn, follow, fight, revive, downed bots (one loop for all bots)
 │  ├─ RankService                        [P4-M2] Hunter rank in the profile, HunterRank attribute, promotion one step at a time; [P4-M5] trial results
 │  ├─ WorldService                       [P4-M1] overworld areas, safe zone, Hub spawn; AreaName / SafeZone player attributes
 │  ├─ MovementService                    [P5-M6] movement sanity checks (pull back, log), server teleports (Teleport), dodge allowance; [P5-M9] CheckNow before shop and Gate range checks; [P6-M4] AllowDash (Lunge)
-│  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P5+] daily / weekly
+│  ├─ QuestService                       [P4-M7] main quests checked from the profile, rewards once (QuestDone flags), Quest / QuestStep attributes; [P6-M5] level steps (Level attribute, deferred); [P5+] daily / weekly
 │  ├─ DevService                         [Tools] Studio only: ServerStorage.DevCommands test commands (status, fresh, stats [P5-M7], call a service method); listed last
 │  ├─ CraftingService                    [P5-M1] the Market prompt and selling materials for Gold (atomic, rate-limited); [P5-M2] the Forge prompt and Core crafting (atomic); [P5-M3] rolled quality, re-roll of the socketed Core
-│  └─ ClassService                       [P6-M1] class in the profile, Class attribute, unlocks (server only), the Trainer prompt: class change and free attribute respec (Hub only, CheckNow, rate-limited)
+│  └─ ClassService                       [P6-M1] class in the profile, Class attribute, unlocks (server only), the Trainer prompt: class change and free attribute respec (Hub only, CheckNow, rate-limited); [P6-M5] listed before RewardService (the Class Trial unlock)
 └─ ServerModules/
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
    ├─ RateLimiter                        [P1] token bucket per player per remote
@@ -1229,7 +1232,7 @@ ServerScriptService
    ├─ MemoryStore                        [P2] in-memory store: Studio without DataStore access, Lune tests
    ├─ TargetValidator                    [P1] exists, alive, same context, in range
    ├─ HitQuery                           [P1] wrapper around spatial queries
-   └─ DungeonBuilder                     [P3a] builds the graybox Gate and run areas in code; [P5-M5] rule sign above a Gate
+   └─ DungeonBuilder                     [P3a] builds the graybox Gate and run areas in code; [P5-M5] rule sign above a Gate; [P6-M5] GateMinLevel / GateMinRank, level on the sign
 
 ServerStorage
 ├─ DevCommands (BindableFunction)       [Tools] Studio only, made by DevService; never in live servers
@@ -1251,7 +1254,7 @@ StarterPlayer
 │  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3–M5] next goal line (moved to QuestController in P4-M7)
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
-│  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages; [P5-M5] special rule on the card, banner and rewards
+│  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages; [P5-M5] special rule on the card, banner and rewards; [P6-M5] Gate needs line, LowLevel / LowRank messages, class unlock on the rewards card
 │  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
 │  │  ├─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
 │  │  ├─ QuestController                 [P4-M7] main quest tracker, "New goal" and "Quest complete" 
@@ -1266,7 +1269,7 @@ StarterPlayer
 │     ├─ ForgePanel                      [P5-M2] Forge screen: Gold, materials, Core count, recipes and Craft buttons (drawn for ShopController); [P5-M3] re-roll row
 │     ├─ TrainerPanel                    [P6-M1] Trainer screen: class rows (Choose / Current / Locked), reset row (drawn for ClassController)
 │     ├─ Windows                         [P2] one full screen open at a time
-│     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController); [P5-M5] rule line
+│     ├─ DungeonHud                      [P3a] Gate card and run banner (drawn for DungeonController); [P5-M5] rule line; [P6-M5] needs line
 │     ├─ PartyPanel                      [P3b] party screen and "Party" button (drawn for PartyController)
 │     └─ PartyList                       [P3b] teammates' names and health (drawn for PartyController)
 └─ StarterCharacterScripts/
@@ -1349,7 +1352,8 @@ SoloPlay/                    (Git repository; game name: VOIDRA)
 - `DungeonService`: dungeon lifecycle, session state, objectives,
   cleanup.
 - `RewardService`: reward calculation and exactly-once grant safeguards,
-  including one-time grants (tutorial Core) and quest reward claims.
+  including one-time grants (tutorial Core; P6-M5 the Class Trial's
+  class unlock, through `ClassService`) and quest reward claims.
 - `WorldService`: overworld areas, safe zones, spawn rules (P4-M1);
   later world interactions.
 - `MovementService`: movement sanity checks; every server teleport of a
@@ -1365,7 +1369,8 @@ SoloPlay/                    (Git repository; game name: VOIDRA)
   non-replayable transactions.
 - `ClassService`: the class in the profile, unlocks (only server code
   unlocks a class), class change and the free attribute respec at the
-  Trainer (P6-M1).
+  Trainer (P6-M1). Listed before `RewardService` (P6-M5), which calls
+  `UnlockClass` on the Class Trial's first clear.
 
 Services expose `Init()` and `Start()`. `Bootstrap` requires them in a
 fixed order, calls `Init()` on all, then `Start()` on all. No circular
@@ -2092,6 +2097,29 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.5
+- P6-M5: the **Class Trial** and main quest 4 (§17.9). A new Gate in the
+  Hub (`TrialClass`, F Rank, behind the Trainer) that needs **level 8 and
+  F Rank**: `DungeonConfig` gains `MinLevel`, `MinHunterRank` and
+  `UnlocksClass`, and `DungeonRules.checkEntry` / `splitParty` refuse
+  `LowRank` and `LowLevel` from the profile (party members too). Its
+  rooms teach Riposte (two Grunts, two Rift Hounds, the Trial Sentinel).
+  The first clear unlocks the Duelist: `RewardService` calls
+  `ClassService:UnlockClass` and sets the flag `ClassTrial:Duelist`
+  (`ClassRules.trialFlag`) in one step that does not yield. Main quest 4
+  `A Class of Your Own`: reach level 8 (new step kind `LevelAtLeast`),
+  then clear the Class Trial; +300 EXP, 5 Magic Stone, 3 Monster
+  Remains. Decided under the developer's standing instruction
+  (recommended options): the Gate itself checks level and rank, so the
+  unlock is safe whatever the quest state, and the quest's level step
+  only explains why; replays give nothing (no farming in the Hub); a
+  player who already has the class (test tool) gets the flag only;
+  `ClassService` moves before `RewardService` in Bootstrap (a service
+  may only use services above it); a level change re-checks quests a
+  moment later (`task.defer`), because a quest's own EXP reward can
+  change the level. New test tool `RewardService:ResetClassTrial`.
+  §1.3, §5.2, §14.2, §14.4.
 
 ### v0.11.4
 - P6-M4: Skill 2 and the Duelist's **Lunge** (§7.7, §17.9). New action

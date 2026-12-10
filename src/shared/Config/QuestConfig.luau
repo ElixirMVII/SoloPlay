@@ -13,6 +13,7 @@
 	  "CoreSocketed"  the weapon's Core socket holds a Core
 	  "RankAtLeast"   the player's Hunter rank is Rank (a RankConfig.Hunter id) or higher
 	  "ClearedGate"   the player has cleared a run of a Gate of this Rank (a RankConfig.Gates key)
+	  "LevelAtLeast"  P6-M5: the player's level is Level or higher
 	A step that was met once stays done (taking the Core out again does not undo it).
 
 	Ids are saved in profile flags ("QuestStep:<step Id>", "QuestDone:<quest Id>"): never rename
@@ -22,7 +23,7 @@
 	Plain data (no Roblox types), so Lune tests can read it.
 ]]
 
-export type StepKind = "Flag" | "CoreSocketed" | "RankAtLeast" | "ClearedGate"
+export type StepKind = "Flag" | "CoreSocketed" | "RankAtLeast" | "ClearedGate" | "LevelAtLeast"
 
 export type Step = {
 	Id: string,
@@ -30,6 +31,7 @@ export type Step = {
 	Kind: StepKind,
 	Flag: string?, -- "Flag"
 	Rank: string?, -- "RankAtLeast" (a Hunter rank id), "ClearedGate" (a Gate rank)
+	Level: number?, -- "LevelAtLeast" (P6-M5)
 }
 
 export type Reward = {
@@ -94,6 +96,27 @@ local main: { Quest } = {
 			},
 		},
 		Reward = { Exp = 150, Materials = { MagicStone = 4, MonsterRemains = 2 } },
+	},
+	-- P6-M5 (GDD §17.9): the Class Trial unlocks the Duelist. The Gate itself also needs level
+	-- 8 and F Rank (DungeonConfig.Dungeons.TrialClass), so the first step only explains why.
+	{
+		Id = "ClassTrial",
+		Title = "A Class of Your Own",
+		Steps = {
+			{
+				Id = "ReachLevel8",
+				Text = "Reach level 8 (clear Gates for EXP)",
+				Kind = "LevelAtLeast",
+				Level = 8,
+			},
+			{
+				Id = "ClearClassTrial",
+				Text = "Clear the Class Trial next to the Trainer in the Hub",
+				Kind = "Flag",
+				Flag = "ClassTrial:Duelist", -- ClassRules.trialFlag("Duelist"), set by RewardService
+			},
+		},
+		Reward = { Exp = 300, Materials = { MagicStone = 5, MonsterRemains = 3 } },
 	},
 }
 

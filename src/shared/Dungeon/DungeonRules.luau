@@ -33,6 +33,11 @@
 
 	Special dungeons (P5-M5): rollRule gives a Gate its special rule (or none) from one roll;
 	ruleWalkSpeed and describeRule say what the rule does; checkSpecial finds config mistakes.
+
+	Gate needs (P6-M5): a dungeon may also need a level (MinLevel) and a Hunter rank
+	(MinHunterRank) on top of its Power. gateNeeds turns those into a Needs table for
+	checkEntry and splitParty ("LowRank", "LowLevel"); checkNeeds and checkClassUnlocks find
+	config mistakes.
 ]]
 
 export type SessionState = "Starting" | "Active" | "Cleared" | "Ended"
@@ -41,7 +46,17 @@ export type SessionState = "Starting" | "Active" | "Cleared" | "Ended"
 export type Outcome = "Ready" | "Cleared" | "Failed" | "Left" | "TimedOut" | "Disconnected" | "Cancelled" | "Closed"
 
 -- Why a Gate refused a player.
-export type EntryRefusal = "NotLoaded" | "InRun" | "NotLeader" | "Dead" | "TooFar" | "Cooldown" | "LowPower" | "Full"
+export type EntryRefusal =
+	"NotLoaded"
+	| "InRun"
+	| "NotLeader"
+	| "Dead"
+	| "TooFar"
+	| "Cooldown"
+	| "LowRank" -- P6-M5
+	| "LowLevel" -- P6-M5
+	| "LowPower"
+	| "Full"
 
 -- What the server measured about a player who used a Gate.
 export type EntryFacts = {
@@ -54,6 +69,14 @@ export type EntryFacts = {
 	Power: number?, -- nil before the data has loaded
 	FreeSlot: boolean, -- an area is free for a new run
 	NotPartyLeader: boolean?, -- in a party but not its leader (P3b-M2)
+	Level: number?, -- P6-M5: the player's level (nil before load)
+	RankIndex: number?, -- P6-M5: position of the player's Hunter rank (1 = first)
+}
+
+-- P6-M5: what a Gate needs besides Power (gateNeeds). Nil fields need nothing.
+export type Needs = {
+	Level: number?,
+	RankIndex: number?,
 }
 
 -- A party member to check when the leader opens a Gate (P3b-M2).
@@ -129,8 +152,9 @@ local TRANSITIONS: { [string]: { [string]: SessionState } } = {
 	Ended = {},
 }
 
--- Can this player enter a Gate that needs `minPower`? The first problem found is the reason.
-function DungeonRules.checkEntry(facts: EntryFacts, minPower: number): (boolean, EntryRefusal?)
+-- Can this player enter a Gate that needs `minPower` (and, P6-M5, `needs`)? The first problem
+-- found is the reason.
+function DungeonRules.checkEntry(facts: EntryFacts, minPower: number, needs: Needs?): (boolean, EntryRefusal?)
 	local power = facts.Power
 	if not facts.Loaded or power == nil then
 		return false, "NotLoaded"
@@ -151,6 +175,13 @@ function DungeonRules.checkEntry(facts: EntryFacts, minPower: number): (boolean,
 	if facts.CoolingDown then
 		return false, "Cooldown"
 	end
+	-- P6-M5. Written so that a missing or NaN value is refused too.
+	if needs and needs.RankIndex and not ((facts.RankIndex or 0) >= needs.RankIndex) then
+		return false, "LowRank"
+	end
+	if needs and needs.Level and not ((facts.Level or 0) >= needs.Level) then
+		return false, "LowLevel"
+	end
 	if not (power >= minPower) then
 		return false, "LowPower"
 	end
@@ -163,14 +194,18 @@ end
 -- Which party members come along when their leader opens a Gate (P3b-M2): each one must
 -- pass checkEntry on their own facts (their FreeSlot and NotPartyLeader are ignored: the
 -- leader has the area and is the one opening it). Keeps the order given.
-function DungeonRules.splitParty(members: { MemberCheck }, minPower: number): ({ number }, { LeftBehind })
+function DungeonRules.splitParty(
+	members: { MemberCheck },
+	minPower: number,
+	needs: Needs?
+): ({ number }, { LeftBehind })
 	local taken: { number } = {}
 	local left: { LeftBehind } = {}
 	for _, member in members do
 		local facts = table.clone(member.Facts)
 		facts.FreeSlot = true
 		facts.NotPartyLeader = false
-		local ok, reason = DungeonRules.checkEntry(facts, minPower)
+		local ok, reason = DungeonRules.checkEntry(facts, minPower, needs)
 		if ok then
 			table.insert(taken, member.Id)
 		else
@@ -493,6 +528,79 @@ function DungeonRules.checkPromotions(dungeons: { [string]: { PromotesTo: string
 				table.insert(problems, `{dungeonId}: PromotesTo {tostring(target)} is not a Hunter rank`)
 			elseif index == 1 then
 				table.insert(problems, `{dungeonId}: nobody can be promoted to the first rank`)
+			end
+		end
+	end
+	return problems
+end
+
+-- P6-M5: what a dungeon needs besides Power, for checkEntry. `rankIndexOf`: Hunter rank id →
+-- position (1 = first). Nil when it needs nothing more. An unknown rank needs one past the
+-- last, so nobody gets in (checkNeeds reports it).
+function DungeonRules.gateNeeds(
+	dungeon: { MinLevel: number?, MinHunterRank: string? },
+	rankIndexOf: { [string]: number }
+): Needs?
+	local level = dungeon.MinLevel
+	local rank = dungeon.MinHunterRank
+	if level == nil and rank == nil then
+		return nil
+	end
+	local rankIndex: number? = nil
+	if rank ~= nil then
+		local count = 0
+		for _ in rankIndexOf do
+			count += 1
+		end
+		rankIndex = rankIndexOf[rank] or count + 1
+	end
+	return { Level = level, RankIndex = rankIndex }
+end
+
+-- P6-M5: mistakes in the dungeons' MinLevel and MinHunterRank (empty when fine). MinLevel must
+-- be a whole number from 2 to `maxLevel`; MinHunterRank a Hunter rank id other than the first
+-- (everyone has that one).
+function DungeonRules.checkNeeds(
+	dungeons: { [string]: { MinLevel: number?, MinHunterRank: string? } },
+	rankIds: { string },
+	maxLevel: number
+): { string }
+	local problems: { string } = {}
+	for dungeonId, dungeon in dungeons do
+		local level: unknown = dungeon.MinLevel
+		if level ~= nil then
+			if type(level) ~= "number" or level ~= level or level % 1 ~= 0 or level < 2 or level > maxLevel then
+				table.insert(problems, `{dungeonId}: MinLevel must be a whole number from 2 to {maxLevel}`)
+			end
+		end
+		local rank: unknown = dungeon.MinHunterRank
+		if rank ~= nil then
+			local index = table.find(rankIds, rank :: any)
+			if not index then
+				table.insert(problems, `{dungeonId}: MinHunterRank {tostring(rank)} is not a Hunter rank`)
+			elseif index == 1 then
+				table.insert(problems, `{dungeonId}: MinHunterRank is the first rank, which everyone has`)
+			end
+		end
+	end
+	return problems
+end
+
+-- P6-M5: mistakes in the dungeons' UnlocksClass (empty when fine). It must be a class in
+-- `classes` other than `base` (everyone has the base class).
+function DungeonRules.checkClassUnlocks(
+	dungeons: { [string]: { UnlocksClass: string? } },
+	classes: { [string]: any },
+	base: string
+): { string }
+	local problems: { string } = {}
+	for dungeonId, dungeon in dungeons do
+		local class: unknown = dungeon.UnlocksClass
+		if class ~= nil then
+			if type(class) ~= "string" or classes[class] == nil then
+				table.insert(problems, `{dungeonId}: UnlocksClass {tostring(class)} is not a class`)
+			elseif class == base then
+				table.insert(problems, `{dungeonId}: UnlocksClass is the base class, which everyone has`)
 			end
 		end
 	end

@@ -64,6 +64,7 @@
 | ปลดล็อกอาชีพ Duelist (P6-M1) | `"ClassService", "UnlockClass", p, "Duelist", "test"` |
 | ดูอาชีพปัจจุบัน (P6-M1) | `"ClassService", "GetClass", p` |
 | กลับเป็น Hunter และล็อกอาชีพอื่นทั้งหมด (P6-M1) | `"ClassService", "ResetClasses", p` |
+| ล้าง flag ของ Class Trial ให้เคลียร์ "ครั้งแรก" ได้อีก (P6-M5; อาชีพยังปลดล็อกอยู่ ใช้ `ResetClasses` ด้วย) | `"RewardService", "ResetClassTrial", p` |
 
 ตัวอย่างเต็ม:
 

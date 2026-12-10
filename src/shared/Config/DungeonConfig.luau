@@ -27,6 +27,10 @@
 	every Special.RollSeconds the server rolls each Gate, and with Special.Chance it gets one of
 	Special.Rules (a SpecialRules key) until the next roll. The Gate's sign and card show the
 	rule; a run takes the rule its Gate has when it opens, and keeps it.
+	P6-M5: a dungeon may need a level (MinLevel) and a Hunter rank (MinHunterRank, a
+	RankConfig.Hunter id) on top of its Power; the server checks both when the Gate is used
+	(DungeonRules.checkEntry). A dungeon with UnlocksClass (a ClassConfig.Classes id) unlocks
+	that class on each player's first clear, exactly once (RewardService and ClassService).
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -65,6 +69,9 @@ export type Dungeon = {
 	PromotesTo: string?, -- P4-M5: a RankConfig.Hunter id
 	MiddleRooms: number?, -- P5-M4: rooms picked per run from those between the first and last
 	Special: Special?, -- P5-M5: special rules for this dungeon's Gates
+	MinLevel: number?, -- P6-M5: the lowest level that may enter
+	MinHunterRank: string?, -- P6-M5: the lowest Hunter rank that may enter (RankConfig.Hunter id)
+	UnlocksClass: string?, -- P6-M5: a ClassConfig.Classes id, unlocked on the first clear
 }
 
 local DungeonConfig = {}
@@ -318,6 +325,51 @@ local dungeons: { [string]: Dungeon } = {
 				Size = { X = 64, Z = 64 },
 				Enemies = { { Type = "TrialSentinel", X = 0, Z = -10 } },
 				Hint = "Defeat the Trial Sentinel. Its long red line is a charge: step to the side.",
+			},
+		},
+	},
+
+	-- P6-M5: the Class Trial (GDD §17.9, main quest 4), next to the Trainer in the Hub. Level 8
+	-- and F Rank hunters only. Its rooms teach Riposte, the Duelist's passive: dodge as a hit
+	-- lands, then strike back. The first clear unlocks the Duelist, once (RewardService). It
+	-- can be replayed, for nothing (no farming in the Hub). Names are placeholders.
+	TrialClass = {
+		DisplayName = "Class Trial",
+		Rank = "F",
+		MinLevel = 8,
+		MinHunterRank = "F",
+		UnlocksClass = "Duelist",
+		Rooms = {
+			{
+				Name = "Entry",
+				Size = { X = 32, Z = 32 },
+				Enemies = {},
+				Hint = "Pass the trial to unlock the Duelist class. The portal behind you leads back.",
+			},
+			{
+				Name = "Timing Hall",
+				Size = { X = 44, Z = 48 },
+				Enemies = {
+					{ Type = "Grunt", X = -8, Z = -6 },
+					{ Type = "Grunt", X = 8, Z = -12 },
+				},
+				Hint = "Duelists strike back: dodge just as a hit lands, then attack at once for +50% damage.",
+			},
+			{
+				Name = "Hound Run",
+				Size = { X = 48, Z = 52 },
+				Enemies = {
+					{ Type = "RiftHound", X = -10, Z = -10 },
+					{ Type = "RiftHound", X = 10, Z = -14 },
+				},
+				Hint = "Rift Hounds charge in a straight line. Dodge through the charge, then hit back.",
+			},
+			-- The boss stands deep in the arena: DetectRange 28, 42 studs from the way in.
+			{
+				Name = "Duel Arena",
+				Size = { X = 64, Z = 64 },
+				Enemies = { { Type = "TrialSentinel", X = 0, Z = -10 } },
+				Hint = "Defeat the Trial Sentinel. Dodge its charge at the last moment, then strike.",
 			},
 		},
 	},

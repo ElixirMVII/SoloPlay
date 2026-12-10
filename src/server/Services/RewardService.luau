@@ -30,6 +30,13 @@
 	the loot only. After a once-ever Core or a promotion the profile is saved soon
 	(PlayerDataService:SaveSoon).
 
+	P6-M5: a dungeon with UnlocksClass (DungeonConfig: the Class Trial) unlocks that class on
+	the player's first clear. ClassService:UnlockClass and the profile flag
+	ClassRules.trialFlag(class) ("ClassTrial:Duelist") change in the same step, with nothing in
+	between that yields, so it happens once per player, ever. A player who already has the
+	class (a test tool) gets the flag only. QuestService (main quest 4) waits for the flag.
+	The message then has Class. ClassService is listed above this service in Bootstrap.
+
 	P5-M5: a run with a special rule (DungeonService:GetRunRule) adds the rule's MaterialBonus
 	to the rolled materials (RewardRules.withBonus; Frenzy: +50%), before a full bag swaps
 	the item. The message then has Rule, so the client can say why.
@@ -39,20 +46,25 @@
 	  The same runId a second time returns "AlreadyGranted" and gives nothing.
 	  RewardService:ResetTutorial(player) → the player is a new hunter again for the tutorial:
 	  the flag is cleared and their tutorial Cores are removed.
+	  RewardService:ResetClassTrial(player) → P6-M5: clears the Class Trial flags, so the first
+	  clear can be tested again (use ClassService:ResetClasses too to lock the class again).
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local ClassConfig = require(ReplicatedStorage.Shared.Config.ClassConfig)
 local CoreConfig = require(ReplicatedStorage.Shared.Config.CoreConfig)
 local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local RankConfig = require(ReplicatedStorage.Shared.Config.RankConfig)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
+local ClassRules = require(ReplicatedStorage.Shared.Progression.ClassRules)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local LootConfig = require(ServerScriptService.ServerConfig.LootConfig)
 local RewardRules = require(ServerScriptService.ServerModules.RewardRules)
+local ClassService = require(script.Parent.ClassService)
 local DungeonService = require(script.Parent.DungeonService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -134,9 +146,29 @@ function RewardService:GrantRunRewards(
 		PlayerDataService:SaveSoon(player)
 	end
 
+	local dungeon = DungeonConfig.Dungeons[dungeonId]
+
+	-- P6-M5: the Class Trial's first clear unlocks its class. UnlockClass does not yield, so
+	-- the class and the flag change together (UnlockClass saves soon after).
+	local unlocksClass = if dungeon then dungeon.UnlocksClass else nil
+	local classUnlocked: string? = nil
+	if unlocksClass then
+		local trialFlag = ClassRules.trialFlag(unlocksClass)
+		if not profile.Flags[trialFlag] then
+			local status = ClassService:UnlockClass(player, unlocksClass, `Trial:{dungeonId}`)
+			if status == "Unlocked" or status == "Already" then
+				profile.Flags[trialFlag] = true
+				print(`[VOIDRA][Reward] {player.Name}: first clear of {dungeonId}, flag {trialFlag} set`)
+				PlayerDataService:SaveSoon(player)
+				if status == "Unlocked" then
+					classUnlocked = unlocksClass
+				end
+			end
+		end
+	end
+
 	-- P4-M5: a trial promotes. RankService refuses anything but the very next rank (and saves
 	-- soon after a promotion).
-	local dungeon = DungeonConfig.Dungeons[dungeonId]
 	local promotesTo = if dungeon then dungeon.PromotesTo else nil
 	local promoted: string? = nil
 	if promotesTo and RankService:Promote(player, promotesTo, `Trial:{dungeonId}`) == "Promoted" then
@@ -148,6 +180,7 @@ function RewardService:GrantRunRewards(
 			.. `{if bagFull then " (bag full: materials instead of an item)" else ""}`
 			.. `{if coreGiven then " and " .. CoreConfig.Cores[coreGiven].DisplayName else ""}`
 			.. `{if bonusRule then ` ({bonusRule} bonus)` else ""}`
+			.. `{if classUnlocked then ` and the {classUnlocked} class` else ""}`
 	)
 	stateSync:FireClient(player, "Rewards", {
 		Materials = added,
@@ -156,6 +189,7 @@ function RewardService:GrantRunRewards(
 		Core = coreGiven,
 		Promoted = promoted,
 		Rule = bonusRule, -- P5-M5
+		Class = classUnlocked, -- P6-M5
 	})
 	return "Granted", reward
 end
@@ -182,6 +216,26 @@ function RewardService:ResetTutorial(player: Player): boolean
 	print(`[VOIDRA][Reward] {player.Name}: tutorial reset (test), {removed} Core(s) removed`)
 	publishFlags(player, profile)
 	InventoryService:Resync(player)
+	return true
+end
+
+-- Server-only test tool (no remote reaches it), P6-M5: clears every Class Trial flag, so the
+-- first clear can be tested again. The class stays unlocked (ClassService:ResetClasses locks
+-- it). Returns false before load.
+function RewardService:ResetClassTrial(player: Player): boolean
+	local profile = PlayerDataService:GetProfile(player)
+	if not profile then
+		return false
+	end
+	local removed = 0
+	for _, dungeon in DungeonConfig.Dungeons do
+		local class = dungeon.UnlocksClass
+		if class and profile.Flags[ClassRules.trialFlag(class)] then
+			profile.Flags[ClassRules.trialFlag(class)] = nil
+			removed += 1
+		end
+	end
+	print(`[VOIDRA][Reward] {player.Name}: Class Trial reset (test), {removed} flag(s) removed`)
 	return true
 end
 
@@ -218,6 +272,12 @@ function RewardService:Start()
 		table.insert(rankIds, rank.Id)
 	end
 	for _, problem in DungeonRules.checkPromotions(DungeonConfig.Dungeons :: any, rankIds) do
+		warn(`[VOIDRA][Reward] DungeonConfig: {problem}`)
+	end
+	-- P6-M5: a Class Trial must unlock a real class.
+	for _, problem in
+		DungeonRules.checkClassUnlocks(DungeonConfig.Dungeons :: any, ClassConfig.Classes, ClassConfig.Base)
+	do
 		warn(`[VOIDRA][Reward] DungeonConfig: {problem}`)
 	end
 	DungeonService.RunCleared:Connect(onRunCleared)

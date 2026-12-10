@@ -20,7 +20,8 @@ Folders read by the server:
     EnemySpawns markers like the test arena's (EnemyType, optional FacingDegrees). P4-M6: Rift
                 Spitters and Rift Hounds too.
     Gates       markers like the test arena's (DungeonId, FacingDegrees): the Outskirts' D Rank
-                Gate, (P4-M3) the Tutorial Gate and (P4-M5) the F Rank trial in the Hub.
+                Gate, (P4-M3) the Tutorial Gate, (P4-M5) the F Rank trial and (P6-M5) the Class
+                Trial in the Hub.
     HubSpawn    the SpawnLocation every player (re)spawns at (WorldService sets RespawnLocation).
     Shops       P5-M1: MarketCounter, the stall in front of the Market; CraftingService puts the
                 "Sell materials" prompt on it. P5-M2: ForgeAnvil, in front of the Forge, with the
@@ -209,6 +210,9 @@ gates = [
     marker("GateTutorial", 5, 198, MARKER_GATE, {"DungeonId": "Tutorial", "FacingDegrees": 0}),
     # P4-M5: the F Rank trial, in front of the Hunter Association, facing the spawn (-Z).
     marker("GateTrialF", -30, 178, MARKER_GATE, {"DungeonId": "TrialF", "FacingDegrees": 0}),
+    # P6-M5: the Class Trial, in the north-west corner of the Hub, facing the Trainer (-Z):
+    # 20 studs from the Trainer and 22 from the F Rank trial, so their prompts do not overlap.
+    marker("GateTrialClass", -52, 180, MARKER_GATE, {"DungeonId": "TrialClass", "FacingDegrees": 0}),
 ]
 for gate in gates:
     gate["properties"]["Size"] = [8, 1, 8]
