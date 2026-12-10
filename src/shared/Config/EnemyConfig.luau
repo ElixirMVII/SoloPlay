@@ -15,6 +15,9 @@
 	Hollow Warden. Placeholder name.
 	P4-M6: RiftSpitter (shoots from a distance, steps back) and RiftHound (fast, charges), the
 	Outskirts' second and third kinds of enemy. Placeholder names.
+	P6-M6: ShieldBrute (its shield blocks sword hits from the front) and RiftCaster (keeps its
+	distance and places ground circles under its target), the C Rank enemies (GDD §17.9). They
+	stand in the test arena until the C Rank dungeon (P6-M7). Placeholder names.
 	All numbers are starting values for playtesting.
 ]]
 
@@ -436,6 +439,136 @@ EnemyConfig.RiftHound = table.freeze({
 	}),
 
 	Color = Color3.fromRGB(150, 100, 60),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P6-M6 (C Rank): a slow, tough enemy with a shield. The shield blocks sword hits from the
+-- front (Guard, ServerModules.GuardRules): hit it from the side or the back while it recovers
+-- after an attack, use a skill, or break the guard with a Riposte hit (Duelist). It bashes up
+-- close and rushes along a red strip from further away.
+EnemyConfig.ShieldBrute = table.freeze({
+	DisplayName = "Shield Brute",
+	MaxHealth = 260,
+	ExpReward = 70,
+	Scale = 1.25,
+
+	WalkSpeed = 10,
+	ReturnWalkSpeed = 16,
+
+	DetectRange = 30,
+	LoseRange = 45,
+	LeashRange = 55,
+	AttackRange = 14, -- the Rush's MaxRange
+	ReturnArriveDistance = 3,
+
+	DetectSeconds = 0.6,
+	TelegraphSeconds = 0.8,
+	RecoverSeconds = 1.6,
+	RespawnSeconds = 10,
+	ReturnTimeoutSeconds = 8,
+
+	-- Sword hits from up to 60 degrees either side of its facing are blocked. A Riposte hit
+	-- from the front breaks the guard for BreakSeconds.
+	Guard = table.freeze({
+		HalfAngleDegrees = 60,
+		BreakSeconds = 3,
+	}),
+	ShieldColor = Color3.fromRGB(175, 180, 195),
+	-- The shield fades to this while the guard is broken.
+	ShieldBrokenTransparency = 0.75,
+
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "Bash",
+			Shape = "Box",
+			Width = 7,
+			Length = 7,
+			MinRange = 0,
+			MaxRange = 7,
+			Damage = 20,
+			TelegraphSeconds = 0.8,
+			-- A long recovery: the moment to get behind it.
+			RecoverSeconds = 1.6,
+			Weight = 2,
+		}),
+		table.freeze({
+			Name = "Rush",
+			Shape = "Line",
+			Width = 6,
+			Length = 18,
+			MinRange = 7,
+			MaxRange = 14,
+			Damage = 22,
+			TelegraphSeconds = 1.0,
+			RecoverSeconds = 1.8,
+			Weight = 1,
+			Dash = true,
+		}),
+	}),
+
+	Color = Color3.fromRGB(95, 100, 120),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P6-M6 (C Rank): a ranged enemy that keeps its distance. It places a red circle under its
+-- target (AtTarget: the circle stays where the target stood, so walk out of it), pushes away
+-- anyone right next to it with a circle around itself, and steps back after attacking a
+-- player who is too close. Like the Rift Spitter it only casts at a target it can see.
+EnemyConfig.RiftCaster = table.freeze({
+	DisplayName = "Rift Caster",
+	MaxHealth = 110,
+	ExpReward = 60,
+	Scale = 0.95,
+
+	WalkSpeed = 11,
+	ReturnWalkSpeed = 18,
+
+	DetectRange = 34,
+	LoseRange = 52,
+	LeashRange = 60,
+	AttackRange = 26, -- the Rift Circle's MaxRange
+	ReturnArriveDistance = 3,
+	NeedsSightToAttack = true,
+	-- After an attack it walks away while the target is closer than this (studs).
+	RetreatRange = 14,
+
+	DetectSeconds = 0.6,
+	TelegraphSeconds = 1.2,
+	RecoverSeconds = 1.6,
+	RespawnSeconds = 10,
+	ReturnTimeoutSeconds = 8,
+
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "RiftCircle",
+			Shape = "Circle",
+			AtTarget = true,
+			Radius = 6,
+			MinRange = 6,
+			MaxRange = 26,
+			Damage = 18,
+			TelegraphSeconds = 1.2,
+			RecoverSeconds = 1.8,
+			Weight = 1,
+		}),
+		table.freeze({
+			Name = "Repel",
+			Shape = "Circle",
+			Radius = 7,
+			MinRange = 0,
+			MaxRange = 6,
+			Damage = 10,
+			TelegraphSeconds = 0.8,
+			RecoverSeconds = 1.0,
+			Weight = 1,
+		}),
+	}),
+
+	Color = Color3.fromRGB(60, 120, 150),
 	TelegraphColor = Color3.fromRGB(255, 130, 40),
 	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
 	DefeatedColor = Color3.fromRGB(90, 90, 90),

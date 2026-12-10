@@ -126,7 +126,7 @@ the Phase 1–5 tests come first.
 | P6-M3 | Duelist: Riposte | 🧪 | Test with [tests/P6-M3.md](tests/P6-M3.md) after P6-M1 |
 | P6-M4 | Skill 2 and Lunge | 🧪 | Test with [tests/P6-M4.md](tests/P6-M4.md) after P6-M1 |
 | P6-M5 | Class trial and main quest 4 | 🧪 | Test with [tests/P6-M5.md](tests/P6-M5.md) after P6-M1 |
-| P6-M6 | Two C enemies | ⏳ | |
+| P6-M6 | Two C enemies | 🧪 | Test with [tests/P6-M6.md](tests/P6-M6.md) (Test 4 after P6-M3) |
 | P6-M7 | C Rank dungeon | ⏳ | C Gate minimum Power 350 |
 | P6-M8 | C boss | ⏳ | |
 | P6-M9 | C loot and main quest 5 | ⏳ | |
@@ -139,6 +139,28 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M6 checklist
+
+- [x] `EnemyConfig.ShieldBrute` (Bash box, Rush line with a dash, long recover, `Guard` 60° / 3 s,
+      shield look) and `EnemyConfig.RiftCaster` (RiftCircle at the target, Repel, sight to attack,
+      retreat within 14 studs)
+- [x] Pure `ServerModules/GuardRules` (front check, Hit / Blocked / Break, config check) with tests
+- [x] `EnemyAttacks`: `AtTarget` (Circle only) and `badAtTarget`, with a test
+- [x] `EnemyFactory.addShield`; `EnemyService`: guard in `ApplyDamage` (`HitInfo`), shield fades
+      while broken and comes back after 3 s or on respawn, circles on the ground under the
+      target (downward raycast), startup warnings for a bad `AtTarget` or `Guard`
+- [x] `CombatService` sword and `BotService` swings pass `HitInfo`; skills and Core effects
+      pass none (they always land); `Guard` feedback ("Blocked!", "Guard broken!") on the HUD
+- [x] Test arena markers in the two south corners (`tools/gen_test_arena.py`), notes in older
+      checklists (13 fighters), GDD v0.11.6, test checklist in Thai
+      ([tests/P6-M6.md](tests/P6-M6.md))
+- [ ] Developer: Studio test with tests/P6-M6.md
+
+Known limits:
+- Bots do not walk round a guard, so their swords are blocked from the front (GDD §8).
+- No new animations: the block and the broken guard show by the message and the shield fading.
+- The two enemies stand in the test arena until the C Rank dungeon (P6-M7).
 
 ## P6-M5 checklist
 

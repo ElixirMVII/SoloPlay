@@ -5,6 +5,18 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M6 Two C Rank enemies
+- **Shield Brute**: a big, slow enemy with a shield. Sword hits from the front are blocked
+  ("Blocked! Hit it from the side or back"); hit it from the side or back while it recovers
+  after an attack. Skills and Core effects get through. A Duelist's **Riposte** hit from the
+  front breaks the guard for 3 seconds ("Guard broken! Strike now") and the shield fades.
+- **Rift Caster**: a ranged enemy that keeps its distance. It places a red circle on the ground
+  where you stand (walk out before it bursts) and pushes you away with a burst when you get
+  close. It needs to see you to attack.
+- Both stand in the test arena's south corners for now; the C Rank dungeon comes in P6-M7.
+- The server decides which side a hit comes from; no new remote. New `GuardRules` module.
+  11 new unit tests (428 in total).
+
 ### Added: P6-M5 Class Trial and main quest 4
 - New **Class Trial** Gate in the Hunter Hub, behind the Trainer. It needs **level 8 and F
   Rank**; the Gate card shows "Needs level 8 and F Rank" (green or red) and the server refuses

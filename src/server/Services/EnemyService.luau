@@ -52,6 +52,15 @@
 	the red strip stops at the first wall, and it only shoots when it can see the target) and
 	steps back after attacking a player who is too close (RetreatRange); the Rift Hound runs
 	fast and charges (Dash).
+
+	P6-M6: the C Rank enemies (GDD §17.9). The Shield Brute has a Guard (ServerModules.GuardRules):
+	its shield blocks basic sword hits from the front. ApplyDamage takes an optional HitInfo
+	(the kind of hit, where it came from, whether it was a Riposte hit); a blocked hit does no
+	damage and the attacker gets CombatFeedback "Guard" { Result = "Blocked" }. A Riposte hit
+	from the front breaks the guard for Guard.BreakSeconds ({ Result = "Broken" }; the shield
+	fades until the guard is back). Skills and Core effects send no HitInfo and are never
+	blocked. The Rift Caster's Rift Circle is a Circle with AtTarget: the red circle is placed
+	on the ground under its target when the telegraph starts and stays there.
 ]]
 
 local Players = game:GetService("Players")
@@ -69,6 +78,7 @@ local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantReg
 local EnemyBrain = require(ServerScriptService.ServerModules.EnemyBrain)
 local EnemyAttacks = require(ServerScriptService.ServerModules.EnemyAttacks)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
+local GuardRules = require(ServerScriptService.ServerModules.GuardRules)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
 local WorldService = require(script.Parent.WorldService)
@@ -82,6 +92,14 @@ export type Ally = {
 	Root: BasePart,
 	CanBeTargeted: () -> boolean, -- false while down or removed
 	TakeHit: (damage: number, enemy: Combatant) -> (),
+}
+
+-- P6-M6: what kind of hit this is, for enemies with a Guard (the Shield Brute). Callers that
+-- send none are never blocked (skills, Core effects).
+export type HitInfo = {
+	Kind: GuardRules.HitKind,
+	From: Vector3, -- where the hit came from (the attacker's position)
+	BreaksGuard: boolean?, -- a Riposte hit (P6-M3)
 }
 
 -- A living enemy that moves and fights, for bot companions (P3c-M2).
@@ -120,6 +138,8 @@ type Enemy = {
 	retreating: boolean?, -- P4-M6: stepping back from its target (RetreatRange)
 	damageScale: number, -- P3b-M4: dungeon enemies hit harder with more players (1 otherwise)
 	walkSpeed: number, -- P5-M5: config.WalkSpeed, faster under a special rule
+	shield: BasePart?, -- P6-M6: the Shield Brute's shield (enemies with a Guard)
+	guardBrokenUntil: number?, -- P6-M6: os.clock() when a broken guard comes back
 }
 
 -- Health and damage multipliers for a dungeon enemy (P3b-M4, DungeonRules.enemyScale).
@@ -147,6 +167,10 @@ local SHOT_THICKNESS = 0.8
 local SHOT_SHOW_SECONDS = 0.15
 -- P4-M6: how far ahead a retreating enemy walks each AI tick (studs).
 local RETREAT_STEP = 8
+-- P6-M6: how far down the ground under a target is looked for (an AtTarget circle), and how
+-- far below the target's root it is assumed to be when nothing is found (studs).
+local GROUND_SEARCH_DEPTH = 30
+local GROUND_FALLBACK_DROP = 3
 
 local enemiesFolder: Folder
 local combatFeedback: RemoteEvent
@@ -358,7 +382,8 @@ local function spawnDummy(groundPosition: Vector3, contextId: string, otherConte
 end
 
 -- An enemy that moves and fights with EnemyBrain: any EnemyConfig entry with a WalkSpeed
--- ("Grunt", "HollowWarden" since P3a-M3, "RiftSpitter" and "RiftHound" since P4-M6).
+-- ("Grunt", "HollowWarden" since P3a-M3, "RiftSpitter" and "RiftHound" since P4-M6,
+-- "ShieldBrute" and "RiftCaster" since P6-M6).
 local function spawnFighter(
 	enemyType: string,
 	groundPosition: Vector3,
@@ -372,6 +397,8 @@ local function spawnFighter(
 	local scale = config.Scale or 1
 	local maxHealth = math.max(1, math.floor(config.MaxHealth * multiplier(strength and strength.Health) + 0.5))
 	local model, _, humanoid, root = EnemyFactory.buildGrunt(groundPosition, facing, config.Color, scale, enemyType)
+	-- P6-M6: the Shield Brute's shield, before the health display so it fades with the body.
+	local shield = if config.Guard then EnemyFactory.addShield(model, root, scale, config.ShieldColor) else nil
 	local walkSpeed = config.WalkSpeed
 	if strength and strength.Speed then
 		walkSpeed = DungeonRules.ruleWalkSpeed(walkSpeed, strength.Speed, strength.MaxWalkSpeed or walkSpeed)
@@ -396,6 +423,7 @@ local function spawnFighter(
 		removed = false,
 		damageScale = multiplier(strength and strength.Damage),
 		walkSpeed = walkSpeed,
+		shield = shield,
 	}
 	enemies[record] = enemy
 	table.insert(aiEnemies, enemy)
@@ -561,6 +589,15 @@ local function shotLength(enemy: Enemy, direction: Vector3, length: number): num
 	return EnemyAttacks.shotLength(length, if result then result.Distance else nil, MIN_SHOT_LENGTH)
 end
 
+-- P6-M6: the ground under `position` (walls, floors), ignoring fighters.
+local function groundBelow(position: Vector3): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = rayIgnoreList()
+	local result = workspace:Raycast(position, Vector3.new(0, -GROUND_SEARCH_DEPTH, 0), params)
+	return if result then result.Position else position - Vector3.new(0, GROUND_FALLBACK_DROP, 0)
+end
+
 -- Chooses a boss attack for the current target and shows its area (P3a-M3).
 local function startBossTelegraph(enemy: Enemy, attacks: { EnemyAttacks.Attack })
 	local root = enemy.root :: BasePart
@@ -580,11 +617,14 @@ local function startBossTelegraph(enemy: Enemy, attacks: { EnemyAttacks.Attack }
 	local area = makeTelegraphPart(enemy)
 	if attack.Shape == "Circle" then
 		local radius = attack.Radius or 0
-		enemy.attackCFrame = base
+		-- P6-M6: an AtTarget circle (the Rift Caster) lies on the ground under the target.
+		local centre = if attack.AtTarget and aimRoot then groundBelow(aimRoot.Position) else foot
+		local circleBase = CFrame.lookAt(centre, centre + forward)
+		enemy.attackCFrame = circleBase
 		-- A cylinder lies along its X axis; turn it to stand like a flat disc.
 		area.Shape = Enum.PartType.Cylinder
 		area.Size = Vector3.new(0.2, radius * 2, radius * 2)
-		area.CFrame = base * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		area.CFrame = circleBase * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	else
 		-- "Box" and "Line": a strip from the enemy forwards. A Shot stops at a wall (P4-M6).
 		local width, length = attack.Width or 0, attack.Length or 0
@@ -815,12 +855,32 @@ local function setDefeatedLook(enemy: Enemy, defeated: boolean)
 	root.CanCollide = not defeated -- players can walk through a defeated enemy
 end
 
+-- P6-M6: the shield fades while the guard is broken (only on a living enemy: a defeated one
+-- keeps the faded defeated look).
+local function setShieldLook(enemy: Enemy, broken: boolean)
+	local shield = enemy.shield
+	if shield and enemy.record.Alive then
+		shield.Transparency = if broken then enemy.config.ShieldBrokenTransparency or 0.75 else 0
+	end
+end
+
+-- P6-M6: a broken guard comes back after Guard.BreakSeconds.
+local function refreshGuard(enemy: Enemy, now: number)
+	local brokenUntil = enemy.guardBrokenUntil
+	if brokenUntil and GuardRules.isUp(brokenUntil, now) then
+		enemy.guardBrokenUntil = nil
+		setShieldLook(enemy, false)
+	end
+end
+
 local function respawn(enemy: Enemy)
 	local record = enemy.record
 	local root = enemy.root :: BasePart
 	record.Health = record.MaxHealth
 	record.Alive = true
 	table.clear(enemy.contributors)
+	-- P6-M6: a new life starts with the guard up (setDefeatedLook shows the shield again).
+	enemy.guardBrokenUntil = nil
 	record.Model:PivotTo(enemy.spawnCFrame :: CFrame)
 	root.AssemblyLinearVelocity = Vector3.zero
 	setDefeatedLook(enemy, false)
@@ -942,6 +1002,9 @@ local function updateAI(deltaTime: number)
 		if enemy.removed then
 			continue
 		end
+		if enemy.guardBrokenUntil then
+			refreshGuard(enemy, now)
+		end
 		local nextState, event = EnemyBrain.step(enemy.brain :: EnemyBrain.State, perceive(enemy), now, enemy.config)
 		enemy.brain = nextState
 		if event then
@@ -1020,6 +1083,18 @@ function EnemyService:Start()
 			if not EnemyAttacks.coversRange(config.Attacks, config.AttackRange) then
 				warn(`[VOIDRA][Enemy] {name}: Attacks do not cover 0-{config.AttackRange} studs`)
 			end
+			-- P6-M6: AtTarget only works on a Circle.
+			local bad = EnemyAttacks.badAtTarget(config.Attacks)
+			if bad then
+				warn(`[VOIDRA][Enemy] {name}: attack {bad} has AtTarget but is not a Circle`)
+			end
+		end
+		-- P6-M6: a Guard needs a usable front angle and break time.
+		if type(config) == "table" and config.Guard ~= nil then
+			local problem = GuardRules.checkConfig(config.Guard)
+			if problem then
+				warn(`[VOIDRA][Enemy] {name}: Guard: {problem}`)
+			end
 		end
 	end
 
@@ -1043,10 +1118,44 @@ end
 -- defeated). Only server code calls this, with damage the server calculated.
 -- P3c-M2: `ally` is the bot that hit (the enemy turns on it); `attacker` is still the player
 -- who gets the EXP (the bot's player).
-function EnemyService:ApplyDamage(record: Combatant, amount: number, attacker: Player?, ally: Ally?): number
+-- P6-M6: `hit` says what kind of hit it is; an enemy with a Guard (the Shield Brute) blocks a
+-- sword hit from the front (returns 0), and a Riposte hit from the front breaks the guard.
+function EnemyService:ApplyDamage(
+	record: Combatant,
+	amount: number,
+	attacker: Player?,
+	ally: Ally?,
+	hit: HitInfo?
+): number
 	local enemy = enemies[record]
 	if not enemy or not record.Alive or amount ~= amount or amount <= 0 then
 		return 0
+	end
+	local guard = enemy.config.Guard
+	local root = enemy.root
+	if guard and hit and root then
+		local forward = flatForward(root)
+		local toAttacker = hit.From - root.Position
+		local frontal = GuardRules.isFrontal(forward.X, forward.Z, toAttacker.X, toAttacker.Z, guard.HalfAngleDegrees)
+		local outcome, brokenUntil =
+			GuardRules.resolve(hit.Kind, frontal, hit.BreaksGuard == true, enemy.guardBrokenUntil, os.clock(), guard)
+		-- Feedback goes to a player who swung, not for a bot's swing.
+		local feedbackTo = if attacker and not ally then attacker else nil
+		if outcome == "Blocked" then
+			-- Blocked: no damage, but the enemy still turns on whoever hit it.
+			enemy.aggressor = if ally then ally else attacker
+			if feedbackTo then
+				combatFeedback:FireClient(feedbackTo, "Guard", { Result = "Blocked", EnemyId = record.Id })
+			end
+			return 0
+		elseif outcome == "Break" then
+			enemy.guardBrokenUntil = brokenUntil
+			setShieldLook(enemy, true)
+			print(`[VOIDRA][Enemy] {record.Id} guard broken by {if attacker then attacker.Name else "?"}`)
+			if feedbackTo then
+				combatFeedback:FireClient(feedbackTo, "Guard", { Result = "Broken", EnemyId = record.Id })
+			end
+		end
 	end
 	local dealt = math.min(amount, record.Health)
 	record.Health -= dealt

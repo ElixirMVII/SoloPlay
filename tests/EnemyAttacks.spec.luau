@@ -118,4 +118,19 @@ test("a bot steps straight away from a circle's centre", function()
 	equal(EnemyAttacks.sidestep("Circle", 0 / 0, 0, 0, 0, 10, 2), nil, "NaN: no step")
 end)
 
+test("AtTarget only belongs on a Circle (P6-M6)", function()
+	local circle = attack("RiftCircle", 6, 26, 1)
+	circle.Shape = "Circle"
+	circle.Radius = 6
+	circle.AtTarget = true
+	local repel = attack("Repel", 0, 6, 1)
+	repel.Shape = "Circle"
+	repel.Radius = 7
+	equal(EnemyAttacks.badAtTarget({ circle, repel }), nil, "the Rift Caster's attacks")
+	equal(EnemyAttacks.badAtTarget(BOSS), nil, "no AtTarget at all")
+	local wrong = attack("Strip", 0, 6, 1)
+	wrong.AtTarget = true
+	equal(EnemyAttacks.badAtTarget({ circle, wrong }), "Strip", "a Box with AtTarget")
+end)
+
 Harness.finish("EnemyAttacks")

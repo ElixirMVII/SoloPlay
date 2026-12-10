@@ -46,6 +46,9 @@
 	  - Riposte (Duelist): "Dodged! Riposte ready" after an evaded hit, a "Riposte" timer above
 	    the class while the server's "RiposteUntil" window is open, and a "Riposte!" message
 	    with bigger cyan damage numbers when the bonus hit lands.
+	P6-M6:
+	  - The Shield Brute's guard: "Blocked! Hit it from the side or back" when its shield stops
+	    our sword hit, "Guard broken! Strike now" when our Riposte hit breaks it.
 ]]
 
 local Players = game:GetService("Players")
@@ -309,6 +312,18 @@ local function onCoreEffect(coreType: string, mana: number)
 	refreshDebug()
 end
 
+-- P6-M6: the Shield Brute's shield stopped our sword hit, or our Riposte hit broke it.
+local function onGuarded(result: string)
+	if result == "Broken" then
+		showMessage("Guard broken! Strike now")
+		lastCombatLine = "guard broken"
+	else
+		showMessage("Blocked! Hit it from the side or back")
+		lastCombatLine = "blocked by a shield"
+	end
+	refreshDebug()
+end
+
 -- ===== HP, mana and cooldown bars =====
 
 local function numberAttribute(name: string): number
@@ -549,6 +564,7 @@ function HudController:Start()
 	CombatController.Blocked:Connect(onBlocked)
 	CombatController.Evaded:Connect(onEvaded)
 	CombatController.CoreEffect:Connect(onCoreEffect)
+	CombatController.Guarded:Connect(onGuarded)
 	TargetLockController.TargetChanged:Connect(onTargetChanged)
 	TargetLockController.LockFailed:Connect(onLockFailed)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshDebug)

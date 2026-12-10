@@ -11,6 +11,8 @@
 	  buildDummy(groundPosition)          -> Model, body part   (anchored, never moves)
 	  buildGrunt(groundPosition, facing)  -> Model, body part, Humanoid, root part
 	                                         (P3a-M3: optional scale and name, for the boss)
+	  addShield(model, root, scale, color) -> Part   (P6-M6: the Shield Brute's shield, on the
+	                                         front; add it before addHealthDisplay)
 	  addHealthDisplay(model, adornee, title, height, showState) -> View
 ]]
 
@@ -147,6 +149,20 @@ function EnemyFactory.buildGrunt(
 	humanoid.Parent = model
 
 	return model, body, humanoid, root
+end
+
+-- P6-M6: a flat shield on the front of a grunt-shaped enemy (the Shield Brute). It keeps its
+-- own colour; EnemyService fades it while the guard is broken. Call before addHealthDisplay,
+-- so the shield fades with the body when the enemy is defeated.
+function EnemyFactory.addShield(model: Model, root: BasePart, scale: number?, color: Color3): Part
+	local k = scale or 1
+	-- In front of the body (the body's front face is 0.8 studs ahead of the root at scale 1).
+	local shield =
+		makePart("Shield", Vector3.new(3.2, 3.6, 0.5) * k, root.CFrame * CFrame.new(0, 0.4 * k, -1.2 * k), color, model)
+	shield.Material = Enum.Material.Metal
+	attach(shield, root, false)
+	shield:SetAttribute("KeepColor", true)
+	return shield
 end
 
 -- Name, health bar and (in Studio) AI state above an enemy. `height` is studs above `adornee`.

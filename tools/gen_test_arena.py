@@ -6,6 +6,8 @@ Claude uses this to rebuild the arena; the developer does not need to run it.
 The arena sits on the Baseplate template (top surface at y = 0), centred on the
 origin so the template's SpawnLocation is inside it. Since P4-M1 the south wall has a
 doorway to the Hunter Hub (tools/gen_overworld.py); players spawn in the Hub.
+P6-M6: a Shield Brute (south-west corner) and a Rift Caster (south-east corner) stand in
+the arena for testing the C Rank enemies before the C Rank dungeon (P6-M7).
 """
 import json
 import sys
@@ -89,6 +91,13 @@ spawns = [
          attributes={"EnemyType": "TrainingDummy"}),
     part("EnemySpawn1", [4, 1, 4], [-30, 0.5, -50], MARKER_ENEMY, collide=False, transparency=0.6,
          attributes={"EnemyType": "Grunt"}),
+    # P6-M6: the C Rank enemies, in the two south corners: more than their detect range from
+    # the doorway, the dummies, the Grunt, the ramp, the corridor and the Gate, so the older
+    # tests are not disturbed. The crates can hide a player from the Rift Caster.
+    part("ShieldBruteSpawn", [4, 1, 4], [-60, 0.5, 58], MARKER_ENEMY, collide=False, transparency=0.6,
+         attributes={"EnemyType": "ShieldBrute"}),
+    part("RiftCasterSpawn", [4, 1, 4], [58, 0.5, 58], MARKER_ENEMY, collide=False, transparency=0.6,
+         attributes={"EnemyType": "RiftCaster"}),
     # M3 exploit test: a dummy in another context. Players in the TestArena context must never
     # damage it, even when standing next to it (GDD 14.5).
     part("DummySpawnOtherContext", [4, 1, 4], [20, 0.5, -20], MARKER_OTHER_CONTEXT, collide=False,

@@ -22,6 +22,9 @@ local SPAWNABLE = {
 	TrialSentinel = true,
 	RiftSpitter = true,
 	RiftHound = true,
+	-- P6-M6: the C Rank enemies (in the test arena now, in the C Rank dungeon from P6-M7).
+	ShieldBrute = true,
+	RiftCaster = true,
 }
 -- Bosses and their DetectRange (EnemyConfig cannot be loaded here: it uses Roblox types).
 local BOSS_DETECT_RANGE = { HollowWarden = 30, RiftWhelp = 24, TrialSentinel = 28 }

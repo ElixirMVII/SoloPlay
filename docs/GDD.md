@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.5
+**Document version:** 0.11.6
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -118,7 +118,9 @@ original worldbuilding, enemies, quests, and visual identity.
   P6-M4 (Skill 2: the Duelist's Lunge) are written: the Duelist's kit
   is complete. P6-M5 (the Class Trial Gate in the Hub and main quest 4)
   is written: players unlock the Duelist in play now, once, by the
-  trial's first clear. Next: the C Rank content (P6-M6 to P6-M9).
+  trial's first clear. P6-M6 (two C Rank enemies: the Shield Brute and
+  the Rift Caster, in the test arena for now) is written. Next: the C
+  Rank dungeon (P6-M7).
 
 ------------------------------------------------------------------------
 
@@ -767,6 +769,43 @@ they respawn after 8 s in the Outskirts and appear in the D Rank Gate):
   Grunt + Rift Hound; Barracks: two Grunts in front, two Rift Spitters
   behind them.
 
+P6-M6 implementation (two C Rank enemies, placeholder names; they
+respawn after 10 s; only in the test arena until the C Rank dungeon,
+P6-M7, and never in the Outskirts):
+
+- **Shield Brute** (`EnemyConfig.ShieldBrute`, slow and tough): 260 HP,
+  70 EXP, 1.25× grunt size, walk speed 10, detect range 30. Bash (box
+  7×7, 0–7 studs, 0.8 s, 20 damage) and Rush (line 6×18, 7–14, 1.0 s,
+  22, dash). Recover 1.6–1.8 s after each attack: the moment to walk
+  round it. A grey **shield** part in front of its body
+  (`EnemyFactory.addShield`).
+- Its **guard** (`Guard` in its config, pure rules in
+  `ServerModules/GuardRules`): a **basic sword hit** from the front
+  (within 60° either side of where it faces, judged on the server from
+  the attacker's position) is **blocked**: no damage, but it still turns
+  on the attacker, and the player sees `Blocked! Hit it from the side or
+  back`. Sword hits from the side or back, skills (Spin Slash, Lunge)
+  and Core effects always land. A Duelist's **Riposte** sword hit from
+  the front **breaks the guard** for 3 s: that hit deals its damage, the
+  shield fades, and front hits land until the guard is back. Bots'
+  swords are blocked from the front too (bots do not flank yet).
+  `EnemyService:ApplyDamage` takes a `HitInfo` (`Kind`, `From`,
+  `BreaksGuard`) from `CombatService` (the sword) and `BotService`;
+  the result goes to the swinging player as `CombatFeedback` kind
+  `Guard` (information only, no new remote).
+- **Rift Caster** (`EnemyConfig.RiftCaster`, ranged, keeps its
+  distance): 110 HP, 60 EXP, walk speed 11, detect range 34. RiftCircle
+  (circle radius 6, 6–26 studs, 1.2 s, 18 damage) is placed **on the
+  ground where its target stands** when the telegraph starts
+  (`AtTarget`, Circle only; `EnemyService` finds the ground with a
+  downward raycast) and stays there, so walking out avoids it. Repel
+  (circle radius 7 around itself, 0–6 studs, 0.8 s, 10) up close. Like
+  the Rift Spitter it needs sight to attack and steps back during
+  Recover while the target is within 14 studs.
+- Placement: the two south corners of the test arena, about 60 studs
+  from the doorway and more than their detect range from the older test
+  spots (`tools/gen_test_arena.py`).
+
 ------------------------------------------------------------------------
 
 ## 9. Dungeon Design
@@ -1143,7 +1182,7 @@ ReplicatedStorage
 │  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout; [P6-M4] Skill2 (R, R2, a hidden touch button)
 │  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
 │  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
-│  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound
+│  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound; [P6-M6] Shield Brute (Guard), Rift Caster
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
 │  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups; [P5-M5] Special, SpecialRules (Frenzy), roll time, enemy speed cap; [P6-M5] the Class Trial, MinLevel, MinHunterRank, UnlocksClass
@@ -1197,7 +1236,7 @@ ServerScriptService
 │  └─ MovementConfig                     [P5-M6] movement check slack, allowance, grace times (server-only)
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave); [P6-M3] Riposte (RiposteUntil attribute); [P6-M4] Skill2: the Lunge (Skill2ReadyAt)
-│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs
+│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs; [P6-M6] guard (HitInfo, blocked / broken feedback), circles at the target
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock; [P4-M5] SaveSoon (early save after a promotion or a once-ever Core)
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
@@ -1218,8 +1257,9 @@ ServerScriptService
    ├─ CombatantRegistry                  [P1] CombatantId → record (enemies; players and bots later)
    ├─ RateLimiter                        [P1] token bucket per player per remote
    ├─ EnemyBrain                         [P1] enemy state machine (pure, unit-tested); [P4-M6] sight to attack, retreat
-   ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display
-   ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure); [P4-M6] shot length
+   ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display; [P6-M6] shield
+   ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure); [P4-M6] shot length; [P6-M6] AtTarget check
+   ├─ GuardRules                         [P6-M6] the Shield Brute's guard: front check, blocked / broken / hit, config check (pure)
    ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks; [P5-M5] material bonus (pure)
@@ -1249,8 +1289,8 @@ StarterPlayer
 │  │  ├─ CameraController                [P1]
 │  │  ├─ TargetLockController            [P1]
 │  │  ├─ AnimationController             [P1] plays combat animations on the player's own character
-│  │  ├─ CombatController                [P1]
-│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message; [P6-M3] Riposte timer, "Riposte!" and its damage numbers; [P6-M4] Skill 2 slot and messages
+│  │  ├─ CombatController                [P1]; [P6-M6] Guarded signal (feedback kind Guard)
+│  │  ├─ HudController                   [P1] HP, mana, cooldowns, target indicator; [P2] level, EXP, Power; [P4-M2] Hunter rank, "Promoted" message; [P6-M3] Riposte timer, "Riposte!" and its damage numbers; [P6-M4] Skill 2 slot and messages; [P6-M6] "Blocked!" and "Guard broken!" messages
 │  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3–M5] next goal line (moved to QuestController in P4-M7)
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
@@ -2097,6 +2137,27 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.6
+- P6-M6: two **C Rank enemies** (§8, §17.9). **Shield Brute**: 260 HP,
+  Bash (box) and Rush (line, dash), a long recover after each attack, and
+  a **guard** (`Guard`, pure `ServerModules/GuardRules`): basic sword
+  hits from within 60° of its front are blocked (no damage, message
+  `Blocked! Hit it from the side or back`); a Duelist's Riposte hit from
+  the front breaks the guard for 3 s. **Rift Caster**: 110 HP, keeps its
+  distance, RiftCircle (radius 6) on the ground where its target stands
+  (`AtTarget`, checked by `EnemyAttacks.badAtTarget`) and Repel up close.
+  `EnemyService:ApplyDamage` takes an optional `HitInfo` from the sword
+  (`CombatService`) and bots (`BotService`); feedback reaches the player
+  as `CombatFeedback` kind `Guard` (no new remote). Decided under the
+  developer's standing instruction (recommended options): only basic
+  sword hits are blocked (skills and Core effects get through, so every
+  class has an answer); the front is 60° either side; the Riposte hit
+  that breaks the guard also deals its damage; bots' swords are blocked
+  too (they do not flank yet, a known limit); the caster's circle stays
+  where the target stood (walking out avoids it); both enemies stand in
+  the test arena only until the C Rank dungeon (P6-M7) and never in the
+  Outskirts (C content only). §1.3, §8, §14.2.
 
 ### v0.11.5
 - P6-M5: the **Class Trial** and main quest 4 (§17.9). A new Gate in the

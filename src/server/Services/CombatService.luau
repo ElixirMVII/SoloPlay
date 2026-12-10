@@ -66,6 +66,10 @@
 	                    Clients see the window as the "RiposteUntil" player attribute (server
 	                    time; 0 = closed), and the swing's AttackResult carries Riposte = true.
 	                    The Quake shockwave uses the hit's damage without the bonus.
+	P6-M6: basic sword hits go to EnemyService with a HitInfo (Kind "Sword", the player's
+	position, BreaksGuard when the Riposte bonus is open), so the Shield Brute's guard can block
+	them from the front, or break on a Riposte hit. Skills and Core effects send none and are
+	never blocked. A blocked hit deals 0 and is not in the AttackResult's Hits.
 	All damage is calculated here; the client only sees the results.
 ]]
 
@@ -240,12 +244,13 @@ local function hitAll(
 	player: Player,
 	targets: { CombatantRegistry.Combatant },
 	damage: number,
-	skip: { [any]: boolean }?
+	skip: { [any]: boolean }?,
+	hit: EnemyService.HitInfo? -- P6-M6: basic sword hits only (a guard may block them)
 ): { { TargetId: string, Model: Model, Damage: number } }
 	local hits = {}
 	for _, target in targets do
 		if not (skip and skip[target]) then
-			local dealt = EnemyService:ApplyDamage(target, damage, player)
+			local dealt = EnemyService:ApplyDamage(target, damage, player, nil, hit)
 			if dealt > 0 then
 				table.insert(hits, { TargetId = target.Id, Model = target.Model, Damage = dealt })
 			end
@@ -435,7 +440,8 @@ local function basicAttack(player: Player, root: BasePart, targetId: string?)
 
 	local boxCFrame = CFrame.lookAt(rootPosition, rootPosition + flat) * CFrame.new(0, 0, -config.HitboxForwardOffset)
 	local targets = HitQuery.box(boxCFrame, config.HitboxSize, contextId)
-	local hits = hitAll(player, targets, hitDamage, nil)
+	-- P6-M6: a sword hit; the Shield Brute blocks it from the front unless it is a Riposte hit.
+	local hits = hitAll(player, targets, hitDamage, nil, { Kind = "Sword", From = rootPosition, BreaksGuard = riposte })
 	local riposteLanded = riposte and #hits > 0
 	if riposteLanded then
 		closeRiposte(player, state)

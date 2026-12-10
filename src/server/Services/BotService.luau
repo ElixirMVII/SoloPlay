@@ -33,6 +33,8 @@
 	  - A hit deals DamageShare of the player's sword damage per second (BotBrain.hitDamage,
 	    with the player's Attack and STR). It goes through EnemyService:ApplyDamage with the
 	    player as the attacker, so it counts for the player's EXP; the enemy turns on the bot.
+	    P6-M6: it is a sword hit (HitInfo), so a Shield Brute's shield blocks it from the
+	    front; bots do not flank on purpose (no new bot AI in Phase 6, GDD §17.9).
 	  - Bots never get rewards (RewardService only rewards players in the run).
 
 	P3c-M3 (revive):
@@ -729,7 +731,14 @@ local function fight(bot: Bot, root: BasePart?, now: number): boolean
 		face(bot, info.Position)
 		bot.NextAttackAt = now + combat.AttackInterval
 		-- root is set: the player is in the run and can fight, so a boss may be hit (GDD §25).
-		EnemyService:ApplyDamage(info.Record, hitDamage(bot.Owner), bot.Owner, bot.Ally)
+		-- P6-M6: a bot's swing is a sword hit too; a Shield Brute blocks it from the front.
+		EnemyService:ApplyDamage(
+			info.Record,
+			hitDamage(bot.Owner),
+			bot.Owner,
+			bot.Ally,
+			{ Kind = "Sword", From = bot.Root.Position }
+		)
 		showSwing(bot, info.Position)
 	end
 	bot.LastAction = action

@@ -38,6 +38,8 @@
 	  Evaded()                          an enemy hit landed during our dodge and did no damage
 	  CoreEffect(coreType, mana)        P4-M4: the socketed Core gave something back (the Echo
 	                                    Core: mana after a dodge that avoided a hit)
+	  Guarded(result)                   P6-M6: a Shield Brute's shield "Blocked" our sword hit
+	                                    from the front, or our Riposte hit "Broken" its guard
 	The Ember and Quake Cores' hits arrive as AttackResult with Action "CoreBurn" /
 	"CoreShockwave" (their areas are server parts everyone sees).
 ]]
@@ -92,6 +94,7 @@ local rejected: Signal.Signal<string> = Signal.new()
 local blocked: Signal.Signal<string, string> = Signal.new()
 local evaded: Signal.Signal<()> = Signal.new()
 local coreEffect: Signal.Signal<string, number> = Signal.new()
+local guarded: Signal.Signal<string> = Signal.new()
 
 local CombatController = {}
 
@@ -100,6 +103,7 @@ CombatController.Rejected = rejected
 CombatController.Blocked = blocked
 CombatController.Evaded = evaded
 CombatController.CoreEffect = coreEffect
+CombatController.Guarded = guarded
 
 -- Nil while downed too (P3b-M3): a downed player cannot act. The server checks again.
 local function getRoot(): BasePart?
@@ -469,6 +473,8 @@ local function onFeedback(kind: unknown, payload: unknown)
 		evaded:Fire()
 	elseif kind == "CoreEffect" and type(data.Core) == "string" and type(data.Mana) == "number" then
 		coreEffect:Fire(data.Core, data.Mana)
+	elseif kind == "Guard" and (data.Result == "Blocked" or data.Result == "Broken") then
+		guarded:Fire(data.Result)
 	end
 end
 

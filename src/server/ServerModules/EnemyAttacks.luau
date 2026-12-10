@@ -8,11 +8,14 @@
 	use, whether a point is inside a round attack, and how far a charge may go. EnemyService
 	shows the telegraph, deals the damage and moves the boss.
 	P3c-M2: sidestep() tells a bot companion how to step out of a telegraphed area.
+	P6-M6: a Circle with AtTarget is centred on the target (the Rift Caster's ground circles),
+	not on the enemy; badAtTarget() checks the config.
 	Pure Luau (no Roblox objects), so tests/EnemyAttacks.spec.luau can test it with Lune.
 
 	Shapes (all on the ground, in front of the enemy when it starts the telegraph):
 	  "Box"     Width x Length area in front of the enemy
-	  "Circle"  Radius around the enemy
+	  "Circle"  Radius around the enemy; with AtTarget (P6-M6) around where the target stood
+	            when the telegraph started
 	  "Line"    Width x Length strip from the enemy forwards; with Dash the enemy charges along
 	            it when the hit happens; with Shot (P4-M6) it is a ranged shot that stops at the
 	            first wall (shotLength) and flashes along the strip when it hits
@@ -34,6 +37,7 @@ export type Attack = {
 	Weight: number, -- relative chance among the attacks that fit
 	Dash: boolean?, -- Line only: the enemy charges to the end of the strip
 	Shot: boolean?, -- Line only (P4-M6): a ranged shot; walls cut the strip short
+	AtTarget: boolean?, -- Circle only (P6-M6): centred on the target, not on the enemy
 }
 
 local EnemyAttacks = {}
@@ -96,6 +100,17 @@ function EnemyAttacks.coversRange(attacks: { Attack }, attackRange: number): boo
 		distance += step
 	end
 	return true
+end
+
+-- P6-M6: the name of the first attack that has AtTarget but is not a Circle (a config
+-- mistake, warned at startup), or nil if there is none.
+function EnemyAttacks.badAtTarget(attacks: { Attack }): string?
+	for _, attack in attacks do
+		if attack.AtTarget and attack.Shape ~= "Circle" then
+			return attack.Name
+		end
+	end
+	return nil
 end
 
 -- True if a point (x, z) is within `radius` of (centreX, centreZ) on the ground.
