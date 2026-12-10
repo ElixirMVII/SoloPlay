@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.7
+**Document version:** 0.11.8
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -120,9 +120,9 @@ original worldbuilding, enemies, quests, and visual identity.
   is written: players unlock the Duelist in play now, once, by the
   trial's first clear. P6-M6 (two C Rank enemies: the Shield Brute and
   the Rift Caster, in the test arena for now) and P6-M7 (the C Rank
-  dungeon `GrayboxC` and its Gate in the Outskirts, minimum Power 350,
-  with the Hollow Warden standing in as its boss) are written. Next: the
-  C boss (P6-M8).
+  dungeon `GrayboxC` and its Gate in the Outskirts, minimum Power 350)
+  and P6-M8 (the C boss, the Rift Tyrant, the first boss with a second
+  phase) are written. Next: C loot and main quest 5 (P6-M9).
 
 ------------------------------------------------------------------------
 
@@ -808,6 +808,31 @@ P6-M7, and never in the Outskirts):
   from the doorway and more than their detect range from the older test
   spots (`tools/gen_test_arena.py`).
 
+P6-M8 implementation (the C boss, placeholder name; in `GrayboxC`'s Boss
+Arena, never respawns):
+
+- **Rift Tyrant** (`EnemyConfig.RiftTyrant`, boss): 1300 HP, 320 EXP,
+  2.0× grunt size, walk speed 10, detect range 30 (42 studs from the way
+  in). Phase 1: Crush (box 11×10, 0–9 studs, 0.9 s, 26 damage), Quake
+  (circle radius 12 around it, 0–7, 1.3 s, 32) and Rampage (line 8×28,
+  9–24, 1.1 s, 28, dash).
+- **Phase 2** (`Phase2`, pure rules in `ServerModules/BossPhases`): the
+  first time a hit leaves it at or below **50%** of its max health (the
+  scaled max health in a party run), it walks 25% faster (never above
+  `DungeonConfig.MaxEnemyWalkSpeed`, so a player can always walk away),
+  rests 30% less after each attack, turns dark red (`Phase2Color`) and
+  adds **Rift Burst** (circle radius 8 on the ground under its target,
+  10–24 studs, 1.2 s, 24; the P6-M6 `AtTarget` circle). Telegraph times
+  stay the same, so every attack stays as readable. It never goes back
+  to phase 1.
+- The server sets the boss model's `BossPhase` attribute (1, then 2) for
+  the client only: the boss bar says `Rift Tyrant · Phase 2` and a
+  message says it is enraged, once. The Output logs
+  `... enters phase 2 (walk speed 12.5)`. No new remote.
+- At startup the server warns about a broken `Phase2`
+  (`BossPhases.checkConfig`) or an `AtTarget` attack that is not a
+  Circle.
+
 ------------------------------------------------------------------------
 
 ## 9. Dungeon Design
@@ -893,7 +918,7 @@ order (`MiddleRooms = 3`), and the Boss Arena:
 | Caster Hall | 60 × 64 | 2 Rift Casters + a Rift Hound; a Rift Caster + 2 Grunts + a Rift Hound |
 | Brute Pen | 52 × 56 | Shield Brute + 2 Grunts; Shield Brute + a Rift Hound + a Rift Caster |
 | Crossfire | 60 × 60 | Shield Brute + 2 Rift Spitters + a Rift Caster; 2 Rift Casters + 2 Grunts |
-| Boss Arena | 64 × 64 | the Hollow Warden as a stand-in until the C boss (P6-M8) |
+| Boss Arena | 64 × 64 | the Rift Tyrant (P6-M8, §8; the Hollow Warden stood in until then), with a hint |
 
 Every group has a Shield Brute or a Rift Caster. Shield Wall and Caster
 Hall have hints on how to beat them. Frenzy is allowed
@@ -1208,7 +1233,7 @@ ReplicatedStorage
 │  │  ├─ InputConfig                     [P1] action list, device bindings, touch button layout; [P6-M4] Skill2 (R, R2, a hidden touch button)
 │  │  ├─ CameraConfig                    [P1] zoom limits, camera focus offset
 │  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
-│  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound; [P6-M6] Shield Brute (Guard), Rift Caster
+│  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound; [P6-M6] Shield Brute (Guard), Rift Caster; [P6-M8] Rift Tyrant (Phase2)
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
 │  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
 │  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups; [P5-M5] Special, SpecialRules (Frenzy), roll time, enemy speed cap; [P6-M5] the Class Trial, MinLevel, MinHunterRank, UnlocksClass; [P6-M7] GrayboxC (the C Rank dungeon)
@@ -1262,7 +1287,7 @@ ServerScriptService
 │  └─ MovementConfig                     [P5-M6] movement check slack, allowance, grace times (server-only)
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave); [P6-M3] Riposte (RiposteUntil attribute); [P6-M4] Skill2: the Lunge (Skill2ReadyAt)
-│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs; [P6-M6] guard (HitInfo, blocked / broken feedback), circles at the target
+│  ├─ EnemyService                       [P1] registry, central AI loop, health, death, respawn; [P4-M4] PlayerEvaded signal; [P5-M5] faster walk speed for special runs; [P6-M6] guard (HitInfo, blocked / broken feedback), circles at the target; [P6-M8] boss phase 2 (BossPhase attribute)
 │  ├─ PlayerDataService                  [P2] load/save, schema version, session lock; [P4-M5] SaveSoon (early save after a promotion or a once-ever Core)
 │  ├─ ProgressionService                 [P2] EXP, level, attributes
 │  ├─ InventoryService                   [P2] items, equipment; [P4-M3] GrantCore, Cores in the sync; [P4-M4] Core socketing
@@ -1286,6 +1311,7 @@ ServerScriptService
    ├─ EnemyFactory                       [P1] builds graybox enemy models and their health display; [P6-M6] shield
    ├─ EnemyAttacks                       [P3a] boss attack choice, range coverage, dash length (pure); [P4-M6] shot length; [P6-M6] AtTarget check
    ├─ GuardRules                         [P6-M6] the Shield Brute's guard: front check, blocked / broken / hit, config check (pure)
+   ├─ BossPhases                         [P6-M8] a boss's second phase: when it starts, attacks, walk speed, rests, config check (pure)
    ├─ BotBrain                           [P3c] bot decisions: follow (stand, walk, run, jump, move next to the player), target, attack, dodge, hit damage, whom to revive (pure)
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks; [P5-M5] material bonus (pure)
@@ -1320,7 +1346,7 @@ StarterPlayer
 │  │  ├─ WorldController                 [P4-M1] area name label, "Entering …" message; [P4-M3–M5] next goal line (moved to QuestController in P4-M7)
 │  │  ├─ StatsController                 [P2] character screen: attributes, spend stat points
 │  │  ├─ InventoryController             [P2] bag screen: items, equip / unequip; [P4-M4] Core screen: socket / unsocket
-│  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages; [P5-M5] special rule on the card, banner and rewards; [P6-M5] Gate needs line, LowLevel / LowRank messages, class unlock on the rewards card
+│  │  ├─ DungeonController               [P3a] Gate card, run banner, Gate and run messages; [P5-M5] special rule on the card, banner and rewards; [P6-M5] Gate needs line, LowLevel / LowRank messages, class unlock on the rewards card; [P6-M8] "Phase 2" on the boss bar
 │  │  ├─ PartyController                 [P3b] party screen, teammate list, party messages
 │  │  ├─ ReviveController                [P3b] downed panel with bleed-out timer, revive prompt labels
 │  │  ├─ QuestController                 [P4-M7] main quest tracker, "New goal" and "Quest complete" 
@@ -2163,6 +2189,24 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.11.8
+- P6-M8: the **C boss**, the **Rift Tyrant** (§8, §17.9), replaces the
+  Hollow Warden in `GrayboxC`'s Boss Arena. Three telegraphed attacks
+  (Crush, Quake, Rampage), then a **second phase** at or below half
+  health (`Phase2`, pure `ServerModules/BossPhases`): faster, shorter
+  rests, dark red, and a new attack, Rift Burst (a circle under its
+  target). The `BossPhase` model attribute lets the boss bar show
+  `Phase 2` and a one-time "enraged" message. Decided under the
+  developer's standing instruction (recommended options): telegraphs
+  keep their length in phase 2 (readable first, §8), so "faster" means
+  walk speed +25% and rests −30%; the phase 2 walk speed never exceeds
+  the dungeon cap (15, players walk 16), also under Frenzy; the new
+  attack reuses the Rift Caster's circle under the target, so there is no
+  new tech; phase 2 starts at half of the scaled health in party runs and
+  never ends; the phase change itself has no pause or invulnerability
+  (no new animation yet); a hint in the Boss Arena warns about phase 2.
+  §1.3, §8, §9, §14.2.
 
 ### v0.11.7
 - P6-M7: the **C Rank dungeon** (§9, §17.9). `GrayboxC` ("Rift Hollow"):

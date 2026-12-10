@@ -33,7 +33,8 @@
 	that class on each player's first clear, exactly once (RewardService and ClassService).
 	P6-M7: GrayboxC, the C Rank dungeon (GDD §17.9): 3 of its 4 middle rooms per run, with the
 	C Rank enemies (Shield Brute, Rift Caster) among the regular ones. Its Gate stands in the
-	Outskirts. Until the C boss (P6-M8) its arena holds the Hollow Warden as a stand-in.
+	Outskirts. P6-M8: its arena holds the C boss, the Rift Tyrant (a second phase below half
+	health).
 	Plain data (no Roblox types), so Lune tests can check the layout.
 	All numbers are starting values for playtesting.
 ]]
@@ -354,12 +355,13 @@ local dungeons: { [string]: Dungeon } = {
 					},
 				},
 			},
-			-- P6-M8 puts the C boss here. Until then the Hollow Warden stands in, deep in the
-			-- arena like at the D Gate (its DetectRange is 30; the way in is 42 studs from it).
+			-- P6-M8: the C boss, deep in the arena like at the D Gate (its DetectRange is 30; the
+			-- way in is 42 studs from it). Then the arena is sealed.
 			{
 				Name = "Boss Arena",
 				Size = { X = 64, Z = 64 },
-				Enemies = { { Type = "HollowWarden", X = 0, Z = -10 } },
+				Enemies = { { Type = "RiftTyrant", X = 0, Z = -10 } },
+				Hint = "The Rift Tyrant gets faster at half health and places circles under you. Keep moving.",
 			},
 		},
 	},

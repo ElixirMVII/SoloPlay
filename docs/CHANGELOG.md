@@ -5,6 +5,15 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M8 C Rank boss (Rift Tyrant)
+- The C Rank dungeon's boss is now the **Rift Tyrant** (1300 HP): Crush (a box in front), Quake
+  (a big circle around it) and Rampage (a long line and a charge).
+- At **half health** it enters **phase 2**: it turns dark red, walks faster (still slower than
+  you), rests less between attacks and adds **Rift Burst**, a red circle under you. The boss
+  bar shows "Phase 2" and a message says it is enraged.
+- Warning times stay the same in phase 2, so every attack can still be dodged.
+- New `BossPhases` module. 6 new unit tests (436 in total).
+
 ### Added: P6-M7 C Rank dungeon
 - New **C Rank Gate** ("Rift Hollow") in the Outskirts, 100 studs north of the D Gate. It
   needs **350 Power** (C Rank was 250).

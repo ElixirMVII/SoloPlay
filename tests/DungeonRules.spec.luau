@@ -25,9 +25,11 @@ local SPAWNABLE = {
 	-- P6-M6: the C Rank enemies (in the test arena now, in the C Rank dungeon from P6-M7).
 	ShieldBrute = true,
 	RiftCaster = true,
+	-- P6-M8: the C boss.
+	RiftTyrant = true,
 }
 -- Bosses and their DetectRange (EnemyConfig cannot be loaded here: it uses Roblox types).
-local BOSS_DETECT_RANGE = { HollowWarden = 30, RiftWhelp = 24, TrialSentinel = 28 }
+local BOSS_DETECT_RANGE = { HollowWarden = 30, RiftWhelp = 24, TrialSentinel = 28, RiftTyrant = 30 }
 
 local function goodFacts(): DungeonRules.EntryFacts
 	return {
@@ -708,6 +710,7 @@ test("the C Rank Gate: 3 of 4 middle rooms, a C enemy in every group, Frenzy all
 	equal(#rolled, 5, "five rooms per run")
 	equal(rolled[1].Name, "Entry", "entry first")
 	equal(rolled[5].Name, "Boss Arena", "boss last")
+	equal(rolled[5].Enemies[1].Type, "RiftTyrant", "the C boss (P6-M8)")
 	local seen = {}
 	for index = 2, 4 do
 		equal(seen[rolled[index].Name], nil, `{rolled[index].Name} only once`)

@@ -38,6 +38,9 @@
 	    Trial) shows a "Needs level 8 and F Rank" line on its card, green when the player's
 	    Level and HunterRank attributes are enough. The refusals LowLevel and LowRank say
 	    what is missing. The rewards card says when a class was unlocked (Class).
+	  - Boss phases (P6-M8): when the boss model's BossPhase attribute is 2 (set by the
+	    server), the boss bar says "Phase 2" and a message says the boss is enraged, once per
+	    boss. Display only.
 ]]
 
 local Players = game:GetService("Players")
@@ -154,6 +157,7 @@ local botsPrompts: { [ProximityPrompt]: boolean } = {}
 -- Gate panels whose GateRule attribute is watched (P5-M5).
 local watchedPanels: { [BasePart]: boolean } = {}
 local bossModel: Model? = nil -- the boss's model, found by its CombatantId
+local enragedBossId: string? = nil -- P6-M8: the boss whose phase 2 message was shown
 local rewardShownAt = 0 -- os.clock() of the latest rewards message
 
 local DungeonController = {}
@@ -241,8 +245,17 @@ local function refreshBoss()
 	end
 	local health = model:GetAttribute("Health")
 	local maxHealth = model:GetAttribute("MaxHealth")
+	-- P6-M8: a boss in its second phase.
+	local name = (view :: RunView).BossName or "Boss"
+	if model:GetAttribute("BossPhase") == 2 then
+		if enragedBossId ~= bossId then
+			enragedBossId = bossId
+			HudController:ShowMessage(`{name} is enraged! It moves faster now`, NOTICE_SECONDS)
+		end
+		name = `{name} · Phase 2`
+	end
 	hud.setBoss(
-		(view :: RunView).BossName or "Boss",
+		name,
 		if type(health) == "number" then health else 0,
 		if type(maxHealth) == "number" then maxHealth else 1
 	)

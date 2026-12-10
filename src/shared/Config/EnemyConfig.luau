@@ -18,6 +18,9 @@
 	P6-M6: ShieldBrute (its shield blocks sword hits from the front) and RiftCaster (keeps its
 	distance and places ground circles under its target), the C Rank enemies (GDD §17.9). They
 	stand in the test arena until the C Rank dungeon (P6-M7). Placeholder names.
+	P6-M8: RiftTyrant, the C Rank boss (dungeon only), the first boss with a second phase
+	(Phase2, ServerModules.BossPhases): below half health it walks faster, rests less after its
+	attacks and adds a new attack. Its telegraphs keep their length. Placeholder name.
 	All numbers are starting values for playtesting.
 ]]
 
@@ -569,6 +572,102 @@ EnemyConfig.RiftCaster = table.freeze({
 	}),
 
 	Color = Color3.fromRGB(60, 120, 150),
+	TelegraphColor = Color3.fromRGB(255, 130, 40),
+	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
+	DefeatedColor = Color3.fromRGB(90, 90, 90),
+})
+
+-- P6-M8: the C Rank boss (GDD §8, §17.9), in GrayboxC's Boss Arena. Three telegraphed attacks
+-- like the D boss, then a second phase below half health: faster, shorter rests and Rift
+-- Burst, a circle under its target, so keeping away no longer keeps you safe.
+EnemyConfig.RiftTyrant = table.freeze({
+	DisplayName = "Rift Tyrant",
+	IsBoss = true,
+	MaxHealth = 1300,
+	ExpReward = 320,
+	Scale = 2.0,
+
+	WalkSpeed = 10,
+	ReturnWalkSpeed = 16,
+
+	-- Like the Hollow Warden: it wakes when a player is well inside the arena (42 studs from
+	-- the way in), and the arena is sealed while it fights.
+	DetectRange = 30,
+	LoseRange = 150,
+	LeashRange = 150,
+	AttackRange = 24,
+	ReturnArriveDistance = 3,
+
+	DetectSeconds = 1.2,
+	TelegraphSeconds = 1.0, -- defaults; each attack has its own
+	RecoverSeconds = 1.2,
+	RespawnSeconds = 9999, -- never used: dungeon enemies do not respawn
+	ReturnTimeoutSeconds = 8,
+
+	-- Phase 1 (every distance from 0 to AttackRange has an attack; checked at startup).
+	Attacks = table.freeze({
+		table.freeze({
+			Name = "Crush",
+			Shape = "Box",
+			Width = 11,
+			Length = 10,
+			MinRange = 0,
+			MaxRange = 9,
+			Damage = 26,
+			TelegraphSeconds = 0.9,
+			RecoverSeconds = 1.2,
+			Weight = 2,
+		}),
+		table.freeze({
+			Name = "Quake",
+			Shape = "Circle",
+			Radius = 12,
+			MinRange = 0,
+			MaxRange = 7,
+			Damage = 32,
+			TelegraphSeconds = 1.3,
+			RecoverSeconds = 1.8,
+			Weight = 1,
+		}),
+		table.freeze({
+			Name = "Rampage",
+			Shape = "Line",
+			Width = 8,
+			Length = 28,
+			MinRange = 9,
+			MaxRange = 24,
+			Damage = 28,
+			TelegraphSeconds = 1.1,
+			RecoverSeconds = 1.5,
+			Weight = 1,
+			Dash = true,
+		}),
+	}),
+
+	-- Phase 2 (ServerModules.BossPhases): from half health until it is defeated.
+	Phase2 = table.freeze({
+		HealthFraction = 0.5,
+		WalkSpeedMultiplier = 1.25,
+		RecoverMultiplier = 0.7,
+		Attacks = table.freeze({
+			table.freeze({
+				Name = "RiftBurst",
+				Shape = "Circle",
+				AtTarget = true,
+				Radius = 8,
+				MinRange = 10,
+				MaxRange = 24,
+				Damage = 24,
+				TelegraphSeconds = 1.2,
+				RecoverSeconds = 1.2,
+				Weight = 2,
+			}),
+		}),
+	}),
+	-- Its body colour in phase 2 (the telegraph colour still shows while it winds up).
+	Phase2Color = Color3.fromRGB(150, 35, 60),
+
+	Color = Color3.fromRGB(85, 40, 120),
 	TelegraphColor = Color3.fromRGB(255, 130, 40),
 	TelegraphAreaColor = Color3.fromRGB(255, 50, 30),
 	DefeatedColor = Color3.fromRGB(90, 90, 90),

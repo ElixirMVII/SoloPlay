@@ -61,6 +61,12 @@
 	fades until the guard is back). Skills and Core effects send no HitInfo and are never
 	blocked. The Rift Caster's Rift Circle is a Circle with AtTarget: the red circle is placed
 	on the ground under its target when the telegraph starts and stays there.
+
+	P6-M8: a boss with Phase2 (the Rift Tyrant; rules in ServerModules.BossPhases) enters its
+	second phase once, when a hit leaves it at or below Phase2.HealthFraction of its max
+	health: it walks faster (never above the dungeon cap), rests less after each attack, can
+	also use Phase2.Attacks, and turns Phase2Color. Its model's BossPhase attribute (1, then
+	2) lets the client show the phase; the server never reads it back.
 ]]
 
 local Players = game:GetService("Players")
@@ -74,10 +80,12 @@ local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local InventoryRules = require(ReplicatedStorage.Shared.Inventory.InventoryRules)
 local DungeonRules = require(ReplicatedStorage.Shared.Dungeon.DungeonRules)
+local DungeonConfig = require(ReplicatedStorage.Shared.Config.DungeonConfig)
 local CombatantRegistry = require(ServerScriptService.ServerModules.CombatantRegistry)
 local EnemyBrain = require(ServerScriptService.ServerModules.EnemyBrain)
 local EnemyAttacks = require(ServerScriptService.ServerModules.EnemyAttacks)
 local EnemyFactory = require(ServerScriptService.ServerModules.EnemyFactory)
+local BossPhases = require(ServerScriptService.ServerModules.BossPhases)
 local GuardRules = require(ServerScriptService.ServerModules.GuardRules)
 local HitQuery = require(ServerScriptService.ServerModules.HitQuery)
 local PlayerCombatState = require(ServerScriptService.ServerModules.PlayerCombatState)
@@ -140,6 +148,8 @@ type Enemy = {
 	walkSpeed: number, -- P5-M5: config.WalkSpeed, faster under a special rule
 	shield: BasePart?, -- P6-M6: the Shield Brute's shield (enemies with a Guard)
 	guardBrokenUntil: number?, -- P6-M6: os.clock() when a broken guard comes back
+	phase: number, -- P6-M8: 1, or 2 once a boss with Phase2 drops to half health
+	maxWalkSpeed: number, -- P6-M8: phase 2 never walks faster than this (dungeon cap)
 }
 
 -- Health and damage multipliers for a dungeon enemy (P3b-M4, DungeonRules.enemyScale).
@@ -374,6 +384,8 @@ local function spawnDummy(groundPosition: Vector3, contextId: string, otherConte
 		removed = false,
 		damageScale = 1,
 		walkSpeed = 0, -- dummies never move
+		phase = 1,
+		maxWalkSpeed = 0,
 	}
 	enemies[record] = enemy
 	refreshDisplay(enemy)
@@ -424,9 +436,17 @@ local function spawnFighter(
 		damageScale = multiplier(strength and strength.Damage),
 		walkSpeed = walkSpeed,
 		shield = shield,
+		phase = 1,
+		maxWalkSpeed = if strength and strength.MaxWalkSpeed
+			then strength.MaxWalkSpeed
+			else DungeonConfig.MaxEnemyWalkSpeed,
 	}
 	enemies[record] = enemy
 	table.insert(aiEnemies, enemy)
+	if config.Phase2 then
+		-- P6-M8: for the client's boss bar only.
+		model:SetAttribute("BossPhase", 1)
+	end
 	refreshDisplay(enemy)
 
 	model.Parent = enemiesFolder
@@ -645,7 +665,8 @@ end
 local function startTelegraph(enemy: Enemy)
 	local config = enemy.config
 	if config.Attacks then
-		startBossTelegraph(enemy, config.Attacks)
+		-- P6-M8: in phase 2 a boss with Phase2 also uses its phase 2 attacks.
+		startBossTelegraph(enemy, BossPhases.attacks(config.Attacks, config.Phase2, enemy.phase))
 		return
 	end
 	local root = enemy.root :: BasePart
@@ -873,6 +894,17 @@ local function refreshGuard(enemy: Enemy, now: number)
 	end
 end
 
+-- P6-M8: a boss's second phase, entered once (BossPhases.shouldEnter).
+local function enterPhase2(enemy: Enemy)
+	local phase2 = enemy.config.Phase2
+	enemy.phase = 2
+	-- move() applies the new walk speed on the next AI tick.
+	enemy.walkSpeed = BossPhases.walkSpeed(enemy.walkSpeed, phase2.WalkSpeedMultiplier, enemy.maxWalkSpeed)
+	enemy.baseColor = enemy.config.Phase2Color or enemy.baseColor
+	enemy.record.Model:SetAttribute("BossPhase", 2)
+	print(`[VOIDRA][Enemy] {enemy.record.Id} enters phase 2 (walk speed {enemy.walkSpeed})`)
+end
+
 local function respawn(enemy: Enemy)
 	local record = enemy.record
 	local root = enemy.root :: BasePart
@@ -914,8 +946,10 @@ local function onEvent(enemy: Enemy, event: string)
 		performAttack(enemy)
 		clearTelegraph(enemy)
 		if attack then
-			-- The pause after this attack (EnemyBrain reads Duration in Recover).
-			(enemy.brain :: EnemyBrain.State).Duration = attack.RecoverSeconds
+			-- The pause after this attack (EnemyBrain reads Duration in Recover); shorter in a
+			-- boss's phase 2 (P6-M8).
+			(enemy.brain :: EnemyBrain.State).Duration =
+				BossPhases.recoverSeconds(attack.RecoverSeconds, enemy.phase, enemy.config.Phase2)
 		end
 		humanoid.AutoRotate = true
 	elseif event == "Reset" then
@@ -1089,6 +1123,15 @@ function EnemyService:Start()
 				warn(`[VOIDRA][Enemy] {name}: attack {bad} has AtTarget but is not a Circle`)
 			end
 		end
+		-- P6-M8: a boss's second phase: sensible numbers, and AtTarget only on a Circle.
+		if type(config) == "table" and config.Phase2 ~= nil then
+			local problem = BossPhases.checkConfig(config.Phase2, config.Attacks or {})
+			if problem then
+				warn(`[VOIDRA][Enemy] {name}: Phase2: {problem}`)
+			elseif EnemyAttacks.badAtTarget(config.Phase2.Attacks) then
+				warn(`[VOIDRA][Enemy] {name}: Phase2 attack has AtTarget but is not a Circle`)
+			end
+		end
 		-- P6-M6: a Guard needs a usable front angle and break time.
 		if type(config) == "table" and config.Guard ~= nil then
 			local problem = GuardRules.checkConfig(config.Guard)
@@ -1194,6 +1237,11 @@ function EnemyService:ApplyDamage(
 				end
 			end)
 		end
+	end
+	-- P6-M8: a boss with Phase2 enters its second phase the first time it drops to half health.
+	local phase2 = enemy.config.Phase2
+	if record.Alive and phase2 and BossPhases.shouldEnter(enemy.phase, record.Health, record.MaxHealth, phase2) then
+		enterPhase2(enemy)
 	end
 	refreshDisplay(enemy)
 	return dealt

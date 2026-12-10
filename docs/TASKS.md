@@ -128,7 +128,7 @@ the Phase 1–5 tests come first.
 | P6-M5 | Class trial and main quest 4 | 🧪 | Test with [tests/P6-M5.md](tests/P6-M5.md) after P6-M1 |
 | P6-M6 | Two C enemies | 🧪 | Test with [tests/P6-M6.md](tests/P6-M6.md) (Test 4 after P6-M3) |
 | P6-M7 | C Rank dungeon | 🧪 | Test with [tests/P6-M7.md](tests/P6-M7.md) after P6-M6 |
-| P6-M8 | C boss | ⏳ | |
+| P6-M8 | C boss | 🧪 | Test with [tests/P6-M8.md](tests/P6-M8.md) after P6-M7 |
 | P6-M9 | C loot and main quest 5 | ⏳ | |
 | P6-M10 | Phase 6 review | ⏳ | Decide: keep the Shield Brute and Rift Caster in the test arena? |
 
@@ -139,6 +139,23 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M8 checklist
+
+- [x] `EnemyConfig.RiftTyrant` (C boss): Crush, Quake, Rampage; `Phase2` at 50% health
+      (walk speed ×1.25 under the cap, rests ×0.7, Rift Burst at the target), `Phase2Color`
+- [x] Pure `ServerModules/BossPhases` (shouldEnter, attacks, walkSpeed, recoverSeconds,
+      checkConfig) with tests
+- [x] `EnemyService`: phase per enemy, enters phase 2 once in `ApplyDamage`, phase 2 attacks and
+      rests, `BossPhase` attribute, startup warnings for a bad `Phase2`
+- [x] `GrayboxC` Boss Arena: the Rift Tyrant and a hint (the Hollow Warden stand-in removed)
+- [x] `DungeonController`: "Phase 2" on the boss bar and the "enraged" message, once per boss
+- [x] GDD v0.11.8, test checklist in Thai ([tests/P6-M8.md](tests/P6-M8.md))
+- [ ] Developer: Studio test with tests/P6-M8.md
+
+Known limits:
+- No animation or pause when the phase changes: the colour, the boss bar and the message show it.
+- Bots fight the boss with the Hunter kit, as everywhere (GDD §17.9).
 
 ## P6-M7 checklist
 
@@ -153,7 +170,7 @@ candidate.
 - [ ] Developer: Studio test with tests/P6-M7.md
 
 Known limits:
-- The boss is the D boss (Hollow Warden) until P6-M8.
+- The boss is the D boss (Hollow Warden) until P6-M8 (done: the Rift Tyrant).
 - Rooms are empty boxes (no cover), so a Rift Caster always sees you inside a room.
 
 ## P6-M6 checklist
