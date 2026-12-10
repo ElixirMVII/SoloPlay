@@ -5,6 +5,13 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P7-M10 Release preparation (drafts)
+- `docs/PHASE7_REVIEW.md`: a second reading of all Phase 7 code (saving, cheat checks, UI,
+  performance). No new bugs found. Important for new art: ladders, moving platforms, seats and
+  jump pads need a rule in the movement checks first.
+- `docs/RELEASE_CHECKLIST.md`: the steps to release the game, in Thai, for the developer.
+- No code change.
+
 ### Changed: P7-M3 Phone performance (code part)
 - Checked everything that runs every frame and every effect: they were already light, and now
   a little lighter.

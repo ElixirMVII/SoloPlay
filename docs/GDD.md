@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.12.3
+**Document version:** 0.12.4
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -145,6 +145,9 @@ original worldbuilding, enemies, quests, and visual identity.
   damage numbers, and a frame rate readout for the phone test
   (`docs/tests/P7-M3.md`). Every code milestone of Phase 7 is now
   written; P7-M3's phone test and P7-M5 to P7-M10 wait for the developer.
+  Claude's part of P7-M10 is drafted: the Phase 7 review
+  (`docs/PHASE7_REVIEW.md`, no new bugs found) and the launch checklist
+  (`docs/RELEASE_CHECKLIST.md`).
 
 ------------------------------------------------------------------------
 
@@ -2100,6 +2103,7 @@ exploit and replication bugs found in the tests are fixed first.
 | Settings (P7-M4) | Mouse camera speed (`UserInputService.MouseDeltaSensitivity`, 0.25 to 2 in steps of 0.25, starts at 1 each visit) and a controls list read from `InputConfig`. **Not saved**: saving needs a profile version 7 and a remote, for one number. Phones and controllers use Roblox's own Camera Sensitivity setting | Roblox's menu already covers touch and controller camera speed; saving can come later if players ask |
 | Per-frame work (P7-M3) | Audited. On the client only three things run every frame: the HUD cooldowns (they change nothing while no cooldown runs), turning to face a locked target (only while locked; the release check runs every 0.1 s) and the frame rate readout (only while it is on). Timers (run clock, party list, revive panel, shop distance) run every 0.2 to 0.5 s. The Riposte window is read when its attribute changes, not every frame. Server loops are measured with the P5-M7 load tools | A phone spends its frame on drawing; the scripts already leave it alone |
 | Effects and parts (P7-M3) | Every effect part (bot swings, telegraphs, Core burns and shockwaves, the client's previews) is anchored, does not collide, touch, cast shadows or show up in rays, and is removed after a fixed time. Billboards are drawn up to 80 to 120 studs only (the enemy "!" alert now too). At most **10** damage numbers at once (the oldest goes first). The graybox world is about 100 parts | Nothing piles up during a long fight; the numbers still read well with a full party |
+| Release candidate prep (P7-M10) | Claude drafts `docs/PHASE7_REVIEW.md` (a second reading of every Phase 7 path) and `docs/RELEASE_CHECKLIST.md` (tests, the developer's milestones, place setup, security, launch day, rollback) now; the developer finishes them after the tests and P7-M5 to P7-M9. New art with ladders, moving platforms, seats or jump pads needs a movement rule first | The launch steps are the developer's; writing them down early shows what still blocks the release |
 | Measuring on a phone (P7-M3) | Settings → "Frame rate" On shows frames per second and the slowest frame (over 1 s) in the top right corner. Off at every join; while off nothing runs every frame | The developer needs a number to report from a real phone; Roblox's own stats are not on every device |
 | New menu buttons (P7-M4) | "Quests" and "Settings" are a second column left of "Stats" and "Bag"; keys `J` and `K`. No controller button (all are taken): a controller reaches them with Roblox's UI selection (Select / View) | Above "Party" the buttons would leave the screen on small phones; below "Stats" they would sit on the touch buttons |
 
@@ -2273,6 +2277,14 @@ reliably with multiple players.
 ------------------------------------------------------------------------
 
 ## 23. Changelog
+
+### v0.12.4
+- P7-M10 (prep): **Phase 7 review draft** (`docs/PHASE7_REVIEW.md`):
+  persistence, movement checks, UI and performance read again; no new
+  bugs, no code change. Hardening candidates listed, the most important
+  for P7-M5: ladders, moving platforms, seats and jump pads need a
+  movement rule before the art ships. **Launch checklist draft**
+  (`docs/RELEASE_CHECKLIST.md`, Thai) for the developer. §1.3, §17.10.
 
 ### v0.12.3
 - P7-M3 (code part): **mobile performance** (§17.10). Audit of every

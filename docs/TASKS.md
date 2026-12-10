@@ -149,7 +149,15 @@ of P7-M3. The others need the developer. Bugs found in the Phase 1–6 tests com
 | P7-M7 | Daily quests, if wanted | ⏳ | Developer decides after a playtest |
 | P7-M8 | Friends playtest | ⏳ | Developer |
 | P7-M9 | Roblox requirements | ⏳ | Developer answers the forms |
-| P7-M10 | Release candidate | ⏳ | Both |
+| P7-M10 | Release candidate | 🔨 | Drafts ready: [PHASE7_REVIEW.md](PHASE7_REVIEW.md) and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md); finished after the tests and P7-M5 to P7-M9 |
+
+## P7-M10 checklist (prep)
+
+- [x] Phase 7 review draft ([PHASE7_REVIEW.md](PHASE7_REVIEW.md)): persistence, movement checks,
+      UI and performance read again; no new bugs; hardening candidates listed
+- [x] Launch checklist draft in Thai ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md))
+- [x] GDD v0.12.4 (§1.3, §17.10, §23)
+- [ ] Developer: fill in the _(developer)_ sections after the tests; work through the checklist
 
 ## P7-M3 checklist (code part)
 
