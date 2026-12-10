@@ -68,6 +68,7 @@ print("Stone", profile.Materials.MagicStone, "Remains", profile.Materials.Monste
    - [ ] จำนวนวัสดุเพิ่มตรงกับการ์ด และ `Grants 1`
 4. เปิด Bag (ปุ่ม B)
    - [ ] บรรทัดสีฟ้าใต้ `Attack +.. · Defense +..` เป็น `Magic Stone N  ·  Monster Remains N` ตรงกับคำสั่งช่วยดู
+     (โค้ดตั้งแต่ P6-M9 มี `Rift Crystal N` ต่อท้าย และ Gold ย้ายขึ้นไปอยู่บรรทัด `Attack +.. · Defense +..`)
    - [ ] ถ้าได้อุปกรณ์ มีชิ้นใหม่ในรายการ และกด Equip ได้ตามปกติ
 5. ทำซ้ำ 3–5 รอบ
    - [ ] จำนวนวัสดุสะสมเพิ่มขึ้นทุกรอบ `Grants` เพิ่มรอบละ 1

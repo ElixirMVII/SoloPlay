@@ -250,4 +250,29 @@ test("the D Rank loot stays in its ranges over many rolls", function()
 	end
 end)
 
+test("P6-M9: Rift Crystal and the Rare items drop only in the C Rank Gate", function()
+	for dungeonId, loot in LootConfig.Runs do
+		local crystal, rare = false, false
+		for _, entry in loot.Materials do
+			crystal = crystal or entry.Type == "RiftCrystal"
+		end
+		for _, entry in loot.Items or {} do
+			local def = ItemConfig.Items[entry.Type]
+			rare = rare or (def ~= nil and def.Rarity == "Rare")
+		end
+		local isC = DungeonConfig.Dungeons[dungeonId].Rank == "C"
+		equal(crystal, isC, dungeonId .. " Rift Crystal")
+		equal(rare, isC, dungeonId .. " Rare items")
+	end
+	-- One item drop in four is Rare in the C Gate.
+	local total, rareWeight = 0, 0
+	for _, entry in LootConfig.Runs.GrayboxC.Items do
+		total += entry.Weight
+		if ItemConfig.Items[entry.Type].Rarity == "Rare" then
+			rareWeight += entry.Weight
+		end
+	end
+	equal(rareWeight / total, 0.25, "a quarter of the item weight")
+end)
+
 Harness.finish("RewardRules")

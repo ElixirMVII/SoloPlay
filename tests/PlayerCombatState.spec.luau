@@ -107,4 +107,67 @@ test("getAttributePoints reads whole numbers and treats anything else as 0", fun
 	equal(PlayerCombatState.getAttributePoints(fakePlayer({ STR = "9" }), "STR"), 0, "string")
 end)
 
+print("Skill shield (P6-M9)")
+
+test("no shield before any skill", function()
+	local player = fakePlayer({})
+	equal(PlayerCombatState.getShield(player, 0), 0, "none")
+	equal(PlayerCombatState.absorbHit(player, 12, 0), 12, "the hit goes through")
+end)
+
+test("a shield takes hits first and shows its points", function()
+	local attributes = {}
+	local player = fakePlayer(attributes)
+	PlayerCombatState.setShield(player, 20, 14)
+	equal(attributes.SkillShield, 20, "shown")
+	equal(PlayerCombatState.absorbHit(player, 8, 10), 0, "all of a small hit")
+	equal(attributes.SkillShield, 12, "12 left")
+	equal(PlayerCombatState.absorbHit(player, 15, 11), 3, "the rest goes through")
+	equal(attributes.SkillShield, nil, "used up")
+	equal(PlayerCombatState.getShield(player, 11), 0, "gone")
+	equal(PlayerCombatState.absorbHit(player, 15, 11), 15, "no shield now")
+end)
+
+test("a hit exactly the shield's size uses it up", function()
+	local attributes = {}
+	local player = fakePlayer(attributes)
+	PlayerCombatState.setShield(player, 10, 14)
+	equal(PlayerCombatState.absorbHit(player, 10, 10), 0, "taken")
+	equal(attributes.SkillShield, nil, "used up")
+end)
+
+test("an old shield does nothing and is cleared", function()
+	local attributes = {}
+	local player = fakePlayer(attributes)
+	PlayerCombatState.setShield(player, 20, 14)
+	equal(PlayerCombatState.getShield(player, 14), 0, "over at its time")
+	equal(PlayerCombatState.absorbHit(player, 8, 14.5), 8, "an old shield takes nothing")
+	equal(attributes.SkillShield, nil, "cleared")
+end)
+
+test("a new shield replaces the old one and is not cleared by the old one's end", function()
+	local attributes = {}
+	local player = fakePlayer(attributes)
+	PlayerCombatState.setShield(player, 5, 4)
+	PlayerCombatState.setShield(player, 20, 7)
+	equal(PlayerCombatState.getShield(player, 3), 20, "replaced, not added")
+	PlayerCombatState.clearShieldIfOver(player, 4.1)
+	equal(attributes.SkillShield, 20, "the old shield's end keeps the new one")
+	PlayerCombatState.clearShieldIfOver(player, 7.1)
+	equal(attributes.SkillShield, nil, "the new one ends at its time")
+end)
+
+test("bad shields are refused and forget clears the shield", function()
+	local attributes = {}
+	local player = fakePlayer(attributes)
+	PlayerCombatState.setShield(player, 0 / 0, 10)
+	PlayerCombatState.setShield(player, -5, 10)
+	equal(PlayerCombatState.getShield(player, 1), 0, "refused")
+	PlayerCombatState.setShield(player, 9, 10)
+	equal(PlayerCombatState.absorbHit(player, 0 / 0, 1) ~= 0, true, "a NaN hit is not absorbed")
+	equal(PlayerCombatState.getShield(player, 1), 9, "and does not change the shield")
+	PlayerCombatState.forget(player)
+	equal(PlayerCombatState.getShield(player, 1), 0, "forgotten")
+end)
+
 Harness.finish("PlayerCombatState")

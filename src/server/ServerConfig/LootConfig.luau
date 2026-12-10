@@ -70,16 +70,20 @@ local runs: { [string]: RunLoot } = {
 		BagFull = { Type = "MagicStone", Amount = 2 },
 	},
 	-- P6-M7: the C Rank dungeon. More materials and better odds than D, and only the better
-	-- (Uncommon) starter items. P6-M9 adds Rift Crystal and Rare items with a bonus stat.
+	-- (Uncommon) starter items. P6-M9: Rift Crystal (only here) and the Rare items with a bonus
+	-- stat; an item drop is Rare one time in four.
 	GrayboxC = {
 		Materials = {
 			{ Type = "MagicStone", Min = 4, Max = 7 },
 			{ Type = "MonsterRemains", Min = 3, Max = 5 },
+			{ Type = "RiftCrystal", Min = 1, Max = 2 },
 		},
 		ItemChance = 0.5,
 		Items = {
-			{ Type = "HunterBlade", Weight = 1 },
-			{ Type = "LeatherCoat", Weight = 1 },
+			{ Type = "HunterBlade", Weight = 3 },
+			{ Type = "LeatherCoat", Weight = 3 },
+			{ Type = "RiftEdge", Weight = 1 },
+			{ Type = "RiftMail", Weight = 1 },
 		},
 		BagFull = { Type = "MagicStone", Amount = 4 },
 	},

@@ -5,6 +5,20 @@ Notable changes to VOIDRA, newest first. Design changes are listed in
 
 ## Unreleased
 
+### Added: P6-M9 C Rank loot and main quest 5
+- New material **Rift Crystal**, only from the C Rank Gate (1-2 a run). The Market buys it for
+  25 Gold.
+- **Rare items** (blue) with a bonus stat: **Rift Edge** (Attack 7, Defense 2) and **Rift
+  Mail** (Defense 7, Attack 2). One item drop in four from the C Rank Gate is Rare.
+- A fourth Monster Core, **Bastion Core**, crafted at the Forge with Rift Crystal: every skill
+  you use gives a 20-point shield for 4 seconds. Enemy hits use up the shield before your
+  health. The HUD shows it after your HP.
+- Main quest 5 **Into the Rift**: clear the C Rank Gate (+600 EXP, 6 Magic Stone, 3 Rift
+  Crystal).
+- The bag and Forge screens are wider; Gold moved to the bag's totals line. The Forge screen
+  shrinks to fit small screens.
+- No change to saved data. 12 new unit tests (448 in total).
+
 ### Added: P6-M8 C Rank boss (Rift Tyrant)
 - The C Rank dungeon's boss is now the **Rift Tyrant** (1300 HP): Crush (a box in front), Quake
   (a big circle around it) and Rampage (a long line and a charge).

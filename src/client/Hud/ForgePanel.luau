@@ -57,7 +57,8 @@ export type Panel = {
 	contains: (object: Instance?) -> boolean,
 }
 
-local WIDTH = 460
+-- P6-M9: wider for the Bastion Core's cost (three materials and Gold).
+local WIDTH = 540
 local PADDING = 12
 local TITLE_HEIGHT = 32
 local LINE_HEIGHT = 22
@@ -140,7 +141,7 @@ local function costText(recipe: EconomyConfig.Recipe): string
 	if recipe.Gold > 0 then
 		table.insert(parts, `{recipe.Gold} {EconomyConfig.CurrencyName}`)
 	end
-	return table.concat(parts, "  ·  ")
+	return table.concat(parts, " · ")
 end
 
 type Row = {
@@ -351,7 +352,10 @@ function ForgePanel.create(screenGui: ScreenGui, callbacks: Callbacks): Panel
 		end,
 
 		setScale = function(value: number)
-			windowScale.Scale = value
+			-- P6-M9: never taller than the screen (five rows on a phone held sideways).
+			local screenHeight = screenGui.AbsoluteSize.Y
+			local fit = if screenHeight > 0 then (screenHeight - 2 * PADDING) / height else value
+			windowScale.Scale = math.max(0.5, math.min(value, fit))
 		end,
 
 		firstButton = function(): GuiButton

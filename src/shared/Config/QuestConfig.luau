@@ -118,6 +118,21 @@ local main: { Quest } = {
 		},
 		Reward = { Exp = 300, Materials = { MagicStone = 5, MonsterRemains = 3 } },
 	},
+	-- P6-M9 (GDD §29): the C Rank Gate needs Power only (350), so the step says so. The Rift
+	-- Crystal reward is most of a Bastion Core recipe.
+	{
+		Id = "IntoTheRift",
+		Title = "Into the Rift",
+		Steps = {
+			{
+				Id = "ClearGateC",
+				Text = "Clear the C Rank Gate (north of the D Gate, 350 Power)",
+				Kind = "ClearedGate",
+				Rank = "C",
+			},
+		},
+		Reward = { Exp = 600, Materials = { MagicStone = 6, RiftCrystal = 3 } },
+	},
 }
 
 for _, quest in main do

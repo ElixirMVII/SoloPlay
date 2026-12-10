@@ -584,6 +584,14 @@ function HudController:Start()
 	localPlayer:GetAttributeChangedSignal("Mana"):Connect(refreshMana)
 	localPlayer:GetAttributeChangedSignal("MaxMana"):Connect(refreshMana)
 
+	-- P6-M9: the Bastion Core's skill shield (the server sets it; nil means none).
+	local function refreshShield()
+		local shield = localPlayer:GetAttribute("SkillShield")
+		bars.setShield(if type(shield) == "number" then shield else 0)
+	end
+	refreshShield()
+	localPlayer:GetAttributeChangedSignal("SkillShield"):Connect(refreshShield)
+
 	-- Level and EXP come from attributes the server sets once the profile has loaded.
 	refreshProgress()
 	localPlayer:GetAttributeChangedSignal("Level"):Connect(queueProgressRefresh)

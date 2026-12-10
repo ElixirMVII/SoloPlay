@@ -848,9 +848,12 @@ local function performAttack(enemy: Enemy)
 		else
 			local defense = PlayerCombatState.getAttributePoints(player, "Defense")
 			local amount = InventoryRules.damageTaken(damage, defense)
+			-- P6-M9: the Bastion Core's skill shield takes the hit first.
+			amount = PlayerCombatState.absorbHit(player, amount, now)
 			-- P3b-M3: in a party run a hit that would defeat the player downs them instead.
+			-- Nothing happens when the shield took all of it.
 			local handler = lethalHitHandler
-			if not (amount >= humanoid.Health and handler and handler(player, humanoid)) then
+			if amount > 0 and not (amount >= humanoid.Health and handler and handler(player, humanoid)) then
 				humanoid:TakeDamage(amount)
 			end
 		end

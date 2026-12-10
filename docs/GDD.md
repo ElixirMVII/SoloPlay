@@ -1,6 +1,6 @@
 # VOIDRA: Rank Zero — Game Design Document (GDD)
 
-**Document version:** 0.11.8
+**Document version:** 0.11.9
 **Date:** December 2026
 **Platform:** Roblox
 **Genre:** Multiplayer Action RPG / Dungeon Crawler / Adventure
@@ -122,7 +122,9 @@ original worldbuilding, enemies, quests, and visual identity.
   the Rift Caster, in the test arena for now) and P6-M7 (the C Rank
   dungeon `GrayboxC` and its Gate in the Outskirts, minimum Power 350)
   and P6-M8 (the C boss, the Rift Tyrant, the first boss with a second
-  phase) are written. Next: C loot and main quest 5 (P6-M9).
+  phase) and P6-M9 (C loot: Rift Crystal, Rare items with a bonus stat,
+  the Bastion Core; main quest 5) are written. Next: the Phase 6 review
+  (P6-M10).
 
 ------------------------------------------------------------------------
 
@@ -923,9 +925,10 @@ order (`MiddleRooms = 3`), and the Boss Arena:
 Every group has a Shield Brute or a Rift Caster. Shield Wall and Caster
 Hall have hints on how to beat them. Frenzy is allowed
 (`Special = { Chance = 0.1, Rules = { "Frenzy" } }`, its own roll per
-Gate). Loot (`LootConfig.Runs.GrayboxC`, until P6-M9 adds Rift Crystal
-and Rare items): Magic Stone 4–7, Monster Remains 3–5, a 50% chance of a
-Hunter Blade or Leather Coat. Target length 5–8 minutes (§29), to check
+Gate). Loot (`LootConfig.Runs.GrayboxC`, P6-M9, §10): Magic Stone 4–7,
+Monster Remains 3–5, Rift Crystal 1–2, and a 50% chance of an item:
+Hunter Blade or Leather Coat (weight 3 each), Rift Edge or Rift Mail
+(Rare, weight 1 each). Target length 5–8 minutes (§29), to check
 in the Studio test.
 
 ### 9.1 Death, Downed State, and Revive (dungeon)
@@ -1033,6 +1036,20 @@ P2-M4 implementation (values in `ItemConfig`, tuned after playtests):
   (`InventoryService:GrantItem`, used by the test checklist). Loot and
   rewards (Phase 3a) will call it.
 
+P6-M9 implementation (Rare items, values in `ItemConfig`):
+
+- A Rare item has **one bonus stat: the other slot's stat**, fixed for its
+  type (no random roll). The profile still keeps only `{ Id, Type }`, so
+  no schema change. `InventoryRules.totals` already adds Attack and
+  Defense from every equipped item, so the bonus works everywhere
+  (damage, Defense, Power) with no other code.
+- **Rift Edge** (Weapon, Rare): Attack 7, Defense 2. **Rift Mail**
+  (Armor, Rare): Defense 7, Attack 2. Only the C Rank Gate drops them
+  (one item drop in four, §9). The bag shows the main stat first, then
+  the bonus (`Attack +7 · Defense +2`).
+- New material **Rift Crystal** (C Gate only, 1–2 a run; sells for 25
+  Gold), needed for the Bastion Core (§24).
+
 ------------------------------------------------------------------------
 
 ## 11. Quest System
@@ -1055,6 +1072,9 @@ P4-M7 implementation (main quests 1–3, placeholder names):
   Stone), **Prove Yourself** (pass the F Rank trial; +100 EXP, 3 Magic
   Stone), **Into the Gate** (clear a D Rank Gate; +150 EXP, 4 Magic Stone,
   2 Monster Remains). Fixed rewards, so they live in shared config.
+  P6-M5 adds quest 4 **A Class of Your Own** (§17.9) and P6-M9 quest 5
+  **Into the Rift** (clear a C Rank Gate; +600 EXP, 6 Magic Stone, 3 Rift
+  Crystal). A C Gate cleared earlier counts as soon as quest 5 comes up.
 - Step kinds the server checks from the profile: `Flag` (a one-time flag,
   here `TutorialDone`), `CoreSocketed`, `RankAtLeast` (a Hunter rank or
   higher) and `ClearedGate` (a cleared run of a Gate rank, remembered as
@@ -1235,15 +1255,15 @@ ReplicatedStorage
 │  │  ├─ AnimationConfig                 [P1] combat animation asset ids (0 = not uploaded yet)
 │  │  ├─ EnemyConfig                     [P1] enemy definitions; [P4-M3] Rift Imp, Rift Whelp; [P4-M5] Trial Sentinel; [P4-M6] Rift Spitter, Rift Hound; [P6-M6] Shield Brute (Guard), Rift Caster; [P6-M8] Rift Tyrant (Phase2)
 │  │  ├─ ProgressionConfig               [P2] EXP curve, stat points, mana per level; [P2-M5] Power weights
-│  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates)
+│  │  ├─ ItemConfig                      [P2] item display data and stats (no drop rates); [P6-M9] Rare items with a bonus stat, Rift Crystal
 │  │  ├─ DungeonConfig                   [P3a] Gate prompts, run limits, layouts; [P3b] party gather distance, revive, enemy scaling; [P4-M3] Tutorial Gate, room hints; [P4-M5] F Rank trial, PromotesTo; [P5-M4] MiddleRooms, enemy Groups; [P5-M5] Special, SpecialRules (Frenzy), roll time, enemy speed cap; [P6-M5] the Class Trial, MinLevel, MinHunterRank, UnlocksClass; [P6-M7] GrayboxC (the C Rank dungeon)
 │  │  ├─ RankConfig                      [P3a] Gate ranks and minimum Power; [P4-M2] Hunter ranks (lowest first); [P4-M5] F Gate rank (Power 110); [P6-M7] C Power 350
 │  │  ├─ PartyConfig                     [P3b] party size, invite time and limits
 │  │  ├─ BotConfig                       [P3c] bot count, damage share, behaviour values
-│  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5-M3] quality range (90–110%, base 100)
+│  │  ├─ CoreConfig                      [P4-M3] Core types (name, description), MaxCores; [P4-M4] three Cores, effect and numbers, Power; [P5-M3] quality range (90–110%, base 100); [P6-M9] Bastion Core (SkillShield)
 │  │  ├─ WorldConfig                     [P4-M1] area update rate, startup wait, "Entering" message time
-│  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards; [P6-M5] quest 4 (the Class Trial), LevelAtLeast steps
-│  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range; [P5-M3] re-roll cost
+│  │  ├─ QuestConfig                     [P4-M7] main quests in order: steps (kind, text) and fixed rewards; [P6-M5] quest 4 (the Class Trial), LevelAtLeast steps; [P6-M9] quest 5 (a C Gate)
+│  │  ├─ EconomyConfig                   [P5-M1] Gold name and limit, material sell prices, Market range; [P5-M2] Core recipes, Forge range; [P5-M3] re-roll cost; [P6-M9] Rift Crystal price, Bastion Core recipe
 │  │  └─ ClassConfig                     [P6-M1] classes (name, description, unlock hint), Base class, Trainer order and range; [P6-M3] Passive, Riposte window and bonus; [P6-M4] Skill2
 │  ├─ Net/Remotes                        [P1] single place declaring remote names & directions
 │  ├─ Combat/ComboRules                  [P1] combo timing, shared by server (decides) and client (predicts)
@@ -1253,7 +1273,7 @@ ReplicatedStorage
 │  ├─ Progression/LevelRules             [P2] EXP curve: level-ups, repairs, max mana per level
 │  ├─ Progression/AttributeRules         [P2] spending points, attribute effects, point repairs
 │  ├─ Inventory/InventoryRules           [P2] add, equip, unequip, repairs, Attack/Defense totals
-│  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line; [P5-M3] quality: check, roll, scaled numbers (pure)
+│  ├─ Inventory/CoreRules                [P4-M4] socket checks, socket repair, Core Power, effect maths, config check, display line; [P5-M3] quality: check, roll, scaled numbers (pure); [P6-M9] skill shield
 │  ├─ Progression/PowerRules             [P2] the Power formula
 │  ├─ Progression/RankRules              [P4-M2] Hunter rank: one step at a time, repair, display name (pure)
 │  ├─ Quest/QuestRules                   [P4-M7] main quest progress (advance), config check, reward text (pure); [P6-M5] LevelAtLeast
@@ -1283,7 +1303,7 @@ ReplicatedStorage
 ServerScriptService
 ├─ Bootstrap (Script)                    [P1] requires services in a fixed order; Init() all, then Start() all
 ├─ ServerConfig/
-│  ├─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core; [P6-M5] the Class Trial (nothing per run); [P6-M7] GrayboxC
+│  ├─ LootConfig                         [P3a] drop rates (server-only, never replicated); [P4-M3] FirstClear Core; [P6-M5] the Class Trial (nothing per run); [P6-M7] GrayboxC; [P6-M9] Rift Crystal, Rare items
 │  └─ MovementConfig                     [P5-M6] movement check slack, allowance, grace times (server-only)
 ├─ Services/
 │  ├─ CombatService                      [P1] validation, hit detection, damage, mana, cooldowns, i-frames; [P4-M4] Core effects (dodge mana, burning area, shockwave); [P6-M3] Riposte (RiposteUntil attribute); [P6-M4] Skill2: the Lunge (Skill2ReadyAt)
@@ -1316,7 +1336,7 @@ ServerScriptService
    ├─ RevivePrompt                       [P3c] the revive ProximityPrompt and the hold the server measures (downed players and bots)
    ├─ RewardRules                        [P3a] loot rolls, grant ids, loot config checks; [P5-M5] material bonus (pure)
    ├─ MovementRules                      [P5-M6] movement allowance: step, grace, grant, config check; [P5-M9] isAccepted (pure)
-   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute); [P6-M3] class (Class attribute)
+   ├─ PlayerCombatState                  [P1] dodge i-frames and server-owned mana, shared by services; [P3b] downed flag; [P4-M4] socketed Core (Core attribute); [P6-M3] class (Class attribute); [P6-M9] skill shield (SkillShield attribute)
    ├─ ProfileSchema                      [P2] profile fields, defaults, repairs, version migrations (pure)
    ├─ DevRules                           [Tools] DevService rules: allowed calls, profile reset in place, status lines, server stats lines and warnings [P5-M7] (pure)
    ├─ SessionLock                        [P2] lock rules run inside UpdateAsync (pure)
@@ -2190,6 +2210,25 @@ reliably with multiple players.
 
 ## 23. Changelog
 
+### v0.11.9
+- P6-M9: **C loot and main quest 5** (§10, §17.9, §24, §29). New material
+  **Rift Crystal** (C Gate only, sells for 25 Gold). **Rare items** with a
+  fixed bonus stat, the other slot's stat: Rift Edge (Attack 7, Defense 2)
+  and Rift Mail (Defense 7, Attack 2), one C item drop in four. A fourth
+  Core, **Bastion Core** (`SkillShield`): using a skill gives a 20-point
+  shield for 4 seconds that enemy hits use up before health; recipe 12
+  Magic Stone, 8 Monster Remains, 4 Rift Crystal, 120 Gold. Main quest 5
+  **Into the Rift**: clear a C Rank Gate (+600 EXP, 6 Magic Stone, 3 Rift
+  Crystal). No profile change (still version 6). Decided under the
+  developer's standing instruction (recommended options): the bonus stat
+  is fixed per type, not rolled (no profile change, easy to read); the
+  shield comes on every skill use, hit or miss, and a new one replaces
+  the old one; quality scales the shield's points, not its time; Rift
+  Crystal only drops in the C Gate; quest 5 has one step because the C
+  Gate needs Power only. The bag and Forge screens are wider, Gold moved
+  to the bag's totals line, and the Forge screen shrinks to fit short
+  screens. §1.3, §9, §10, §11, §24, §27.
+
 ### v0.11.8
 - P6-M8: the **C boss**, the **Rift Tyrant** (§8, §17.9), replaces the
   Hollow Warden in `GrayboxC`'s Boss Arena. Three telegraphed attacks
@@ -2854,6 +2893,27 @@ the distance, a usable Core in the socket and the Gold
 one step, and sends `PlayerStateSync("Rerolled", { Core, Old, Quality,
 Gold })`.
 
+**P6-M9 implementation:** a fourth Core, **Bastion Core** (Effect
+`SkillShield`, Power 25): using a skill (Spin Slash or the Duelist's
+Lunge, hit or miss) gives a **shield of 20 points for 4 seconds**. Enemy
+hits take Defense off first, then take from the shield before health
+(`PlayerCombatState.absorbHit`, in `EnemyService`'s one place where
+enemies damage players). A new skill sets the shield again; shields do
+not add up. Quality scales the shield's points and Power, not its time
+(`CoreRules.scaled`, `CoreRules.skillShield`, at most 30 s for a bad
+config). The HUD shows the `SkillShield` player attribute after the HP
+text (`HP 80 / 100  +20 shield`); the server never reads it back. Recipe
+(`EconomyConfig.CoreRecipes.BastionCore`): 12 Magic Stone, 8 Monster
+Remains, 4 Rift Crystal and 120 Gold. Decided under the developer's
+standing instruction (recommended options): a shield rather than a heal
+or damage boost, because it works for every class and rewards using
+skills; a skill that misses still gives it, so it helps a player who is
+learning; a fixed bonus stat per Rare type instead of a random one (no
+profile change and easy to read; random rolls can come later with Epic
+items); Rift Crystal only from the C Gate so the Bastion Core is the C
+Gate's reward. The Forge and bag screens are wider for the third
+material; the Forge screen shrinks to fit a short screen.
+
 ## 25. Bot Companions (Phase 3c)
 - Optional. A player with no party may add bots or play true solo.
 - Target difficulty: easier than true solo, but bots must not clear the
@@ -2938,7 +2998,8 @@ jumps when stuck and appears next to them when stuck longer or more than
 - Phase 3a uses a fixed layout; randomness and special dungeons are Phase 5
   (random D layouts since P5-M4, the Frenzy special dungeon since P5-M5, §9).
 - Loot is rolled per player on the server. No sharing or stealing.
-- Items have one main stat; Rare and above may add one bonus stat.
+- Items have one main stat; Rare and above may add one bonus stat (P6-M9:
+  a fixed bonus per Rare type, the other slot's stat, §10).
 - Drop rates live in server-only config.
 
 ## 28. Scope Definitions

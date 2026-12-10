@@ -28,18 +28,26 @@ end
 
 print("InventoryRules")
 
-test("every real item has a known slot, a known rarity and one main stat", function()
+-- P6-M9: Rare and better items may have one bonus stat (the other slot's), smaller than the
+-- main stat; Common and Uncommon items have the main stat only.
+test("every real item has a known slot, a known rarity, its main stat and at most one bonus", function()
+	local rareIndex = table.find(config.Rarities, "Rare") :: number
 	for key, def in config.Items do
 		equal(InventoryRules.isSlot(def.Slot, config), true, key .. " slot")
-		equal(table.find(config.Rarities, def.Rarity) ~= nil, true, key .. " rarity")
-		local stats = (if def.Attack then 1 else 0) + (if def.Defense then 1 else 0)
-		equal(stats, 1, key .. " main stats")
-		if def.Slot == "Weapon" then
-			equal(type(def.Attack), "number", key .. " weapon has Attack")
-		elseif def.Slot == "Armor" then
-			equal(type(def.Defense), "number", key .. " armor has Defense")
+		local rarityIndex = table.find(config.Rarities, def.Rarity)
+		equal(rarityIndex ~= nil, true, key .. " rarity")
+		local main, bonus = def.Attack, def.Defense
+		if def.Slot == "Armor" then
+			main, bonus = def.Defense, def.Attack
+		end
+		equal(type(main), "number", key .. " has its slot's main stat")
+		if bonus ~= nil then
+			equal((rarityIndex or 0) >= rareIndex, true, key .. " only Rare or better has a bonus stat")
+			equal(bonus > 0 and bonus < (main :: number), true, key .. " bonus smaller than the main stat")
 		end
 	end
+	equal(config.Items.RiftEdge.Defense, 2, "Rift Edge bonus Defense")
+	equal(config.Items.RiftMail.Attack, 2, "Rift Mail bonus Attack")
 end)
 
 test("find returns the owned item, or nil", function()
@@ -129,6 +137,13 @@ test("totals add up the main stats of equipped items", function()
 	equal(none.Attack, 0, "nothing equipped")
 end)
 
+test("P6-M9: totals add the Rare items' bonus stats too", function()
+	local items = { { Id = "e", Type = "RiftEdge" }, { Id = "m", Type = "RiftMail" } }
+	local totals = InventoryRules.totals(items, { Weapon = "e", Armor = "m" }, config)
+	equal(totals.Attack, 9, "7 from the weapon, 2 from the armor")
+	equal(totals.Defense, 9, "7 from the armor, 2 from the weapon")
+end)
+
 test("damageTaken takes off defense but a hit always does at least 1", function()
 	equal(InventoryRules.damageTaken(15, 0), 15, "no armor")
 	equal(InventoryRules.damageTaken(15, 4), 11, "armor")
@@ -155,6 +170,12 @@ end)
 test("describe shows the main stat", function()
 	equal(InventoryRules.describe(SMALL.Items.Blade), "Attack +5", "weapon")
 	equal(InventoryRules.describe(SMALL.Items.Vest), "Defense +3", "armor")
+end)
+
+test("P6-M9: describe shows the main stat first, then the bonus stat", function()
+	equal(InventoryRules.describe(config.Items.RiftEdge), "Attack +7 · Defense +2", "Rare weapon")
+	equal(InventoryRules.describe(config.Items.RiftMail), "Defense +7 · Attack +2", "Rare armor")
+	equal(InventoryRules.describe(SMALL.Items.Ring), "", "no stats")
 end)
 
 test("addMaterials adds counts without changing its input", function()

@@ -21,6 +21,9 @@
 	  ForgeRange     like MarketRange, for the Forge's anvil
 	  RerollGold     Gold to re-roll the quality of the socketed Core at the Forge (P5-M3)
 
+	P6-M9: Rift Crystal (only from the C Rank Gate) sells for more, and the Bastion Core's
+	recipe needs it, so the C Gate is the way to the fourth Core.
+
 	tests/SellRules.spec.luau and tests/CraftRules.spec.luau check this file against ItemConfig
 	and CoreConfig.
 ]]
@@ -38,6 +41,7 @@ EconomyConfig.MaxGold = 10_000_000
 EconomyConfig.SellPrices = table.freeze({
 	MagicStone = 5,
 	MonsterRemains = 8,
+	RiftCrystal = 25, -- P6-M9
 } :: { [string]: number })
 
 EconomyConfig.MaxSellAmount = 9999
@@ -55,9 +59,14 @@ EconomyConfig.CoreRecipes = table.freeze({
 	EchoCore = ANY_CORE,
 	EmberCore = ANY_CORE,
 	QuakeCore = ANY_CORE,
+	-- P6-M9: about 2–3 C runs of Rift Crystal, and more of everything else.
+	BastionCore = table.freeze({
+		Materials = table.freeze({ MagicStone = 12, MonsterRemains = 8, RiftCrystal = 4 } :: { [string]: number }),
+		Gold = 120,
+	}),
 } :: { [string]: Recipe })
 
-EconomyConfig.RecipeOrder = table.freeze({ "EchoCore", "EmberCore", "QuakeCore" })
+EconomyConfig.RecipeOrder = table.freeze({ "EchoCore", "EmberCore", "QuakeCore", "BastionCore" })
 
 -- The Forge's ProximityPrompt reaches 10 studs too.
 EconomyConfig.ForgeRange = 16

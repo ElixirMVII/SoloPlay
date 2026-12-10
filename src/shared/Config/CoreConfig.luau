@@ -9,6 +9,7 @@
 	exactly once. P4-M4: three Cores, socketing (one socket) and their effects. P5-M2: every
 	Core can be crafted at the Forge (recipes in EconomyConfig.CoreRecipes). P5-M3: each owned
 	Core has a quality (MinQuality to MaxQuality percent) that scales the numbers below.
+	P6-M9: a fourth Core (BastionCore) whose recipe needs Rift Crystal from the C Rank Gate.
 
 	Cores are owned like items: the profile keeps { Id, Type, Quality } (ProfileSchema version
 	3; Quality from version 5) and Type is a key here. Only the server grants Cores
@@ -24,12 +25,16 @@
 	  Shockwave  the last hit of the sword combo also hits a strip Width wide and Length long in
 	             front of the normal hit box, for DamageScale × that hit's damage. An enemy the
 	             hit already struck is not hit again.
+	  SkillShield (P6-M9) using a skill (Spin Slash or Lunge) gives a shield of Shield points
+	             for Seconds. Enemy hits take from the shield first (after Defense). A new
+	             skill sets the shield again (it does not add up).
 
 	Quality (P5-M3) scales Power and the strength of each effect: DodgeMana's Mana, BurnArea's
-	Damage and Radius, Shockwave's DamageScale and Length. Timings and widths stay the same.
+	Damage and Radius, Shockwave's DamageScale and Length, SkillShield's Shield. Timings and
+	widths stay the same.
 ]]
 
-export type Effect = "DodgeMana" | "BurnArea" | "Shockwave"
+export type Effect = "DodgeMana" | "BurnArea" | "Shockwave" | "SkillShield"
 
 export type Core = {
 	DisplayName: string,
@@ -48,6 +53,8 @@ export type Core = {
 	Width: number?,
 	Length: number?,
 	DamageScale: number?,
+	-- SkillShield (P6-M9; it uses Seconds above too)
+	Shield: number?,
 }
 
 local CoreConfig = {}
@@ -85,11 +92,20 @@ local cores: { [string]: Core } = {
 		Length = 14,
 		DamageScale = 0.5,
 	}),
+	-- P6-M9. Crafted at the Forge with Rift Crystal from the C Rank Gate.
+	BastionCore = table.freeze({
+		DisplayName = "Bastion Core",
+		Description = "Using a skill gives a short shield.",
+		Effect = "SkillShield" :: Effect,
+		Power = 25,
+		Shield = 20,
+		Seconds = 4,
+	}),
 }
 CoreConfig.Cores = table.freeze(cores)
 
 -- Display order in lists.
-CoreConfig.Order = table.freeze({ "EchoCore", "EmberCore", "QuakeCore" })
+CoreConfig.Order = table.freeze({ "EchoCore", "EmberCore", "QuakeCore", "BastionCore" })
 
 -- P5-M3: every owned Core has a quality, a whole percent that scales its effect's strength
 -- and its Power (CoreRules.scaled). Crafted and re-rolled Cores roll from MinQuality to

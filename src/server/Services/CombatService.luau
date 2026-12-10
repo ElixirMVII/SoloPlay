@@ -57,6 +57,9 @@
 	  Shockwave (Quake) the last combo hit also hits a strip in front of the hit box, cut short
 	                    by the first wall; enemies the hit struck are not hit twice. Feedback
 	                    AttackResult with Action "CoreShockwave".
+	  SkillShield (Bastion, P6-M9) a skill that is used (Spin Slash or Lunge, hit or miss) gives
+	                    a shield (PlayerCombatState.setShield); EnemyService takes enemy hits
+	                    from it first. The HUD shows the "SkillShield" player attribute.
 	Class passives (P6-M3, GDD §17.9): the class is the server-set "Class" player attribute
 	(ClassService); its Passive is in ClassConfig.
 	  Riposte (Duelist) an enemy hit that lands during the dodge (EnemyService.PlayerEvaded)
@@ -508,6 +511,19 @@ local function dodge(player: Player, targetId: string?)
 	MovementService:AllowDodge(player)
 end
 
+-- P6-M9: the Bastion Core's shield, after a skill was accepted. It is taken off when its time
+-- is up (a little later than that, so the clock has surely passed it).
+local function giveSkillShield(player: Player, core: CoreRules.Definition?, now: number)
+	local amount, seconds = CoreRules.skillShield(core)
+	if amount <= 0 then
+		return
+	end
+	PlayerCombatState.setShield(player, amount, now + seconds)
+	task.delay(seconds + 0.1, function()
+		PlayerCombatState.clearShieldIfOver(player, os.clock())
+	end)
+end
+
 local function spinSlash(player: Player, root: BasePart, targetId: string?)
 	if targetId ~= nil then
 		reject(player, "UnexpectedTarget", " action=Skill1")
@@ -540,6 +556,7 @@ local function spinSlash(player: Player, root: BasePart, targetId: string?)
 	if core and core.Effect == "BurnArea" then
 		startBurn(player, root, core, contextId)
 	end
+	giveSkillShield(player, core, now)
 end
 
 -- P6-M4: the Duelist's Lunge (Skill 2).
@@ -600,6 +617,7 @@ local function lunge(player: Player, root: BasePart, targetId: string?)
 		hits = hitAll(player, HitQuery.box(cframe, size, contextId), damage, nil)
 	end
 	combatFeedback:FireClient(player, "AttackResult", { Action = "Skill2", Step = 0, Hits = hits })
+	giveSkillShield(player, socketedCore(player), now)
 end
 
 -- P6-M4: Skill 2 is whatever the player's class has (ClassConfig); none for the Hunter.

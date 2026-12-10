@@ -170,14 +170,20 @@ function InventoryRules.damageTaken(damage: number, defense: number): number
 	return math.max(1, damage - math.max(defense, 0))
 end
 
--- One line with an item's main stat, for the bag screen.
+-- One line with an item's main stat, for the bag screen. P6-M9: then its bonus stat (the other
+-- slot's stat) on a Rare item, for example "Attack +7 · Defense +2".
 function InventoryRules.describe(def: ItemDef): string
-	if def.Attack then
-		return string.format("Attack +%d", def.Attack)
-	elseif def.Defense then
-		return string.format("Defense +%d", def.Defense)
+	local attack = if def.Attack then string.format("Attack +%d", def.Attack) else nil
+	local defense = if def.Defense then string.format("Defense +%d", def.Defense) else nil
+	-- The main stat first: Defense for armor, Attack for everything else.
+	local main, bonus = attack, defense
+	if def.Slot == "Armor" then
+		main, bonus = defense, attack
 	end
-	return ""
+	if main and bonus then
+		return `{main} · {bonus}`
+	end
+	return main or bonus or ""
 end
 
 -- Items sorted for showing: by slot order, then best rarity first, then name. Unknown item

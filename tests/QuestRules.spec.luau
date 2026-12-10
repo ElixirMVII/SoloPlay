@@ -38,7 +38,7 @@ end
 
 print("QuestRules")
 
-test("the real quest config has no problems, and four quests in the planned order", function()
+test("the real quest config has no problems, and five quests in the planned order", function()
 	local problems = QuestRules.checkConfig(
 		QUESTS,
 		RANK_IDS,
@@ -48,12 +48,13 @@ test("the real quest config has no problems, and four quests in the planned orde
 		ProgressionConfig.MaxLevel
 	)
 	equal(#problems, 0, table.concat(problems, "; "))
-	equal(#QUESTS, 4, "four main quests (P6-M5)")
+	equal(#QUESTS, 5, "five main quests (P6-M9)")
 	equal(QUESTS[1].Steps[1].Flag, "TutorialDone", "the tutorial flag RewardService sets")
 	equal(QUESTS[1].Steps[2].Kind, "CoreSocketed", "then socket the Core")
 	equal(QUESTS[2].Steps[1].Rank, "F", "then the F Rank trial")
 	equal(QUESTS[3].Steps[1].Rank, "D", "then a D Rank Gate")
 	equal(QUESTS[4].Id, "ClassTrial", "then the Class Trial")
+	equal(QUESTS[5].Steps[1].Rank, "C", "then the C Rank Gate")
 end)
 
 test("a new player is on the first step of the first quest", function()
@@ -179,7 +180,7 @@ test("the Class Trial flag finishes quest 4 once", function()
 	local result = QuestRules.advance(QUESTS, facts(flags, true, "F", 9))
 	equal(#result.Completed, 1, "one quest")
 	equal(result.Completed[1], "ClassTrial", "quest 4")
-	equal(result.Current, nil, "nothing left")
+	equal(result.Current, "IntoTheRift", "quest 5 is next (P6-M9)")
 	for _, flag in result.NewFlags do
 		flags[flag] = true
 	end
@@ -192,6 +193,37 @@ test("the trial flag alone does not skip the level step", function()
 	local result = QuestRules.advance(QUESTS, facts(flags, true, "F", 5))
 	equal(result.Step, 1, "still the level step")
 	equal(#result.Completed, 0, "not done")
+end)
+
+print("Main quest 5 (P6-M9)")
+
+local FIRST_FOUR = table.clone(FIRST_THREE)
+FIRST_FOUR["QuestDone:ClassTrial"] = true
+
+test("quest 5 asks for a C Rank Gate clear and gives Rift Crystal", function()
+	local quest = QUESTS[5]
+	equal(quest.Id, "IntoTheRift", "id")
+	equal(#quest.Steps, 1, "one step")
+	equal(quest.Steps[1].Kind, "ClearedGate", "a Gate clear")
+	equal(RankConfig.Gates.C ~= nil, true, "C is a Gate rank")
+	equal((quest.Reward.Materials :: any).RiftCrystal > 0, true, "Rift Crystal reward")
+	equal(quest.Reward.Exp > QUESTS[4].Reward.Exp, true, "a bigger reward than quest 4")
+end)
+
+test("a D clear does not count for quest 5; a C clear finishes it once", function()
+	local flags = table.clone(FIRST_FOUR)
+	flags["ClearedGate:D"] = true
+	local waiting = QuestRules.advance(QUESTS, facts(flags, true, "F", 14))
+	equal(waiting.Current, "IntoTheRift", "quest 5")
+	equal(#waiting.Completed, 0, "not done")
+	flags["ClearedGate:C"] = true
+	local result = QuestRules.advance(QUESTS, facts(flags, true, "F", 14))
+	equal(result.Completed[1], "IntoTheRift", "done")
+	equal(result.Current, nil, "nothing left")
+	for _, flag in result.NewFlags do
+		flags[flag] = true
+	end
+	equal(#QuestRules.advance(QUESTS, facts(flags, true, "F", 14)).Completed, 0, "never twice")
 end)
 
 test("a level step with no level known is not met", function()

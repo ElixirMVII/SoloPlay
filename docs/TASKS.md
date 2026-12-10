@@ -129,7 +129,7 @@ the Phase 1–5 tests come first.
 | P6-M6 | Two C enemies | 🧪 | Test with [tests/P6-M6.md](tests/P6-M6.md) (Test 4 after P6-M3) |
 | P6-M7 | C Rank dungeon | 🧪 | Test with [tests/P6-M7.md](tests/P6-M7.md) after P6-M6 |
 | P6-M8 | C boss | 🧪 | Test with [tests/P6-M8.md](tests/P6-M8.md) after P6-M7 |
-| P6-M9 | C loot and main quest 5 | ⏳ | |
+| P6-M9 | C loot and main quest 5 | 🧪 | Test with [tests/P6-M9.md](tests/P6-M9.md) after P6-M8 |
 | P6-M10 | Phase 6 review | ⏳ | Decide: keep the Shield Brute and Rift Caster in the test arena? |
 
 ## Phase 7 — Hardening, Polish, Public Release (outline)
@@ -139,6 +139,31 @@ anti-exploit audit, P7-M3 mobile performance, P7-M4 UI polish, P7-M5 art, animat
 (the developer uploads assets), P7-M6 names and story, P7-M7 daily quests if wanted, P7-M8
 friends playtest, P7-M9 Roblox requirements (the developer answers them), P7-M10 release
 candidate.
+
+## P6-M9 checklist
+
+- [x] `ItemConfig`: Rift Crystal; Rare items Rift Edge and Rift Mail with a fixed bonus stat
+      (the other slot's stat); `InventoryRules.describe` shows both stats
+- [x] `LootConfig.Runs.GrayboxC`: Rift Crystal 1–2, Rare items one item drop in four
+- [x] `EconomyConfig`: Rift Crystal sells for 25; Bastion Core recipe (12 Magic Stone,
+      8 Monster Remains, 4 Rift Crystal, 120 Gold)
+- [x] `CoreConfig.BastionCore` (SkillShield 20 for 4 s, Power 25); `CoreRules.skillShield`,
+      scaled shield, detail line, config check
+- [x] `PlayerCombatState` shield (setShield, getShield, absorbHit, clearShieldIfOver,
+      `SkillShield` attribute); `CombatService` gives it after Spin Slash and Lunge;
+      `EnemyService` takes hits from it first
+- [x] HUD: `+N shield` after the HP text; bag and Forge screens wider; the Forge screen fits
+      short screens
+- [x] Main quest 5 `Into the Rift` (clear a C Rank Gate)
+- [x] Tests: Rare stats, totals and describe, the Bastion Core, the shield, quest 5, C-only
+      loot (448 in total)
+- [x] GDD v0.11.9, test checklist in Thai ([tests/P6-M9.md](tests/P6-M9.md)), notes in older
+      checklists (P3a-M4, P5-M1, P5-M2, P6-M5, P6-M7)
+- [ ] Developer: Studio test with tests/P6-M9.md
+
+Known limits:
+- No shield effect on the character yet (only the HUD number); art comes in Phase 7.
+- Bots have no Cores, so they get no shield.
 
 ## P6-M8 checklist
 

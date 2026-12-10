@@ -19,10 +19,11 @@ local OWNED: { CoreRules.Core } = {
 
 print("CoreRules")
 
-test("the real config is valid and has three Cores", function()
+test("the real config is valid and has four Cores (P6-M9)", function()
 	local problems = CoreRules.checkConfig(CATALOG, CoreConfig.Order :: any)
 	equal(#problems, 0, "problems: " .. table.concat(problems, "; "))
-	equal(#CoreConfig.Order, 3, "three Cores")
+	equal(#CoreConfig.Order, 4, "four Cores")
+	equal(CoreConfig.Cores.BastionCore.Effect, "SkillShield", "the Bastion Core gives a skill shield")
 	equal(CoreConfig.Cores.EchoCore.Effect, "DodgeMana", "the tutorial Core restores mana on a dodge")
 	equal(CoreConfig.MaxCores <= ProfileSchema.MAX_CORES, true, "gameplay limit within the safety limit")
 end)
@@ -113,6 +114,31 @@ test("burn ticks and shockwave damage", function()
 	equal(CoreRules.shockwaveDamage(CATALOG.QuakeCore, 1), 1, "at least 1")
 	equal(CoreRules.shockwaveDamage(CATALOG.QuakeCore, 0 / 0), 0, "NaN hit")
 	equal(CoreRules.shockwaveDamage(CATALOG.EchoCore, 20), 0, "not a shockwave Core")
+end)
+
+test("P6-M9: the Bastion Core's skill shield", function()
+	local amount, seconds = CoreRules.skillShield(CATALOG.BastionCore)
+	equal(amount, 20, "20 points")
+	equal(seconds, 4, "for 4 seconds")
+	equal((CoreRules.skillShield(CATALOG.EmberCore)), 0, "not a shield Core")
+	equal((CoreRules.skillShield(nil)), 0, "no Core")
+	local long: any = { Effect = "SkillShield", Shield = 5.7, Seconds = 999 }
+	local longAmount, longSeconds = CoreRules.skillShield(long)
+	equal(longAmount, 5, "whole points")
+	equal(longSeconds, CoreRules.MAX_SHIELD_SECONDS, "capped time")
+	local bad: any = { Effect = "SkillShield", Shield = 0 / 0, Seconds = 4 }
+	equal((CoreRules.skillShield(bad)), 0, "NaN shield")
+	equal(CoreRules.detail(CATALOG.BastionCore), "Use a skill: 20 shield for 4s · Power +25", "detail")
+	local low = CoreRules.scaled(CATALOG.BastionCore, 90)
+	equal(low.Shield, 18, "shield 20 at 90%")
+	equal(low.Seconds, 4, "seconds unchanged")
+	equal(low.Power, 23, "power 25 at 90% (22.5 rounds up)")
+	equal(CoreRules.scaled(CATALOG.BastionCore, 110).Shield, 22, "shield 20 at 110%")
+	local noShield: any = {
+		NoShield = { DisplayName = "A", Description = "x", Effect = "SkillShield", Power = 1, Seconds = 4 },
+	}
+	local problems = CoreRules.checkConfig(noShield, { "NoShield" })
+	equal(problems[1], "NoShield: SkillShield needs Shield above 0", "config check")
 end)
 
 test("display helpers", function()

@@ -55,7 +55,8 @@ export type Panel = {
 	contains: (object: Instance?) -> boolean,
 }
 
-local WIDTH = 380
+-- P6-M9: wider for a third material and the Rare items' two stats.
+local WIDTH = 420
 local PADDING = 12
 local TITLE_HEIGHT = 32
 local ROW_HEIGHT = 34
@@ -307,8 +308,15 @@ function InventoryPanel.create(screenGui: ScreenGui, callbacks: Callbacks): Pane
 			end
 
 			local sum = InventoryRules.totals(view.Items, view.Equipped, config)
-			totals.Text = string.format("Attack +%d  ·  Defense +%d", sum.Attack, sum.Defense)
-			local parts: { string } = { string.format("%s %d", EconomyConfig.CurrencyName, view.Gold) }
+			-- P6-M9: Gold moved to this line, so three materials fit on the next one.
+			totals.Text = string.format(
+				"Attack +%d  ·  Defense +%d  ·  %s %d",
+				sum.Attack,
+				sum.Defense,
+				EconomyConfig.CurrencyName,
+				view.Gold
+			)
+			local parts: { string } = {}
 			for _, materialType in ItemConfig.MaterialOrder do
 				local def = ItemConfig.Materials[materialType]
 				table.insert(parts, string.format("%s %d", def.DisplayName, view.Materials[materialType] or 0))

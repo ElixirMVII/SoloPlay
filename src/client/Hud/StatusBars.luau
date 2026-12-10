@@ -10,6 +10,7 @@
 
 	  local bars = StatusBars.create(screenGui)
 	  bars.setHealth(75, 100)
+	  bars.setShield(20)                   -- skill shield points after the HP text; 0 hides it (P6-M9)
 	  bars.setMana(40, 100)
 	  bars.setCooldown("Skill1", 2.5, 6)   -- 2.5 s of 6 s left; 0 = ready
 	  bars.setLevel(3, 40, 220)            -- level 3, 40 of 220 EXP; need = nil at max level
@@ -28,6 +29,7 @@ local StatusBars = {}
 
 export type Bars = {
 	setHealth: (current: number, max: number) -> (),
+	setShield: (amount: number) -> (),
 	setMana: (current: number, max: number) -> (),
 	setCooldown: (slot: string, remaining: number, total: number) -> (),
 	setLevel: (level: number?, exp: number, need: number?) -> (),
@@ -259,11 +261,27 @@ function StatusBars.create(screenGui: ScreenGui): Bars
 	gainText.Visible = false
 	local gainToken = 0
 
+	-- P6-M9: the HP text also shows the skill shield, so it keeps the last values.
+	local shownHealth, shownMaxHealth, shownShield = 0, 0, 0
+	local function showHealthText()
+		local text = string.format("HP %d / %d", math.ceil(shownHealth), shownMaxHealth)
+		if shownShield > 0 then
+			text ..= string.format("  +%d shield", math.ceil(shownShield))
+		end
+		healthText.Text = text
+	end
+
 	local bars: Bars = {
 		setHealth = function(current: number, max: number)
 			local ratio = if max > 0 then math.clamp(current / max, 0, 1) else 0
 			healthFill.Size = UDim2.fromScale(ratio, 1)
-			healthText.Text = string.format("HP %d / %d", math.ceil(current), max)
+			shownHealth, shownMaxHealth = current, max
+			showHealthText()
+		end,
+
+		setShield = function(amount: number)
+			shownShield = if amount > 0 then amount else 0
+			showHealthText()
 		end,
 
 		setMana = function(current: number, max: number)

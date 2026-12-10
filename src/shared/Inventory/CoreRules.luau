@@ -16,9 +16,11 @@
 	  - P5-M3: each owned Core has a quality, a whole percent (CoreConfig.MinQuality to
 	    MaxQuality). `scaled` returns the definition with its Power and effect strength scaled
 	    by it; everything that uses a socketed Core's numbers uses the scaled definition.
+	  - P6-M9: the Bastion effect (SkillShield) gives a shield when a skill is used
+	    (`skillShield`); PlayerCombatState keeps it and takes enemy hits from it first.
 ]]
 
-export type Effect = "DodgeMana" | "BurnArea" | "Shockwave"
+export type Effect = "DodgeMana" | "BurnArea" | "Shockwave" | "SkillShield"
 
 export type Definition = {
 	DisplayName: string,
@@ -33,6 +35,7 @@ export type Definition = {
 	Width: number?,
 	Length: number?,
 	DamageScale: number?,
+	Shield: number?,
 }
 
 export type Catalog = { [string]: Definition }
@@ -51,7 +54,11 @@ local EFFECT_FIELDS: { [string]: { string } } = {
 	DodgeMana = { "Mana" },
 	BurnArea = { "Radius", "Seconds", "TickSeconds", "Damage" },
 	Shockwave = { "Width", "Length", "DamageScale" },
+	SkillShield = { "Shield", "Seconds" },
 }
+
+-- Longest a skill shield may last (a safety limit for a bad config), in seconds.
+local MAX_SHIELD_SECONDS = 30
 
 -- Most burn ticks one Spin Slash may cause (a safety limit for a bad config).
 local MAX_BURN_TICKS = 40
@@ -59,6 +66,7 @@ local MAX_BURN_TICKS = 40
 local CoreRules = {}
 
 CoreRules.MAX_BURN_TICKS = MAX_BURN_TICKS
+CoreRules.MAX_SHIELD_SECONDS = MAX_SHIELD_SECONDS
 
 local function isPositive(value: unknown): boolean
 	return type(value) == "number" and value == value and value > 0 and value < math.huge
@@ -144,7 +152,7 @@ function CoreRules.rollQuality(range: QualityRange, nextInteger: (number, number
 end
 
 -- The definition of a Core of this quality: Power and the effect's strength (Mana; Damage and
--- Radius; DamageScale and Length) times quality / 100. Timings and widths stay the same.
+-- Radius; DamageScale and Length; Shield) times quality / 100. Timings and widths stay the same.
 -- Returns a new table; `def` is not changed.
 function CoreRules.scaled(def: Definition, quality: number): Definition
 	local factor = quality / 100
@@ -164,6 +172,9 @@ function CoreRules.scaled(def: Definition, quality: number): Definition
 	end
 	if def.Length then
 		copy.Length = roundTo(def.Length * factor, 1)
+	end
+	if def.Shield then
+		copy.Shield = math.max(1, math.floor(def.Shield * factor + 0.5))
 	end
 	return copy
 end
@@ -206,6 +217,15 @@ function CoreRules.shockwaveDamage(def: Definition?, hitDamage: number): number
 	return math.max(1, math.floor(hitDamage * (def.DamageScale :: number) + 0.5))
 end
 
+-- The shield a skill gives with a SkillShield Core: its points (a whole number) and how long
+-- it lasts (at most MAX_SHIELD_SECONDS). 0, 0 for any other Core or bad numbers.
+function CoreRules.skillShield(def: Definition?): (number, number)
+	if not def or def.Effect ~= "SkillShield" or not isPositive(def.Shield) or not isPositive(def.Seconds) then
+		return 0, 0
+	end
+	return math.max(1, math.floor(def.Shield :: number)), math.min(def.Seconds :: number, MAX_SHIELD_SECONDS)
+end
+
 local function formatNumber(value: number?): string
 	local n = value or 0
 	if n % 1 == 0 then
@@ -222,6 +242,8 @@ function CoreRules.detail(def: Definition): string
 	elseif def.Effect == "BurnArea" then
 		local damage, tick, seconds = formatNumber(def.Damage), formatNumber(def.TickSeconds), formatNumber(def.Seconds)
 		effect = `Burns {damage} every {tick}s for {seconds}s`
+	elseif def.Effect == "SkillShield" then
+		effect = `Use a skill: {formatNumber(def.Shield)} shield for {formatNumber(def.Seconds)}s`
 	else
 		effect = `Shockwave {formatNumber(def.Length)} studs, {math.floor((def.DamageScale or 0) * 100 + 0.5)}% damage`
 	end

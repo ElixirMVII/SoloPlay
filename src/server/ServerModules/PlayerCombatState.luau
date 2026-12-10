@@ -27,12 +27,20 @@
 	  - downed (P3b-M3): set only by ReviveService. A downed player cannot act
 	    (CombatService refuses) and enemies ignore them (EnemyService). Mirrored in the
 	    player's "Downed" attribute so every client can show it.
+	  - skill shield (P6-M9): CombatService gives one when a skill is used with the Bastion
+	    Core (CoreRules.skillShield); EnemyService takes enemy hits from it first (absorbHit).
+	    Its points are mirrored in the player's "SkillShield" attribute (nil when there is
+	    none) for the HUD. A shield ends at its time even if no hit used it up: absorbHit
+	    ignores an old shield, and CombatService calls clearShieldIfOver when it should end.
 ]]
 
 local PlayerCombatState = {}
 
+type Shield = { amount: number, untilTime: number }
+
 local invulnerableUntil: { [Player]: number } = {}
 local downed: { [Player]: boolean } = {}
+local shields: { [Player]: Shield } = {}
 
 function PlayerCombatState.setInvulnerableUntil(player: Player, time: number)
 	invulnerableUntil[player] = time
@@ -126,9 +134,68 @@ function PlayerCombatState.setDowned(player: Player, isDowned: boolean)
 	end
 end
 
+local function showShield(player: Player, amount: number)
+	local value = if amount > 0 then amount else nil
+	if player:GetAttribute("SkillShield") ~= value then
+		player:SetAttribute("SkillShield", value)
+	end
+end
+
+-- P6-M9: a shield of `amount` points until `untilTime` (the os.clock clock), in place of any
+-- shield the player had (shields do not add up).
+function PlayerCombatState.setShield(player: Player, amount: number, untilTime: number)
+	if not (amount > 0 and amount < math.huge) then
+		return
+	end
+	shields[player] = { amount = amount, untilTime = untilTime }
+	showShield(player, amount)
+end
+
+-- The shield points the player has at `now` (0 when none or it has ended).
+function PlayerCombatState.getShield(player: Player, now: number): number
+	local shield = shields[player]
+	if shield and now < shield.untilTime then
+		return shield.amount
+	end
+	return 0
+end
+
+-- Takes an enemy hit of `damage` (after Defense) from the player's shield first. Returns the
+-- damage left for the player's health (0 when the shield took all of it).
+function PlayerCombatState.absorbHit(player: Player, damage: number, now: number): number
+	local shield = shields[player]
+	if not shield or not (damage > 0) then
+		return damage
+	end
+	if now >= shield.untilTime then
+		shields[player] = nil
+		showShield(player, 0)
+		return damage
+	end
+	if damage < shield.amount then
+		shield.amount -= damage
+		showShield(player, shield.amount)
+		return 0
+	end
+	shields[player] = nil
+	showShield(player, 0)
+	return damage - shield.amount
+end
+
+-- Removes the player's shield if it has ended by `now` (a newer shield that lasts longer is
+-- kept).
+function PlayerCombatState.clearShieldIfOver(player: Player, now: number)
+	local shield = shields[player]
+	if shield and now >= shield.untilTime then
+		shields[player] = nil
+		showShield(player, 0)
+	end
+end
+
 function PlayerCombatState.forget(player: Player)
 	invulnerableUntil[player] = nil
 	downed[player] = nil
+	shields[player] = nil
 end
 
 return PlayerCombatState

@@ -12,7 +12,10 @@
 	Each item has one main stat, set by its slot:
 	  Weapon  Attack   added to every sword (basic attack) hit, before the STR bonus
 	  Armor   Defense  taken off every enemy hit on the player (a hit always does at least 1)
-	Rare and better items may get one bonus stat later (GDD §27), together with loot.
+	P6-M9: a Rare (or better) item may have one bonus stat (GDD §10, §27): the other slot's
+	stat, fixed for its type (a Rare weapon also has some Defense, a Rare armor some Attack).
+	Equipped items add up both stats whatever their slot (InventoryRules.totals), so a bonus
+	stat needs no other code. Common and Uncommon items have no bonus stat.
 ]]
 
 local ItemConfig = {}
@@ -41,6 +44,9 @@ local items: { [string]: ItemDef } = {
 	HunterBlade = { DisplayName = "Hunter Blade", Slot = "Weapon", Rarity = "Uncommon", Attack = 4 },
 	ClothVest = { DisplayName = "Cloth Vest", Slot = "Armor", Rarity = "Common", Defense = 2 },
 	LeatherCoat = { DisplayName = "Leather Coat", Slot = "Armor", Rarity = "Uncommon", Defense = 4 },
+	-- P6-M9: Rare items from the C Rank Gate, each with one bonus stat.
+	RiftEdge = { DisplayName = "Rift Edge", Slot = "Weapon", Rarity = "Rare", Attack = 7, Defense = 2 },
+	RiftMail = { DisplayName = "Rift Mail", Slot = "Armor", Rarity = "Rare", Defense = 7, Attack = 2 },
 }
 for _, def in items do
 	table.freeze(def)
@@ -56,13 +62,15 @@ export type MaterialDef = {
 local materials: { [string]: MaterialDef } = {
 	MagicStone = { DisplayName = "Magic Stone" },
 	MonsterRemains = { DisplayName = "Monster Remains" },
+	-- P6-M9: only from the C Rank Gate; the Bastion Core's recipe needs it.
+	RiftCrystal = { DisplayName = "Rift Crystal" },
 }
 for _, def in materials do
 	table.freeze(def)
 end
 ItemConfig.Materials = table.freeze(materials)
 -- The order the bag screen and reward messages list materials in.
-ItemConfig.MaterialOrder = table.freeze({ "MagicStone", "MonsterRemains" })
+ItemConfig.MaterialOrder = table.freeze({ "MagicStone", "MonsterRemains", "RiftCrystal" })
 -- Most of one material a player can hold; more is not added.
 ItemConfig.MaxMaterialStack = 9999
 
